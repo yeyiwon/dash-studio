@@ -31,3 +31,13 @@ E2E는 `/usr/bin/google-chrome`을 사용한다. 다른 경로는 `CHROME_PATH`�
 
 모든 샘플 수치는 Demo Data이며 실제 회사 자료가 아니다.
 폰트: Pretendard (SIL OFL 1.1), `public/fonts`.
+
+## 배포
+| 브랜치 | 환경 | 주소 |
+| --- | --- | --- |
+| `main` | Production | https://dash-studio-theta.vercel.app |
+| `develop` 및 그 외 브랜치 | Preview | 푸시마다 Vercel이 미리보기 URL을 만든다 |
+
+- GitHub `yeyiwon/dash-studio` ↔ Vercel 프로젝트 `dash-studio` 연결, 푸시 시 자동 배포.
+- 작업은 `develop`(또는 기능 브랜치)에서 하고, 검수 후 `main`에 병합한다.
+- 배포 보호(Vercel Authentication)는 해제되어 있다. 민감한 정보·환경 변수가 없고 모든 수치는 Demo Data다.
