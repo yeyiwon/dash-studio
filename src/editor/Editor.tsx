@@ -53,11 +53,11 @@ export function Editor() {
 
   return (
     <div className="ds-app" data-lib={libOpen ? 'open' : 'closed'} data-insp={inspOpen ? 'open' : 'closed'}>
-      <Toolbar onExport={() => start()} exporting={exporting} />
+      <Toolbar onExport={() => start({ download: true, target: "edit" })} exporting={exporting} />
       <WidgetLibrary />
       <CanvasView />
       <Inspector />
-      {capture ? <CaptureMode onExport={() => start()} exporting={exporting} /> : null}
+      {capture ? <CaptureMode onExport={() => start({ download: true, target: "capture" })} exporting={exporting} /> : null}
       {stage}
       {status.state === 'done' || status.state === 'error' ? (
         <div className={`ds-toast ${status.state === 'error' ? 'error' : ''}`} role={status.state === 'error' ? 'alert' : 'status'} data-testid={`export-${status.state}`}>

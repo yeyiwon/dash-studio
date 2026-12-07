@@ -118,6 +118,8 @@ const bar: WidgetDefinition<'bar'> = {
   keywords: ['bar', '막대', '비교', 'column'],
   variants: [
     { id: 'vertical', label: '세로 막대' },
+    { id: 'pill', label: '둥근 막대' },
+    { id: 'segmented', label: '분절 막대' },
     { id: 'horizontal', label: '가로 막대' },
   ],
   layout: LAYOUT_META.bar,
@@ -196,6 +198,9 @@ const progress: WidgetDefinition<'progress'> = {
   variants: [
     { id: 'track', label: '트랙' },
     { id: 'steps', label: '단계' },
+    { id: 'ring', label: '원형 링' },
+    { id: 'big', label: '큰 숫자' },
+    { id: 'liquid', label: '액체' },
   ],
   layout: LAYOUT_META.progress,
   usesCurrency: false,

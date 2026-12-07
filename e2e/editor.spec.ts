@@ -260,13 +260,27 @@ test('PNG Export: DPR·viewport·확대율과 무관하게 1920×1080, 편집 UI
   }
 });
 
-test('공간 부족: 표시하고 내보내기를 막는다', async ({ page }) => {
+test('공간이 부족하면 글자를 줄이지 않고 캔버스를 아래로 늘린다, 16:9 캡처는 고정 비율 유지', async ({ page }) => {
   await open(page);
-  for (let i = 0; i < 8; i++) await page.click('[data-testid=add-area]');
-  await expect(page.locator('[data-testid=overflow-banner]')).toBeVisible();
-  await page.click('[data-testid=export-png]');
-  await expect(page.locator('[data-testid=export-error]')).toContainText('내보내지 않았습니다');
-  await page.screenshot({ path: 'artifacts/overflow-1440.png' });
+  for (let i = 0; i < 12; i++) await page.click('[data-testid=add-area]');
+  await expect(canvasWidgets(page)).toHaveCount(19);
+  await expect(page.locator('[data-testid=grow-banner]')).toBeVisible();
+  const out = (await page.getAttribute('[data-testid=canvas-sheet]', 'data-output'))!;
+  const [ow, oh] = out.split('x').map(Number);
+  expect(ow).toBe(1920);
+  expect(oh).toBeGreaterThan(1080);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(900); // 재배치 애니메이션이 끝난 뒤 측정
+  const b = await boxes(page);
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(overlaps(b[i], b[j])).toBe(false);
+  const { png } = await exportPng(page);
+  expect([png.width, png.height]).toEqual([ow, oh]);
+  await page.screenshot({ path: 'artifacts/grow-1440.png' });
+  // 캡처 16:9는 늘리지 않는다: 압축 배치 또는 들어가지 않는 위젯을 알리고 다운로드를 막는다
+  await page.click('[data-testid=enter-capture]');
+  await expect(page.locator('[data-testid=capture-sheet]')).toHaveAttribute('data-output', '1920x1080');
+  const spec = await page.textContent('[data-testid=capture-spec]');
+  if (spec?.includes('들어가지 않음')) await expect(page.locator('[data-testid=capture-download]')).toBeDisabled();
 });
 
 test('3종 데스크톱 해상도: 가로 스크롤 없음, 패널이 캔버스를 침범하지 않음', async ({ page }) => {
@@ -316,4 +330,140 @@ test('reduced-motion: 배치 전환이 즉시 반영된다', async ({ browser })
   const b = await boxes(page);
   expect(a).toEqual(b);
   await ctx.close();
+});
+
+// ── Phase 02: 범용 위젯 배치·갤러리·직접 편집·출력 비율 ─────────────────
+async function deleteLast(page: Page) {
+  const n = await canvasWidgets(page).count();
+  await canvasWidgets(page).last().click();
+  await page.click('[data-testid=insp-delete]');
+  await expect(canvasWidgets(page)).toHaveCount(n - 1);
+}
+
+test('위젯 1·2·3·5·8개: 겹침 없이 영역을 채우고, 같은 크기 카드 반복이 아니다', async ({ page }) => {
+  await open(page);
+  await page.click('[data-testid=add-kpi]');
+  await expect(canvasWidgets(page)).toHaveCount(8);
+  for (const n of [8, 5, 3, 2, 1]) {
+    while ((await canvasWidgets(page).count()) > n) await deleteLast(page);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(700);
+    const b = await boxes(page);
+    expect(b).toHaveLength(n);
+    for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(overlaps(b[i], b[j]), `${n}개`).toBe(false);
+    const sheet = (await page.locator('[data-testid=canvas-sheet]').boundingBox())!;
+    const used = b.reduce((a, x) => a + x.w * x.h, 0);
+    // 위젯이 몇 개든 그리드 영역(헤더·여백 제외)의 대부분을 채운다
+    expect(used / (sheet.width * sheet.height), `${n}개 면적`).toBeGreaterThan(0.6);
+    if (n >= 3) expect(new Set(b.map((x) => `${Math.round(x.w)}x${Math.round(x.h)}`)).size, `${n}개 크기 다양성`).toBeGreaterThan(1);
+    await page.locator('[data-testid=canvas-sheet]').screenshot({ path: `artifacts/count-${n}.png` });
+  }
+});
+
+test('갤러리: 디자인과 크기를 미리 보고 추가한다', async ({ page }) => {
+  await open(page);
+  await page.click('[data-testid=open-progress]');
+  await expect(page.locator('[data-testid=gallery]')).toBeVisible();
+  await page.click('[data-testid=gallery-variant-ring]');
+  await page.click('[data-testid=gallery-size-large]');
+  await page.screenshot({ path: 'artifacts/gallery-1440.png' });
+  await page.click('[data-testid=gallery-add]');
+  await expect(page.locator('[data-testid=gallery]')).toHaveCount(0);
+  await expect(canvasWidgets(page)).toHaveCount(8);
+  await expect(page.locator('[data-testid=variant-ring]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-testid=size-large]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-testid=ctx-size-large]')).toHaveAttribute('aria-checked', 'true');
+  // 링 디자인이 실제로 그려진다 (원 2개: 트랙 + 진행)
+  const sel = page.locator('[data-testid=canvas-sheet] [data-widget-type=progress]').last();
+  await expect(sel.locator('circle')).toHaveCount(2);
+});
+
+test('드래그로 위치를 바꾸고, 핸들로 크기를 바꾸고, 고정한 위젯은 움직이지 않는다', async ({ page }) => {
+  await open(page);
+  const box = async (id: string) => (await page.locator(`[data-testid=canvas-sheet] [data-widget-id=${id}]`).boundingBox())!;
+  const ids = await canvasWidgets(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-widget-id')!));
+  const [a, z] = [ids[0], ids[ids.length - 1]];
+  const A0 = await box(a);
+  const Z0 = await box(z);
+  // 1) 드래그: 첫 위젯을 마지막 위젯 위에 놓으면 순서가 바뀐다
+  await page.mouse.move(A0.x + A0.width / 2, A0.y + A0.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(A0.x + A0.width / 2 + 20, A0.y + A0.height / 2 + 20, { steps: 4 });
+  await page.mouse.move(Z0.x + Z0.width / 2, Z0.y + Z0.height / 2, { steps: 12 });
+  await expect(page.locator('[data-testid=drop-target]')).toBeVisible();
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  const order = await canvasWidgets(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-widget-id')!));
+  const A1 = await box(a);
+  expect(A1.x !== A0.x || A1.y !== A0.y).toBe(true);
+  expect(order).toContain(a);
+  // 되돌리기
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(700);
+  expect(await box(a)).toEqual(A0);
+
+  // 2) 크기 핸들: 선택 후 오른쪽 아래 핸들을 끌면 '직접 조절'로 바뀌고 크기가 달라진다
+  await page.locator(`[data-testid=canvas-sheet] [data-widget-id=${a}]`).click();
+  const h = (await page.locator('[data-testid=resize-handle]').boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 120, h.y + 60, { steps: 10 });
+  await expect(page.locator('[data-testid=drag-ghost]')).toBeVisible();
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  await expect(page.locator('[data-testid=context-toolbar]')).toContainText('직접 조절');
+  const A2 = await box(a);
+  expect(A2.width * A2.height).toBeGreaterThan(A0.width * A0.height);
+
+  // 3) 고정: 고정한 뒤 위젯을 추가·삭제해도 자리가 그대로
+  await page.click('[data-testid=ctx-pin]');
+  await expect(page.locator('[data-testid=ctx-pin]')).toHaveAttribute('aria-pressed', 'true');
+  const P = await box(a);
+  await page.click('[data-testid=add-bar]');
+  await page.click('[data-testid=add-kpi]');
+  await page.waitForTimeout(800);
+  expect(await box(a)).toEqual(P);
+  await page.click('[data-testid=layout-hero]');
+  await page.waitForTimeout(800);
+  expect(await box(a)).toEqual(P);
+  const b = await boxes(page);
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(overlaps(b[i], b[j])).toBe(false);
+  await page.screenshot({ path: 'artifacts/manual-edit-1440.png' });
+});
+
+test('Capture 출력 비율: 비율마다 다시 배치하고 그 크기 그대로 PNG를 만든다, 편집 배치는 보존', async ({ page }) => {
+  await open(page);
+  const before = await boxes(page);
+  await page.click('[data-testid=enter-capture]');
+  for (const [id, w, h] of [
+    ['1:1', 1600, 1600],
+    ['a4-portrait', 1654, 2339],
+    ['4:5', 1440, 1800],
+  ] as const) {
+    await page.click(`[data-testid="ratio-${id}"]`);
+    await expect(page.locator('[data-testid=capture-sheet]')).toHaveAttribute('data-output', `${w}x${h}`);
+    const cb = await page.$$eval('[data-testid=capture-sheet] [data-widget-id]', (els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      }),
+    );
+    expect(cb).toHaveLength(7);
+    for (let i = 0; i < cb.length; i++) for (let j = i + 1; j < cb.length; j++) expect(overlaps(cb[i], cb[j]), id).toBe(false);
+    await page.screenshot({ path: `artifacts/capture-${id.replace(':', 'x')}.png` });
+    const { png } = await exportPng(page, '[data-testid=capture-download]');
+    expect([png.width, png.height], id).toEqual([w, h]);
+    const name = await page.evaluate(() => (window as unknown as { __lastExport: { fileName: string } }).__lastExport.fileName);
+    expect(name).toContain(`_${w}x${h}_`);
+  }
+  // 사용자 지정
+  await page.click('[data-testid=ratio-custom]');
+  await page.fill('[data-testid=custom-width]', '2400');
+  await page.press('[data-testid=custom-width]', 'Enter');
+  await page.fill('[data-testid=custom-height]', '1000');
+  await page.press('[data-testid=custom-height]', 'Enter');
+  await expect(page.locator('[data-testid=capture-sheet]')).toHaveAttribute('data-output', '2400x1000');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-testid=capture-mode]')).toHaveCount(0);
+  expect(await boxes(page)).toEqual(before);
 });

@@ -79,3 +79,16 @@ export function EmptyState({ theme, text }: { theme: DashboardTheme; text: strin
     </div>
   );
 }
+
+/**
+ * 크기별 정보 밀도. 위젯은 단순히 확대·축소되지 않고 이 값에 따라 보여줄 정보를 바꾼다.
+ *  - compact: 핵심 값만
+ *  - regular: 핵심 값 + 비교/보조 정보
+ *  - expanded: 추가 그래프·상세 정보
+ */
+export type Density = 'compact' | 'regular' | 'expanded';
+export function densityOf(width: number, height: number): Density {
+  if (width < 300 || height < 190) return 'compact';
+  if (width >= 520 && height >= 340) return 'expanded';
+  return 'regular';
+}

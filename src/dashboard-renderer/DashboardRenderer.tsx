@@ -2,25 +2,15 @@
 // Dashboard Renderer — 편집 화면, Capture Mode, PNG 출력이 모두 이 컴포넌트 하나를 쓴다.
 // 편집 전용 UI(선택 테두리, 핸들)는 여기에 넣지 않는다. 편집기가 별도 오버레이로 그린다.
 import { memo } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { LayoutItem, Project, WidgetInstance } from '@/shared-types';
-import { cellRect, type GridFrame } from '@/layout-engine';
+import { cellRect } from '@/layout-engine';
+import { frameFor, type RenderView } from '@/canvas';
 import { getTheme, type DashboardTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 
 export type RenderMode = 'edit' | 'capture' | 'export';
 
-export function gridFrame(theme: DashboardTheme): GridFrame {
-  const s = theme.space;
-  const y = s.padTop + s.header + s.headerGap;
-  return {
-    x: s.padX,
-    y,
-    width: theme.canvas.width - s.padX * 2,
-    height: theme.canvas.height - y - s.padBottom,
-    gap: s.gap,
-  };
-}
 
 export const WidgetView = memo(function WidgetView({ widget, width, height, theme }: { widget: WidgetInstance; width: number; height: number; theme: DashboardTheme }) {
   const def = getDefinition(widget.type);
@@ -76,17 +66,19 @@ function Header({ project, theme }: { project: Project; theme: DashboardTheme })
 
 export interface DashboardRendererProps {
   project: Project;
+  /** 어떤 캔버스·배치로 그릴지. resolveView()로 만든다 */
+  view: RenderView;
   mode: RenderMode;
   onSelect?: (id: string | null) => void;
 }
 
-export function DashboardRenderer({ project, mode, onSelect }: DashboardRendererProps) {
+export function DashboardRenderer({ project, view, mode, onSelect }: DashboardRendererProps) {
   const theme = getTheme(project.dashboard.themeId);
-  const frame = gridFrame(theme);
+  const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
   const animate = mode === 'edit' && !reduce;
   const byId = new Map(project.widgets.map((w) => [w.id, w]));
-  const items = project.layout.items.filter((it) => byId.has(it.widgetId));
+  const items = view.layout.items.filter((it) => byId.has(it.widgetId));
 
   return (
     <div
@@ -95,8 +87,8 @@ export function DashboardRenderer({ project, mode, onSelect }: DashboardRenderer
       onPointerDown={mode === 'edit' ? (e) => e.target === e.currentTarget && onSelect?.(null) : undefined}
       style={{
         position: 'relative',
-        width: theme.canvas.width,
-        height: theme.canvas.height,
+        width: view.output.width,
+        height: view.output.height,
         background: `${theme.color.backgroundGlow}, ${theme.color.background}`,
         fontFamily: theme.font,
         color: theme.color.ink,
@@ -105,26 +97,36 @@ export function DashboardRenderer({ project, mode, onSelect }: DashboardRenderer
       }}
     >
       <Header project={project} theme={theme} />
-      {items.map((it: LayoutItem) => {
-        const w = byId.get(it.widgetId)!;
-        const r = cellRect(frame, it);
-        const common = {
-          'data-widget-id': w.id,
-          'data-widget-type': w.type,
-          onPointerDown: mode === 'edit' ? (e: React.PointerEvent) => (e.stopPropagation(), onSelect?.(w.id)) : undefined,
-          style: { position: 'absolute' as const, cursor: mode === 'edit' ? 'pointer' : undefined },
-        };
-        const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} />;
-        return animate ? (
-          <motion.div key={w.id} {...common} initial={false} animate={{ left: r.left, top: r.top, width: r.width, height: r.height }} transition={spring}>
-            {content}
-          </motion.div>
-        ) : (
-          <div key={w.id} {...common} style={{ ...common.style, left: r.left, top: r.top, width: r.width, height: r.height }}>
-            {content}
-          </div>
-        );
-      })}
+      <AnimatePresence initial={false}>
+        {items.map((it: LayoutItem) => {
+          const w = byId.get(it.widgetId)!;
+          const r = cellRect(frame, it);
+          const common = {
+            'data-widget-id': w.id,
+            'data-widget-type': w.type,
+            onPointerDown: mode === 'edit' ? (e: React.PointerEvent) => (e.stopPropagation(), onSelect?.(w.id)) : undefined,
+            style: { position: 'absolute' as const, cursor: mode === 'edit' ? 'pointer' : undefined },
+          };
+          const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} />;
+          // 추가: 제자리에서 살짝 커지며 나타남 / 이동·크기 변경: 스프링 / 삭제: 줄어들며 사라짐
+          return animate ? (
+            <motion.div
+              key={w.id}
+              {...common}
+              initial={{ left: r.left, top: r.top, width: r.width, height: r.height, opacity: 0, scale: 0.94 }}
+              animate={{ left: r.left, top: r.top, width: r.width, height: r.height, opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.16 } }}
+              transition={spring}
+            >
+              {content}
+            </motion.div>
+          ) : (
+            <div key={w.id} {...common} style={{ ...common.style, left: r.left, top: r.top, width: r.width, height: r.height }}>
+              {content}
+            </div>
+          );
+        })}
+      </AnimatePresence>
       <div
         style={{
           position: 'absolute',

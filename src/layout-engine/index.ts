@@ -1,253 +1,343 @@
-// Layout Engine v0.1 — 12열 규칙 기반 자동 배치
-// 원칙: 결정적(같은 입력 → 같은 결과), 겹침 없음, 캔버스 밖으로 나가지 않음,
-// 넣을 수 없으면 잘라내지 않고 overflow로 보고한다.
+// Layout Engine v0.2 — 비율·개수 적응형 Bento 자동 배치
 //
-// 구조: [지표 띠(KPI·진행)] + [차트 영역]
-//  - Balanced: 권장 폭으로 줄을 만들고 남는 열·행을 고르게 나눈다.
-//  - Hero: 가장 중요한 차트가 차트 영역 왼쪽 전체 높이를 차지하고, 나머지는 오른쪽에 쌓는다.
-//  - Compact: 모든 위젯을 최소 폭으로 촘촘하게 흘려 넣고, 남는 행은 비워 둔다(추가 공간).
-import type { LayoutItem, LayoutMode, LayoutResult, WidgetInstance } from '@/shared-types';
-import { LAYOUT_META, type LayoutMeta } from '@/widgets/meta';
+// 원칙
+//  - 결정적: 같은 입력이면 항상 같은 결과.
+//  - 겹침 없음, 영역 밖으로 나가지 않음, 글자를 줄이거나 잘라 넣지 않는다.
+//  - 위젯 순서(사용자가 드래그로 바꿀 수 있음)를 존중한다. 앞 위젯일수록 왼쪽 위에 놓인다.
+//
+// 방식: 출력 영역을 길로틴(guillotine) 분할 — 사각형을 가로 또는 세로로 한 번씩 계속 자르는 방식 —
+// 으로 나누고, 순서대로 이어진 위젯 묶음을 각 조각에 넣는 모든 경우를 동적 계획법으로 비교해
+// 비용이 가장 낮은 배치를 고른다. 비용은 위젯별
+//   (1) 권장 비율에서 벗어난 정도, (2) 중요도 대비 면적 배분, (3) 편안한 최소 크기 미달,
+//   (4) 사용자가 직접 정한 크기와의 차이
+// 의 합이다. 같은 크기 카드의 반복이 아니라 위젯 성격에 맞는 서로 다른 크기가 자연스럽게 나온다.
+//
+// 공간이 부족하면 순서대로: 편안한 크기 → 압축 밀도(최소 크기) → 캔버스 아래로 확장(허용 시) →
+// 넣지 못한 위젯을 overflow로 보고(잘라내지 않음).
+import type { GridRect, LayoutItem, LayoutMode, LayoutResult, WidgetInstance } from '@/shared-types';
+import { LAYOUT_META, SIZE_CLASS } from '@/widgets/meta';
 
-export const COLS = 12;
-export const ROWS = 8;
+/** 그리드 한 칸의 목표 크기(px). 출력 영역 크기에 맞춰 열·행 수가 정해진다 */
+const UNIT = 88;
+const INF = Number.POSITIVE_INFINITY;
 
-const meta = (w: WidgetInstance): LayoutMeta => LAYOUT_META[w.type];
-
-function effectivePriority(w: WidgetInstance): number {
-  return w.importance * 100 + meta(w).priority;
+export interface LayoutArea {
+  width: number;
+  height: number;
+  gap: number;
 }
 
-/** 배치 순서: 띠(지표 → 차트 → 진행) → 우선순위 → 추가된 순서. 안정 정렬. */
-export function placementOrder(widgets: WidgetInstance[]): WidgetInstance[] {
+export interface LayoutOptions {
+  /** 공간이 부족할 때 캔버스를 아래로 늘려도 되는가 (편집 화면: 예, 고정 비율 출력: 아니오) */
+  allowGrow?: boolean;
+}
+
+export function gridFor(area: LayoutArea): { cols: number; rows: number } {
+  const cols = Math.max(4, Math.min(24, Math.round((area.width + area.gap) / (UNIT + area.gap))));
+  const rows = Math.max(3, Math.min(24, Math.round((area.height + area.gap) / (UNIT + area.gap))));
+  return { cols, rows };
+}
+
+/** 자동 정렬 순서: 지표 → 차트 → 진행, 같은 그룹 안에서는 중요도·우선순위. 안정 정렬 */
+export function autoOrder<T extends WidgetInstance>(widgets: T[]): T[] {
+  const key = (w: WidgetInstance) => LAYOUT_META[w.type].family;
+  const pr = (w: WidgetInstance) => w.importance * 100 + LAYOUT_META[w.type].priority;
   return widgets
     .map((w, i) => ({ w, i }))
-    .sort((a, b) => {
-      const ba = meta(a.w).band;
-      const bb = meta(b.w).band;
-      if (ba !== bb) return ba - bb;
-      const d = effectivePriority(b.w) - effectivePriority(a.w);
-      return d !== 0 ? d : a.i - b.i;
-    })
+    .sort((a, b) => key(a.w) - key(b.w) || pr(b.w) - pr(a.w) || a.i - b.i)
     .map((x) => x.w);
 }
 
-const isChart = (w: WidgetInstance) => meta(w).band === 1;
-
-/** Hero 대상: 차트 중 가장 우선순위가 높은 위젯. 차트가 없으면 가장 높은 위젯. */
-export function heroTarget(widgets: WidgetInstance[]): string | null {
-  const ordered = placementOrder(widgets);
-  const charts = ordered.filter(isChart);
-  const pool = charts.length ? charts : ordered;
-  if (!pool.length) return null;
-  let best = pool[0];
-  for (const w of pool) if (effectivePriority(w) > effectivePriority(best)) best = w;
-  return best.id;
-}
-
-interface Cell {
-  w: WidgetInstance;
-  width: number;
-}
-type Row = Cell[];
-
-/** 폭 제약 안에서 순서대로 줄을 만든다. targetW가 넘치면 최소 폭으로라도 넣는다. */
-function buildRows(items: WidgetInstance[], width: number, targetW: (w: WidgetInstance) => number, overflow: string[]): Row[] {
-  const rows: Row[] = [];
-  let row: Row = [];
-  let used = 0;
-  for (const w of items) {
-    const min = meta(w).min.w;
-    if (min > width) {
-      overflow.push(w.id);
-      continue;
-    }
-    const want = Math.max(min, Math.min(targetW(w), width));
-    if (used + want <= width) {
-      row.push({ w, width: want });
-      used += want;
-    } else if (row.length && used + min <= width) {
-      row.push({ w, width: min });
-      used += min;
-    } else {
-      if (row.length) rows.push(row);
-      row = [{ w, width: want }];
-      used = want;
-    }
-  }
-  if (row.length) rows.push(row);
-  return rows;
-}
-
-/** 남는 열을 왼쪽부터 한 칸씩 나눠 준다(최대 폭까지). */
-function distributeWidth(row: Row, width: number) {
-  let left = width - row.reduce((a, c) => a + c.width, 0);
-  let progressed = true;
-  while (left > 0 && progressed) {
-    progressed = false;
-    for (const c of row) {
-      if (left <= 0) break;
-      if (c.width < meta(c.w).max.w) {
-        c.width++;
-        left--;
-        progressed = true;
-      }
-    }
-  }
-}
-
-const rowMin = (r: Row) => Math.max(...r.map((c) => meta(c.w).min.h));
-const rowPref = (r: Row) => Math.max(...r.map((c) => meta(c.w).preferred.h));
-const rowMax = (r: Row) => Math.max(...r.map((c) => meta(c.w).max.h));
-
-/**
- * 줄 높이 결정. target → 안 되면 min → 그래도 넘치면 뒤쪽 줄부터 overflow.
- * fill이 true면 남는 행을 줄마다 고르게 나눈다.
- */
-function rowHeights(rows: Row[], available: number, target: (r: Row) => number, fill: boolean, overflow: string[]): { rows: Row[]; heights: number[] } {
-  let heights = rows.map(target);
-  if (heights.reduce((a, b) => a + b, 0) > available) heights = rows.map(rowMin);
-  const kept: Row[] = [];
-  const keptH: number[] = [];
-  let used = 0;
-  rows.forEach((r, i) => {
-    if (used + heights[i] <= available) {
-      kept.push(r);
-      keptH.push(heights[i]);
-      used += heights[i];
-    } else r.forEach((c) => overflow.push(c.w.id));
+/** 새 위젯을 넣을 자연스러운 위치: 같은 그룹의 마지막 뒤 */
+export function insertionIndex(widgets: WidgetInstance[], incoming: WidgetInstance): number {
+  const fam = LAYOUT_META[incoming.type].family;
+  let idx = 0;
+  widgets.forEach((w, i) => {
+    if (LAYOUT_META[w.type].family <= fam) idx = i + 1;
   });
-  if (fill) {
-    let left = available - used;
-    let progressed = true;
-    while (left > 0 && progressed) {
-      progressed = false;
-      for (let i = 0; i < kept.length && left > 0; i++) {
-        if (keptH[i] < rowMax(kept[i])) {
-          keptH[i]++;
-          left--;
-          progressed = true;
+  return idx;
+}
+
+/** Hero 모드에서 강조할 위젯: 중요도 × 가중치가 가장 큰 위젯(동률이면 앞 순서) */
+export function heroTarget(widgets: WidgetInstance[]): string | null {
+  let best: WidgetInstance | null = null;
+  let bestScore = -1;
+  for (const w of widgets) {
+    const s = w.importance * LAYOUT_META[w.type].weight * (LAYOUT_META[w.type].family === 1 ? 1.5 : 1);
+    if (s > bestScore) {
+      best = w;
+      bestScore = s;
+    }
+  }
+  return best?.id ?? null;
+}
+
+// ── 비용 모델 ───────────────────────────────────────────────
+interface Spec {
+  id: string;
+  min: { w: number; h: number };
+  comfort: { w: number; h: number };
+  aspect: [number, number];
+  target: number; // 목표 면적 px²
+  span: { w: number; h: number } | null;
+}
+
+interface Geometry {
+  cols: number;
+  rows: number;
+  colPx: number;
+  rowPx: number;
+  gap: number;
+}
+
+const spanPx = (n: number, unit: number, gap: number) => n * unit + (n - 1) * gap;
+
+function leafCost(s: Spec, gw: number, gh: number, g: Geometry, compact: boolean): number {
+  const pw = spanPx(gw, g.colPx, g.gap);
+  const ph = spanPx(gh, g.rowPx, g.gap);
+  if (pw + 0.5 < s.min.w || ph + 0.5 < s.min.h) return INF;
+  let c = 0;
+  const a = pw / ph;
+  const [lo, hi] = s.aspect;
+  const off = a < lo ? Math.log(lo / a) : a > hi ? Math.log(a / hi) : 0;
+  c += 3 * off;
+  c += Math.abs(Math.log((pw * ph) / s.target));
+  if (!compact && (pw < s.comfort.w || ph < s.comfort.h)) {
+    c += 2 + 6 * Math.max(0, 1 - pw / s.comfort.w) + 6 * Math.max(0, 1 - ph / s.comfort.h);
+  }
+  if (s.span) c += 2.5 * (Math.abs(Math.log(gw / s.span.w)) + Math.abs(Math.log(gh / s.span.h)));
+  return c;
+}
+
+/** 아무 위젯도 놓지 않는 빈 칸. 꼭 필요할 때(고정 위젯 주변 등)만 쓰이도록 비싸다 */
+function emptyCost(gw: number, gh: number, g: Geometry) {
+  return 1.5 + (10 * gw * gh) / (g.cols * g.rows);
+}
+
+// ── 크기만 보는 DP (장애물 없는 영역) ──────────────────────────
+// best(i, j, w, h): 위젯 i..j(포함)를 w×h 칸에 넣는 최소 비용. j < i 는 빈 영역.
+class Solver {
+  private memo: Float64Array;
+  private choice: Int32Array;
+  private posMemo = new Map<string, { cost: number; plan: number[] }>();
+
+  constructor(
+    private specs: Spec[],
+    private g: Geometry,
+    private compact: boolean,
+    private obstacles: GridRect[],
+  ) {
+    const n = Math.max(1, specs.length);
+    const size = n * n * (g.cols + 1) * (g.rows + 1);
+    this.memo = new Float64Array(size).fill(-1);
+    this.choice = new Int32Array(size).fill(-1);
+  }
+
+  private idx(i: number, j: number, w: number, h: number) {
+    const n = Math.max(1, this.specs.length);
+    return ((i * n + j) * (this.g.cols + 1) + w) * (this.g.rows + 1) + h;
+  }
+
+  best(i: number, j: number, w: number, h: number): number {
+    if (j < i) return emptyCost(w, h, this.g);
+    const k0 = this.idx(i, j, w, h);
+    if (this.memo[k0] >= 0) return this.memo[k0];
+    let best = INF;
+    let pick = -1;
+    if (i === j) {
+      best = leafCost(this.specs[i], w, h, this.g, this.compact);
+      pick = 0;
+    }
+    // choice 인코딩: 1 + ((orient * 32 + cut) * 32 + (k - i + 1))
+    for (let orient = 0; orient < 2; orient++) {
+      const len = orient === 0 ? w : h;
+      for (let cut = 1; cut < len; cut++) {
+        for (let k = i - 1; k <= j; k++) {
+          // 한쪽만 비는 분할은 위젯이 2개 이상일 때 의미가 없다 → 빈 쪽 허용은 하되 비용이 크다
+          const a = orient === 0 ? this.best(i, k, cut, h) : this.best(i, k, w, cut);
+          if (a >= best) continue;
+          const b = orient === 0 ? this.best(k + 1, j, w - cut, h) : this.best(k + 1, j, w, h - cut);
+          const c = a + b;
+          if (c < best - 1e-9) {
+            best = c;
+            pick = 1 + ((orient * 32 + cut) * 32 + (k - i + 1));
+          }
         }
       }
     }
+    this.memo[k0] = best;
+    this.choice[k0] = pick;
+    return best;
   }
-  return { rows: kept, heights: keptH };
-}
 
-function emit(rows: Row[], heights: number[], x0: number, y0: number, out: LayoutItem[]) {
-  let y = y0;
-  rows.forEach((r, i) => {
-    let x = x0;
-    for (const c of r) {
-      out.push({ widgetId: c.w.id, x, y, w: c.width, h: Math.min(heights[i], meta(c.w).max.h) });
-      x += c.width;
+  emit(i: number, j: number, x: number, y: number, w: number, h: number, out: { idx: number; rect: GridRect }[]) {
+    if (j < i) return;
+    const pick = this.choice[this.idx(i, j, w, h)];
+    if (pick === 0) {
+      out.push({ idx: i, rect: { x, y, w, h } });
+      return;
     }
-    y += heights[i];
-  });
-  return y - y0;
-}
-
-interface Attempt {
-  items: LayoutItem[];
-  overflow: string[];
-}
-
-/** 지표 띠: 높이 2(또는 hero 지표면 3) 줄. 차트 영역에 쓸 남은 행을 돌려준다. */
-function layoutStrip(strip: WidgetInstance[], heroId: string | null, items: LayoutItem[], overflow: string[], maxRows: number): number {
-  if (!strip.length) return 0;
-  const target = (w: WidgetInstance) => (w.id === heroId ? meta(w).hero.w : meta(w).preferred.w);
-  const rows = buildRows(strip, COLS, target, overflow);
-  rows.forEach((r) => distributeWidth(r, COLS));
-  const res = rowHeights(rows, maxRows, (r) => (r.some((c) => c.w.id === heroId) ? 3 : rowPref(r)), false, overflow);
-  return emit(res.rows, res.heights, 0, 0, items);
-}
-
-function balanced(widgets: WidgetInstance[]): Attempt {
-  const ordered = placementOrder(widgets);
-  const items: LayoutItem[] = [];
-  const overflow: string[] = [];
-  const strip = ordered.filter((w) => !isChart(w));
-  const charts = ordered.filter(isChart);
-  // 차트 최소 높이(3)를 위한 자리를 먼저 남겨 둔다
-  const stripRows = layoutStrip(strip, null, items, overflow, charts.length ? ROWS - 3 : ROWS);
-  const rows = buildRows(charts, COLS, (w) => meta(w).preferred.w, overflow);
-  rows.forEach((r) => distributeWidth(r, COLS));
-  const res = rowHeights(rows, ROWS - stripRows, rowPref, true, overflow);
-  emit(res.rows, res.heights, 0, stripRows, items);
-  return { items, overflow };
-}
-
-function hero(widgets: WidgetInstance[]): Attempt {
-  const ordered = placementOrder(widgets);
-  const heroId = heroTarget(widgets);
-  const heroW = ordered.find((w) => w.id === heroId);
-  if (!heroW || !isChart(heroW)) {
-    // 차트가 없으면 지표 띠에서 hero 지표를 크게
-    const items: LayoutItem[] = [];
-    const overflow: string[] = [];
-    layoutStrip(ordered, heroId, items, overflow, ROWS);
-    return { items, overflow };
-  }
-  const strip = ordered.filter((w) => !isChart(w));
-  const rest = ordered.filter((w) => isChart(w) && w.id !== heroId);
-  const hm = meta(heroW);
-
-  let best: Attempt | null = null;
-  // hero 폭을 넓은 쪽부터 줄여 가며, 나머지가 모두 들어가는 가장 넓은 hero를 고른다
-  for (let hw = hm.hero.w; hw >= hm.min.w; hw--) {
-    const items: LayoutItem[] = [];
-    const overflow: string[] = [];
-    const stripRows = layoutStrip(strip, null, items, overflow, ROWS - hm.min.h);
-    const avail = ROWS - stripRows;
-    const hh = Math.min(hm.max.h, avail);
-    if (hh < hm.min.h) {
-      overflow.push(heroW.id);
+    const p = pick - 1;
+    const kk = (p % 32) + i - 1;
+    const cut = Math.floor(p / 32) % 32;
+    const orient = Math.floor(p / 1024);
+    if (orient === 0) {
+      this.emit(i, kk, x, y, cut, h, out);
+      this.emit(kk + 1, j, x + cut, y, w - cut, h, out);
     } else {
-      items.push({ widgetId: heroW.id, x: 0, y: stripRows, w: hw, h: hh });
+      this.emit(i, kk, x, y, w, cut, out);
+      this.emit(kk + 1, j, x, y + cut, w, h - cut, out);
     }
-    const rightW = COLS - hw;
-    if (rest.length) {
-      if (rightW <= 0) rest.forEach((w) => overflow.push(w.id));
-      else {
-        const rows = buildRows(rest, rightW, (w) => meta(w).min.w, overflow);
-        rows.forEach((r) => distributeWidth(r, rightW));
-        const res = rowHeights(rows, avail, rowMin, true, overflow);
-        emit(res.rows, res.heights, hw, stripRows, items);
+  }
+
+  // ── 고정 위젯(장애물)이 있는 영역: 위치까지 보는 DP ──────────
+  private inside(r: GridRect, x: number, y: number, w: number, h: number) {
+    return r.x >= x && r.y >= y && r.x + r.w <= x + w && r.y + r.h <= y + h;
+  }
+
+  /** plan: [op, ...] 재구성을 위한 간단한 스택 표현 */
+  solveAt(i: number, j: number, x: number, y: number, w: number, h: number): { cost: number; plan: number[] } {
+    const obs = this.obstacles.filter((r) => this.inside(r, x, y, w, h));
+    if (!obs.length) return { cost: this.best(i, j, w, h), plan: [0, i, j, x, y, w, h] };
+    const key = `${i},${j},${x},${y},${w},${h}`;
+    const hit = this.posMemo.get(key);
+    if (hit) return hit;
+    let res = { cost: INF, plan: [] as number[] };
+    if (obs.length === 1 && obs[0].x === x && obs[0].y === y && obs[0].w === w && obs[0].h === h) {
+      res = { cost: j < i ? 0 : INF, plan: [2] };
+      this.posMemo.set(key, res);
+      return res;
+    }
+    for (let orient = 0; orient < 2; orient++) {
+      const len = orient === 0 ? w : h;
+      for (let cut = 1; cut < len; cut++) {
+        const line = (orient === 0 ? x : y) + cut;
+        const crosses = obs.some((r) => (orient === 0 ? r.x < line && r.x + r.w > line : r.y < line && r.y + r.h > line));
+        if (crosses) continue;
+        for (let k = i - 1; k <= j; k++) {
+          const A = orient === 0 ? this.solveAt(i, k, x, y, cut, h) : this.solveAt(i, k, x, y, w, cut);
+          if (A.cost >= res.cost) continue;
+          const B = orient === 0 ? this.solveAt(k + 1, j, x + cut, y, w - cut, h) : this.solveAt(k + 1, j, x, y + cut, w, h - cut);
+          if (A.cost + B.cost < res.cost - 1e-9) res = { cost: A.cost + B.cost, plan: [1, A.plan.length, ...A.plan, ...B.plan] };
+        }
       }
-    } else if (hw < COLS) {
-      // 차트가 hero 하나뿐이면 가능한 만큼 넓힌다
-      items[items.length - 1].w = Math.min(hm.max.w, COLS);
     }
-    const attempt = { items, overflow };
-    if (!best || overflow.length < best.overflow.length) best = attempt;
-    if (overflow.length === 0) break;
+    this.posMemo.set(key, res);
+    return res;
   }
-  return best!;
+
+  emitPlan(plan: number[], out: { idx: number; rect: GridRect }[]): number {
+    const op = plan[0];
+    if (op === 0) {
+      const [, i, j, x, y, w, h] = plan;
+      this.emit(i, j, x, y, w, h, out);
+      return 7;
+    }
+    if (op === 2) return 1;
+    const lenA = plan[1];
+    this.emitPlan(plan.slice(2, 2 + lenA), out);
+    return 2 + lenA + this.emitPlan(plan.slice(2 + lenA), out);
+  }
 }
 
-function compact(widgets: WidgetInstance[]): Attempt {
-  const ordered = placementOrder(widgets);
-  const items: LayoutItem[] = [];
+// ── 공개 API ────────────────────────────────────────────────
+function buildSpecs(widgets: WidgetInstance[], mode: LayoutMode, compact: boolean, totalPx: number): Spec[] {
+  const heroId = mode === 'hero' ? heroTarget(widgets) : null;
+  const raw = widgets.map((w) => {
+    const m = LAYOUT_META[w.type];
+    const sc = SIZE_CLASS[w.placement?.size ?? 'auto'];
+    let weight = m.weight * sc.weight * (w.importance === 3 ? 1.6 : w.importance === 1 ? 0.7 : 1);
+    if (mode === 'compact') weight = Math.pow(weight, 0.35);
+    if (w.id === heroId) weight *= 3.5;
+    return { w, m, sc, weight };
+  });
+  const sum = raw.reduce((a, r) => a + r.weight, 0) || 1;
+  return raw.map(({ w, m, sc, weight }) => ({
+    id: w.id,
+    min: compact || mode === 'compact' ? m.floor : m.comfort,
+    comfort: mode === 'compact' ? m.floor : m.comfort,
+    aspect: sc.aspect ?? m.aspect,
+    target: (weight / sum) * totalPx,
+    span: w.placement?.span ?? null,
+  }));
+}
+
+function geometry(area: LayoutArea, cols: number, rows: number, baseRows: number): Geometry {
+  const colPx = (area.width - area.gap * (cols - 1)) / cols;
+  // 행 높이는 기본 영역 기준으로 고정한다 → 늘어난 행은 캔버스를 아래로 확장한다
+  const rowPx = (area.height - area.gap * (baseRows - 1)) / baseRows;
+  return { cols, rows, colPx, rowPx, gap: area.gap };
+}
+
+function attempt(widgets: WidgetInstance[], pinned: { w: WidgetInstance; r: GridRect }[], mode: LayoutMode, area: LayoutArea, cols: number, rows: number, baseRows: number, compact: boolean) {
+  const g = geometry(area, cols, rows, baseRows);
+  const totalPx = spanPx(cols, g.colPx, g.gap) * spanPx(rows, g.rowPx, g.gap) - pinned.reduce((a, p) => a + spanPx(p.r.w, g.colPx, g.gap) * spanPx(p.r.h, g.rowPx, g.gap), 0);
+  const specs = buildSpecs(widgets, mode, compact, Math.max(1, totalPx));
+  const solver = new Solver(specs, g, compact, pinned.map((p) => p.r));
+  const n = specs.length;
+  const res = solver.solveAt(0, n - 1, 0, 0, cols, rows);
+  if (!Number.isFinite(res.cost)) return null;
+  const out: { idx: number; rect: GridRect }[] = [];
+  solver.emitPlan(res.plan, out);
+  const items: LayoutItem[] = out.map((o) => ({ widgetId: specs[o.idx].id, ...o.rect }));
+  for (const p of pinned) items.push({ widgetId: p.w.id, ...p.r });
+  return { items, cost: res.cost };
+}
+
+export function computeLayout(widgets: WidgetInstance[], mode: LayoutMode, area: LayoutArea, opts: LayoutOptions = {}): LayoutResult {
+  const { cols, rows: baseRows } = gridFor(area);
+  const ignoredPins: string[] = [];
+  const pinned: { w: WidgetInstance; r: GridRect }[] = [];
+  const free: WidgetInstance[] = [];
+  for (const w of widgets) {
+    const p = w.placement?.pin;
+    const valid =
+      p && p.cols === cols && p.rows === baseRows && p.x >= 0 && p.y >= 0 && p.x + p.w <= cols && p.y + p.h <= baseRows && !pinned.some((q) => overlaps(q.r, p));
+    if (valid) pinned.push({ w, r: { x: p.x, y: p.y, w: p.w, h: p.h } });
+    else {
+      if (p) ignoredPins.push(w.id);
+      free.push(w);
+    }
+  }
+
+  const done = (items: LayoutItem[], rows: number, usedFallback: boolean, overflow: string[] = []): LayoutResult => ({
+    mode,
+    items,
+    overflow,
+    usedFallback,
+    grid: { cols, rows, baseRows },
+    ignoredPins,
+  });
+
+  if (!free.length) return done(pinned.map((p) => ({ widgetId: p.w.id, ...p.r })), baseRows, false);
+
+  // 1) 편안한 크기 → 2) 압축 밀도(최소 크기)
+  for (const compact of [false, true]) {
+    if (compact && mode === 'compact') break; // 밀집 모드는 1)에서 이미 최소 크기를 쓴다
+    const r = attempt(free, pinned, mode, area, cols, baseRows, baseRows, compact);
+    if (r) return done(r.items, baseRows, compact);
+  }
+  // 3) 캔버스를 아래로 확장 (압축 밀도 유지)
+  if (opts.allowGrow) {
+    for (let extra = 1; extra <= baseRows * 2; extra++) {
+      const r = attempt(free, pinned, mode, area, cols, baseRows + extra, baseRows, true);
+      if (r) return done(r.items, baseRows + extra, true);
+    }
+  }
+  // 4) 뒤 순서 위젯부터 하나씩 빼며 들어가는 만큼만 배치, 나머지는 overflow로 보고
+  const kept = [...free];
   const overflow: string[] = [];
-  const rows = buildRows(ordered, COLS, (w) => meta(w).min.w, overflow);
-  rows.forEach((r) => distributeWidth(r, COLS));
-  const res = rowHeights(rows, ROWS, rowMin, false, overflow);
-  emit(res.rows, res.heights, 0, 0, items);
-  return { items, overflow };
+  while (kept.length) {
+    overflow.unshift(kept.pop()!.id);
+    if (!kept.length) break;
+    const r = attempt(kept, pinned, mode, area, cols, baseRows, baseRows, true);
+    if (r) return done(r.items, baseRows, true, overflow);
+  }
+  return done(pinned.map((p) => ({ widgetId: p.w.id, ...p.r })), baseRows, true, overflow);
 }
 
-export function computeLayout(widgets: WidgetInstance[], mode: LayoutMode): LayoutResult {
-  const run = mode === 'hero' ? hero : mode === 'compact' ? compact : balanced;
-  let res = run(widgets);
-  let usedFallback = false;
-  if (res.overflow.length && mode !== 'compact') {
-    const alt = compact(widgets);
-    if (alt.overflow.length < res.overflow.length) {
-      res = alt;
-      usedFallback = true;
-    }
-  }
-  return { mode, items: res.items, overflow: res.overflow, usedFallback };
+function overlaps(a: GridRect, b: GridRect) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 // ── 픽셀 좌표 ───────────────────────────────────────────────
@@ -255,13 +345,17 @@ export interface GridFrame {
   x: number;
   y: number;
   width: number;
+  /** 기본(확장 전) 영역 높이 */
   height: number;
   gap: number;
+  cols: number;
+  rows: number;
+  baseRows: number;
 }
 
 export function cellRect(frame: GridFrame, it: Pick<LayoutItem, 'x' | 'y' | 'w' | 'h'>) {
-  const colW = (frame.width - frame.gap * (COLS - 1)) / COLS;
-  const rowH = (frame.height - frame.gap * (ROWS - 1)) / ROWS;
+  const colW = (frame.width - frame.gap * (frame.cols - 1)) / frame.cols;
+  const rowH = (frame.height - frame.gap * (frame.baseRows - 1)) / frame.baseRows;
   return {
     left: frame.x + it.x * (colW + frame.gap),
     top: frame.y + it.y * (rowH + frame.gap),
@@ -270,19 +364,32 @@ export function cellRect(frame: GridFrame, it: Pick<LayoutItem, 'x' | 'y' | 'w' 
   };
 }
 
+/** 확장된 행 때문에 캔버스가 늘어나는 높이(px) */
+export function extraHeight(frame: GridFrame) {
+  const rowH = (frame.height - frame.gap * (frame.baseRows - 1)) / frame.baseRows;
+  return Math.max(0, frame.rows - frame.baseRows) * (rowH + frame.gap);
+}
+
+/** 화면 좌표(그리드 영역 기준 px) → 그리드 칸 */
+export function pointToCell(frame: GridFrame, px: number, py: number) {
+  const colW = (frame.width - frame.gap * (frame.cols - 1)) / frame.cols;
+  const rowH = (frame.height - frame.gap * (frame.baseRows - 1)) / frame.baseRows;
+  return { c: Math.floor((px - frame.x) / (colW + frame.gap)), r: Math.floor((py - frame.y) / (rowH + frame.gap)), colW, rowH };
+}
+
 /** 검증용: 겹침·경계 위반이 없는지 */
-export function validateLayout(items: LayoutItem[]): string[] {
+export function validateLayout(items: LayoutItem[], grid: { cols: number; rows: number }): string[] {
   const errors: string[] = [];
-  const grid = Array.from({ length: ROWS }, () => Array<boolean>(COLS).fill(false));
+  const cells = Array.from({ length: grid.rows }, () => Array<boolean>(grid.cols).fill(false));
   for (const it of items) {
-    if (it.w < 1 || it.h < 1 || it.x < 0 || it.y < 0 || it.x + it.w > COLS || it.y + it.h > ROWS) {
+    if (it.w < 1 || it.h < 1 || it.x < 0 || it.y < 0 || it.x + it.w > grid.cols || it.y + it.h > grid.rows) {
       errors.push(`${it.widgetId}: out of bounds`);
       continue;
     }
     let clash = false;
-    for (let r = it.y; r < it.y + it.h; r++) for (let c = it.x; c < it.x + it.w; c++) if (grid[r][c]) clash = true;
+    for (let r = it.y; r < it.y + it.h; r++) for (let c = it.x; c < it.x + it.w; c++) if (cells[r][c]) clash = true;
     if (clash) errors.push(`${it.widgetId}: overlaps`);
-    for (let r = it.y; r < it.y + it.h; r++) for (let c = it.x; c < it.x + it.w; c++) grid[r][c] = true;
+    for (let r = it.y; r < it.y + it.h; r++) for (let c = it.x; c < it.x + it.w; c++) cells[r][c] = true;
   }
   return errors;
 }

@@ -1,33 +1,45 @@
 // 위젯 배치 메타데이터 — React에 의존하지 않는 순수 데이터 (layout-engine이 사용)
-import type { WidgetType } from '@/shared-types';
+// 크기는 그리드 칸이 아니라 실제 픽셀로 정의한다. 그래야 16:9, 1:1, A4 등 어떤 출력 비율에서도
+// 같은 기준으로 배치할 수 있다.
+import type { SizeClass, WidgetType } from '@/shared-types';
 
-export interface Size {
+export interface Px {
   w: number;
   h: number;
 }
 
 export interface LayoutMeta {
-  /** 최소 크기 */
-  min: Size;
-  /** 허용 최대 크기 (min~max 범위가 허용 가능한 크기) */
-  max: Size;
-  /** 권장 크기 (Balanced) */
-  preferred: Size;
-  /** 핵심 강조 시 크기 (Hero) */
-  hero: Size;
-  /** 권장 가로:세로 픽셀 비율 */
-  aspect: number;
-  /** 기본 우선순위. 클수록 먼저, 크게 배치된다 */
+  /** 정보를 편안하게 읽을 수 있는 최소 크기 */
+  comfort: Px;
+  /** 정보 밀도를 줄여(compact) 겨우 표현 가능한 절대 최소 크기. 이보다 작게는 배치하지 않는다 */
+  floor: Px;
+  /** 보기 좋은 가로:세로 비율 범위 */
+  aspect: [number, number];
+  /** 화면 면적 배분 가중치 */
+  weight: number;
+  /** 자동 정렬 시 우선순위. 클수록 앞(왼쪽 위)에 */
   priority: number;
-  /** 배치 띠. 0 = 상단 지표줄, 1 = 차트, 2 = 하단 진행 */
-  band: 0 | 1 | 2;
+  /** 자동 정렬 그룹. 0 지표 → 1 차트 → 2 진행 */
+  family: 0 | 1 | 2;
 }
 
 export const LAYOUT_META: Record<WidgetType, LayoutMeta> = {
-  kpi: { min: { w: 3, h: 2 }, max: { w: 6, h: 3 }, preferred: { w: 3, h: 2 }, hero: { w: 6, h: 3 }, aspect: 2.3, priority: 30, band: 0 },
-  gauge: { min: { w: 3, h: 3 }, max: { w: 4, h: 4 }, preferred: { w: 3, h: 3 }, hero: { w: 4, h: 4 }, aspect: 1.2, priority: 16, band: 1 },
-  area: { min: { w: 4, h: 3 }, max: { w: 12, h: 6 }, preferred: { w: 6, h: 4 }, hero: { w: 8, h: 6 }, aspect: 2.4, priority: 25, band: 1 },
-  bar: { min: { w: 4, h: 3 }, max: { w: 8, h: 6 }, preferred: { w: 4, h: 4 }, hero: { w: 8, h: 6 }, aspect: 1.6, priority: 20, band: 1 },
-  donut: { min: { w: 3, h: 3 }, max: { w: 6, h: 6 }, preferred: { w: 4, h: 4 }, hero: { w: 6, h: 6 }, aspect: 1.4, priority: 18, band: 1 },
-  progress: { min: { w: 3, h: 2 }, max: { w: 12, h: 3 }, preferred: { w: 4, h: 2 }, hero: { w: 6, h: 2 }, aspect: 4, priority: 12, band: 2 },
+  kpi: { comfort: { w: 300, h: 170 }, floor: { w: 230, h: 140 }, aspect: [1.3, 3.2], weight: 1, priority: 30, family: 0 },
+  progress: { comfort: { w: 320, h: 150 }, floor: { w: 250, h: 130 }, aspect: [1.8, 6], weight: 1, priority: 12, family: 2 },
+  gauge: { comfort: { w: 270, h: 250 }, floor: { w: 220, h: 200 }, aspect: [0.8, 1.7], weight: 1.4, priority: 16, family: 1 },
+  donut: { comfort: { w: 330, h: 270 }, floor: { w: 250, h: 220 }, aspect: [0.9, 2.3], weight: 1.8, priority: 18, family: 1 },
+  bar: { comfort: { w: 380, h: 270 }, floor: { w: 280, h: 220 }, aspect: [1, 2.6], weight: 2.2, priority: 20, family: 1 },
+  area: { comfort: { w: 440, h: 270 }, floor: { w: 320, h: 220 }, aspect: [1.6, 3.6], weight: 2.6, priority: 25, family: 1 },
 };
+
+/** 사용자가 고른 크기(Apple 위젯의 Small/Medium/Large 같은 개념)가 배치에 주는 영향 */
+export const SIZE_CLASS: Record<SizeClass, { label: string; weight: number; aspect: [number, number] | null }> = {
+  auto: { label: '자동', weight: 1, aspect: null },
+  small: { label: 'S', weight: 0.55, aspect: [0.8, 1.35] },
+  medium: { label: 'M', weight: 1, aspect: [1.6, 2.8] },
+  large: { label: 'L', weight: 2.2, aspect: [0.9, 1.6] },
+  wide: { label: 'Wide', weight: 1.7, aspect: [2.8, 7] },
+  tall: { label: 'Tall', weight: 1.3, aspect: [0.45, 0.95] },
+};
+
+export const SIZE_CLASS_ORDER: SizeClass[] = ['auto', 'small', 'medium', 'large', 'wide', 'tall'];

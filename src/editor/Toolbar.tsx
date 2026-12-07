@@ -47,6 +47,14 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
             </button>
           ))}
         </div>
+        <button
+          className="ds-btn ghost"
+          onClick={() => useProjectStore.getState().autoArrange()}
+          title="직접 바꾼 순서·크기·고정을 모두 풀고 처음부터 자동으로 배치합니다"
+          data-testid="auto-arrange"
+        >
+          자동 정렬
+        </button>
       </div>
       <span className="ds-divider hide-narrow" />
       <div className="group">

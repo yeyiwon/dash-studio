@@ -7,6 +7,8 @@ import { pearlReport } from '@/theme-engine';
 import { Field, NumberInput, SeriesEditor } from './fields';
 import { IconPanelRight, IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
+import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
+import { resolveView } from '@/canvas';
 
 const COLORS: { key: ColorKey; label: string }[] = [
   { key: 'ice', label: '아이스 블루' },
@@ -18,7 +20,7 @@ const COLORS: { key: ColorKey; label: string }[] = [
 
 function WidgetInspector({ widget }: { widget: WidgetInstance }) {
   const def = getDefinition(widget.type);
-  const { updateWidget, updateWidgetData, removeWidget } = useProjectStore.getState();
+  const { updateWidget, updateWidgetData, removeWidget, setPlacement, togglePin } = useProjectStore.getState();
   const data = widget.data as unknown as Record<string, unknown>;
   const kind = (data.kind as ValueKind | undefined) ?? 'count';
   const div = unitDivisor(kind, widget.style.currencyUnit);
@@ -41,6 +43,24 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
             ))}
           </div>
         </Field>
+        <Field label="크기" hint={widget.placement?.span ? '캔버스에서 직접 조절함' : '자동 배치가 존중하는 희망 크기'}>
+          <div className="ds-seg full">
+            {SIZE_CLASS_ORDER.map((s) => (
+              <button
+                key={s}
+                aria-pressed={(widget.placement?.size ?? 'auto') === s && !widget.placement?.span}
+                onClick={() => setPlacement(widget.id, { size: s, span: null })}
+                data-testid={`size-${s}`}
+              >
+                {SIZE_CLASS[s].label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <label className="ds-check">
+          <span>현재 위치에 고정</span>
+          <input type="checkbox" checked={!!widget.placement?.pin} onChange={() => togglePin(widget.id)} data-testid="insp-pin" />
+        </label>
       </div>
 
       <div className="ds-section">
@@ -173,8 +193,8 @@ function DashboardInspector() {
       <div className="ds-section">
         <h3>출력</h3>
         <div className="ds-kv">
-          <span>규격</span>
-          <span>16:9 · 1920 × 1080</span>
+          <span>편집 캔버스</span>
+          <span>{(({ output }) => `${output.width} × ${output.height}`)(resolveView(project, 'edit'))}</span>
         </div>
         <div className="ds-kv">
           <span>테마</span>

@@ -1,8 +1,9 @@
 // Project Store — 프로젝트 상태 + 실행 취소/다시 실행.
 // 선택·패널·확대율 같은 편집기 UI 상태는 히스토리에 넣지 않는다.
 import { create } from 'zustand';
-import type { Importance, LayoutMode, Project, WidgetInstance, WidgetType } from '@/shared-types';
-import { computeLayout } from '@/layout-engine';
+import type { CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetType } from '@/shared-types';
+import { autoOrder, insertionIndex } from '@/layout-engine';
+import { editLayout } from '@/canvas';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
 
@@ -23,8 +24,17 @@ interface StoreState extends UiState {
   future: Project[];
   lastCommit: { key: string; at: number } | null;
 
-  addWidget(type: WidgetType): string;
+  addWidget(type: WidgetType, opts?: { variant?: string; size?: SizeClass }): string;
   removeWidget(id: string): void;
+  /** 순서를 바꾼다(드래그). 순서가 곧 배치 우선순위다 */
+  moveWidget(id: string, toIndex: number): void;
+  swapWidgets(a: string, b: string): void;
+  setPlacement(id: string, patch: Partial<WidgetPlacement>): void;
+  /** 현재 자리에 고정/해제 */
+  togglePin(id: string): void;
+  /** 순서·수동 크기·고정을 모두 초기화하고 자동 배치 */
+  autoArrange(): void;
+  setCapture(patch: Partial<CaptureSettings>): void;
   updateWidget(id: string, patch: Partial<Pick<WidgetInstance, 'title' | 'variant' | 'importance' | 'style'>>, coalesceKey?: string): void;
   updateWidgetData(id: string, data: Record<string, unknown>, coalesceKey?: string): void;
   setLayoutMode(mode: LayoutMode): void;
@@ -54,8 +64,10 @@ function nextWidgetId(widgets: WidgetInstance[]): string {
 }
 
 function withLayout(p: Project): Project {
-  return { ...p, layout: computeLayout(p.widgets, p.layoutMode) };
+  return { ...p, layout: editLayout(p) };
 }
+
+const placementOf = (w: WidgetInstance): WidgetPlacement => w.placement ?? { size: 'auto' };
 
 export const useProjectStore = create<StoreState>((set, get) => {
   /** 새 프로젝트 상태를 히스토리와 함께 반영. 같은 coalesceKey로 연속 입력하면 하나로 합친다. */
@@ -82,15 +94,77 @@ export const useProjectStore = create<StoreState>((set, get) => {
     zoom: 'fit',
     captureMode: false,
 
-    addWidget(type) {
+    addWidget(type, opts = {}) {
       const { project } = get();
       const def = getDefinition(type);
       const seed = def.create();
       const id = nextWidgetId(project.widgets);
-      const widget = { id, type, importance: 2 as Importance, ...seed } as WidgetInstance;
-      commit(withLayout({ ...project, widgets: [...project.widgets, widget] }));
+      const widget = {
+        id,
+        type,
+        importance: 2 as Importance,
+        ...seed,
+        variant: opts.variant && def.variants.some((v) => v.id === opts.variant) ? opts.variant : seed.variant,
+        placement: { size: opts.size ?? 'auto' },
+      } as WidgetInstance;
+      const widgets = [...project.widgets];
+      widgets.splice(insertionIndex(widgets, widget), 0, widget);
+      commit(withLayout({ ...project, widgets }));
       set({ selectedId: id });
       return id;
+    },
+
+    moveWidget(id, toIndex) {
+      const { project } = get();
+      const from = project.widgets.findIndex((w) => w.id === id);
+      if (from < 0) return;
+      const to = Math.max(0, Math.min(project.widgets.length - 1, toIndex));
+      if (from === to) return;
+      const widgets = [...project.widgets];
+      const [w] = widgets.splice(from, 1);
+      widgets.splice(to, 0, w);
+      commit(withLayout({ ...project, widgets }));
+    },
+
+    swapWidgets(a, b) {
+      const { project } = get();
+      const ia = project.widgets.findIndex((w) => w.id === a);
+      const ib = project.widgets.findIndex((w) => w.id === b);
+      if (ia < 0 || ib < 0 || ia === ib) return;
+      const widgets = [...project.widgets];
+      [widgets[ia], widgets[ib]] = [widgets[ib], widgets[ia]];
+      commit(withLayout({ ...project, widgets }));
+    },
+
+    setPlacement(id, patch) {
+      const { project } = get();
+      const widgets = project.widgets.map((w) => (w.id === id ? { ...w, placement: { ...placementOf(w), ...patch } } : w));
+      commit(withLayout({ ...project, widgets }));
+    },
+
+    togglePin(id) {
+      const { project } = get();
+      const item = project.layout.items.find((i) => i.widgetId === id);
+      const g = project.layout.grid;
+      const widgets = project.widgets.map((w) => {
+        if (w.id !== id) return w;
+        const p = placementOf(w);
+        // 기본 영역 안에 있을 때만 고정할 수 있다(아래로 늘어난 영역은 고정 대상이 아님)
+        if (p.pin || !item || item.y + item.h > g.baseRows) return { ...w, placement: { ...p, pin: null } };
+        return { ...w, placement: { ...p, pin: { x: item.x, y: item.y, w: item.w, h: item.h, cols: g.cols, rows: g.baseRows } } };
+      });
+      commit(withLayout({ ...project, widgets }));
+    },
+
+    autoArrange() {
+      const { project } = get();
+      const widgets = autoOrder(project.widgets).map((w) => ({ ...w, placement: { size: placementOf(w).size } }));
+      commit(withLayout({ ...project, widgets }));
+    },
+
+    setCapture(patch) {
+      const { project } = get();
+      commit({ ...project, capture: { ...project.capture, ...patch, custom: { ...project.capture.custom, ...patch.custom } } }, 'capture');
     },
 
     removeWidget(id) {

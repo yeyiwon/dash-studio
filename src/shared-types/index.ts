@@ -9,6 +9,25 @@ export type LayoutMode = 'balanced' | 'hero' | 'compact';
 
 export type Importance = 1 | 2 | 3;
 
+/** Apple 위젯처럼 사용자가 고르는 크기. auto면 배치 엔진이 결정한다. */
+export type SizeClass = 'auto' | 'small' | 'medium' | 'large' | 'wide' | 'tall';
+
+export interface GridRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 배치에 관한 사용자 의사. 데이터·스타일과 분리된다. */
+export interface WidgetPlacement {
+  size: SizeClass;
+  /** 캔버스에서 직접 크기를 조절했을 때의 희망 크기(그리드 칸). 자동 배치가 최대한 존중한다 */
+  span?: { w: number; h: number } | null;
+  /** 고정 위치. 같은 그리드(cols×rows)에서만 유효하며, 자동 배치가 이 칸을 건드리지 않는다 */
+  pin?: (GridRect & { cols: number; rows: number }) | null;
+}
+
 /** 대시보드 테마 팔레트의 키. 실제 색상값은 theme-engine이 결정한다. */
 export type ColorKey = 'ice' | 'amethyst' | 'teal' | 'graphite' | 'coral';
 
@@ -82,13 +101,14 @@ export interface WidgetInstance<T extends WidgetType = WidgetType> {
   importance: Importance;
   data: WidgetDataMap[T];
   style: WidgetStyle;
+  placement?: WidgetPlacement;
 }
 
 // ── 배치 ────────────────────────────────────────────────────
 export interface LayoutItem {
   widgetId: string;
-  x: number; // column 0..11
-  y: number; // row 0..ROWS-1
+  x: number; // column 0..cols-1
+  y: number; // row 0..rows-1
   w: number;
   h: number;
 }
@@ -100,6 +120,18 @@ export interface LayoutResult {
   overflow: string[];
   /** 요청한 배치 방식으로는 공간이 부족해 최소 크기로 다시 배치했는지 */
   usedFallback: boolean;
+  /** 배치에 쓴 그리드. rows > baseRows이면 캔버스를 아래로 늘렸다는 뜻 */
+  grid: { cols: number; rows: number; baseRows: number };
+  /** 무시된(그리드가 달라졌거나 충돌한) 고정 위치 */
+  ignoredPins: string[];
+}
+
+/** Capture Mode 출력 비율 */
+export type CaptureRatioId = '16:9' | '4:3' | '1:1' | '4:5' | 'a4-landscape' | 'a4-portrait' | 'custom';
+
+export interface CaptureSettings {
+  ratio: CaptureRatioId;
+  custom: { width: number; height: number };
 }
 
 // ── 프로젝트 ────────────────────────────────────────────────
@@ -120,4 +152,5 @@ export interface Project {
   layoutMode: LayoutMode;
   widgets: WidgetInstance[];
   layout: LayoutResult;
+  capture: CaptureSettings;
 }

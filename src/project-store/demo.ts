@@ -1,6 +1,8 @@
 // Demo Data — 실제 회사 자료가 아니다. 위젯 간 같은 지표가 서로 일치하도록 한 곳에서 계산한다.
 import { SCHEMA_VERSION, type Project, type WidgetInstance } from '@/shared-types';
-import { computeLayout } from '@/layout-engine';
+import { autoOrder, computeLayout } from '@/layout-engine';
+import { contentArea, DEFAULT_CAPTURE } from '@/canvas';
+import { getTheme } from '@/theme-engine';
 
 const EOK = 100_000_000; // 1억 원
 
@@ -131,7 +133,8 @@ export function demoWidgets(): WidgetInstance[] {
 }
 
 export function demoProject(): Project {
-  const widgets = demoWidgets();
+  const widgets = autoOrder(demoWidgets());
+  const theme = getTheme('pearl-report');
   return {
     schemaVersion: SCHEMA_VERSION,
     id: 'demo-finance-monthly',
@@ -145,6 +148,7 @@ export function demoProject(): Project {
     },
     layoutMode: 'balanced',
     widgets,
-    layout: computeLayout(widgets, 'balanced'),
+    layout: computeLayout(widgets, 'balanced', contentArea(theme, theme.canvas), { allowGrow: true }),
+    capture: DEFAULT_CAPTURE,
   };
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Project } from '@/shared-types';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
-import { getTheme } from '@/theme-engine';
+import { resolveView, type RenderView } from '@/canvas';
 import { ExportError, downloadBlob, renderPng, safeFileName, type PngResult } from './index';
 
 export type ExportStatus =
@@ -23,17 +23,21 @@ export function usePngExport(project: Project) {
   const projectRef = useRef(project);
   projectRef.current = project;
   const pending = useRef<{ download: boolean } | null>(null);
+  const viewRef = useRef<RenderView | null>(null);
 
-  const start = useCallback((opts: { download: boolean } = { download: true }) => {
+  /** target: 'edit' = 편집 캔버스 그대로, 'capture' = Capture Mode에서 고른 출력 비율 */
+  const start = useCallback((opts: { download: boolean; target?: 'edit' | 'capture' } = { download: true }) => {
     if (pending.current) return;
-    if (projectRef.current.layout.overflow.length) {
+    const view = resolveView(projectRef.current, opts.target ?? 'edit');
+    if (view.layout.overflow.length) {
       setStatus({
         state: 'error',
         stage: 'layout',
-        message: `출력 영역에 들어가지 않는 위젯이 ${projectRef.current.layout.overflow.length}개 있어 내보내지 않았습니다. 위젯을 삭제하거나 밀집 배치를 사용하세요.`,
+        message: `출력 영역에 들어가지 않는 위젯이 ${view.layout.overflow.length}개 있어 내보내지 않았습니다. 위젯을 삭제하거나 밀집 배치·다른 비율을 사용하세요.`,
       });
       return;
     }
+    viewRef.current = view;
     pending.current = opts;
     setStatus({ state: 'working' });
     setStageOn(true);
@@ -43,11 +47,11 @@ export function usePngExport(project: Project) {
     if (!stageOn || !pending.current) return;
     const opts = pending.current;
     const el = stageRef.current?.querySelector<HTMLElement>('[data-dashboard-root]');
-    const theme = getTheme(projectRef.current.dashboard.themeId);
+    const view = viewRef.current!;
     (async () => {
       try {
         if (!el) throw new ExportError('Export Stage가 마운트되지 않았습니다.', 'render');
-        const result = await renderPng(el, theme.canvas);
+        const result = await renderPng(el, view.output);
         const fileName = safeFileName(projectRef.current.name, result.width, result.height);
         if (opts.download) downloadBlob(result.blob, fileName);
         (window as unknown as { __lastExport?: unknown }).__lastExport = { width: result.width, height: result.height, bytes: result.bytes, ms: result.ms, fileName };
@@ -70,9 +74,9 @@ export function usePngExport(project: Project) {
             ref={stageRef}
             aria-hidden
             data-export-stage=""
-            style={{ position: 'fixed', left: -30000, top: 0, width: 1920, height: 1080, overflow: 'hidden', pointerEvents: 'none' }}
+            style={{ position: 'fixed', left: -30000, top: 0, width: viewRef.current!.output.width, height: viewRef.current!.output.height, overflow: 'hidden', pointerEvents: 'none' }}
           >
-            <DashboardRenderer project={projectRef.current} mode="export" />
+            <DashboardRenderer project={projectRef.current} view={viewRef.current!} mode="export" />
           </div>,
           document.body,
         )
