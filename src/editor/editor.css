@@ -1,0 +1,393 @@
+/* Pearl Spatial Workspace — 편집기 전용 디자인 시스템 (대시보드 결과물 테마와 분리) */
+.ds-app {
+  --pearl-0: #ffffff;
+  --pearl-1: #fafafc;
+  --pearl-2: #f0f1f5;
+  --silver-1: #e4e6ec;
+  --silver-2: #cfd3db;
+  --silver-3: #a3a9b6;
+  --ink-1: #161923;
+  --ink-2: #464b5a;
+  --ink-3: #7c8291;
+  --ice: #3f84ec;
+  --ice-strong: #2e6fd6;
+  --ice-soft: rgba(63, 132, 236, 0.1);
+  --amethyst: #8a76ec;
+  --amethyst-soft: rgba(138, 118, 236, 0.12);
+  --danger: #d4524e;
+  --radius: 8px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-columns: var(--lib-w, 288px) minmax(0, 1fr) var(--insp-w, 320px);
+  grid-template-areas:
+    'top top top'
+    'lib stage insp';
+  background: var(--pearl-2);
+  color: var(--ink-1);
+  font-family: 'Pretendard Variable', Pretendard, 'Noto Sans CJK KR', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  transition: grid-template-columns 220ms var(--ease);
+}
+.ds-app[data-lib='closed'] { --lib-w: 52px; }
+.ds-app[data-insp='closed'] { --insp-w: 52px; }
+@media (max-width: 1360px) {
+  .ds-app { --lib-w: 240px; --insp-w: 288px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-app, .ds-app * { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
+
+/* ── 공통 컨트롤 ───────────────────────────── */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--silver-1);
+  background: var(--pearl-0);
+  color: var(--ink-1);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+.ds-btn:hover { border-color: var(--silver-2); background: #fdfdfe; }
+.ds-btn:focus-visible, .ds-input:focus-visible, .ds-seg button:focus-visible, .ds-icon:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
+.ds-btn:disabled { opacity: 0.45; cursor: default; }
+.ds-btn.primary { background: var(--ink-1); border-color: var(--ink-1); color: #fff; }
+.ds-btn.primary:hover { background: #262a36; }
+.ds-btn.danger { color: var(--danger); }
+.ds-btn.danger:hover { border-color: rgba(212, 82, 78, 0.4); background: rgba(212, 82, 78, 0.05); }
+.ds-icon {
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.ds-icon:hover { background: var(--pearl-2); color: var(--ink-1); }
+.ds-icon:disabled { opacity: 0.35; cursor: default; background: transparent; }
+
+.ds-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--silver-1);
+  background: var(--pearl-0);
+  color: var(--ink-1);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.ds-input:hover { border-color: var(--silver-2); }
+.ds-input[aria-invalid='true'] { border-color: var(--danger); background: rgba(212, 82, 78, 0.04); }
+select.ds-input { appearance: none; padding-right: 28px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237c8291' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+
+.ds-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--pearl-2);
+  border: 1px solid var(--silver-1);
+}
+.ds-seg button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ds-seg button:hover { color: var(--ink-1); }
+.ds-seg button[aria-pressed='true'] { background: var(--pearl-0); color: var(--ink-1); box-shadow: 0 1px 2px rgba(22, 25, 35, 0.08), 0 0 0 1px var(--silver-1); }
+.ds-seg.full { display: flex; }
+.ds-seg.full button { flex: 1; }
+
+/* ── 상단 툴바 ─────────────────────────────── */
+.ds-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 16px;
+  background: var(--pearl-1);
+  border-bottom: 1px solid var(--silver-1);
+  min-width: 0;
+}
+.ds-brand { display: flex; align-items: center; gap: 10px; flex: none; }
+.ds-brand b { font-size: 13px; letter-spacing: 0.12em; font-weight: 700; }
+.ds-brand small { color: var(--ink-3); font-size: 11.5px; }
+.ds-divider { width: 1px; height: 20px; background: var(--silver-1); flex: none; }
+.ds-name {
+  min-width: 120px;
+  max-width: 280px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink-1);
+  padding: 0 8px;
+}
+.ds-name:hover { border-color: var(--silver-1); }
+.ds-name:focus { outline: none; border-color: var(--ice); background: var(--pearl-0); }
+.ds-top .spacer { flex: 1; min-width: 8px; }
+.ds-top .group { display: flex; align-items: center; gap: 4px; flex: none; }
+.ds-top .label { color: var(--ink-3); margin-right: 4px; font-size: 12px; }
+
+/* ── 좌·우 레일 ────────────────────────────── */
+.ds-rail {
+  background: var(--pearl-1);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.ds-lib { grid-area: lib; border-right: 1px solid var(--silver-1); }
+.ds-insp { grid-area: insp; border-left: 1px solid var(--silver-1); }
+.ds-rail-head {
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 16px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.ds-rail[data-open='false'] .ds-rail-head { padding: 0; justify-content: center; }
+.ds-rail[data-open='false'] .ds-rail-body, .ds-rail[data-open='false'] .ds-rail-title { display: none; }
+.ds-rail-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 24px; }
+
+.ds-search { position: relative; margin-bottom: 10px; }
+.ds-search svg { position: absolute; left: 10px; top: 9px; color: var(--ink-3); }
+.ds-search input { padding-left: 30px; }
+.ds-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
+.ds-tabs button {
+  height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid transparent; background: transparent;
+  font: inherit; color: var(--ink-3); cursor: pointer; font-weight: 550;
+}
+.ds-tabs button:hover { color: var(--ink-1); }
+.ds-tabs button[aria-pressed='true'] { color: var(--ink-1); border-color: var(--silver-1); background: var(--pearl-0); }
+
+.ds-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--silver-1);
+  border-radius: 12px;
+  background: var(--pearl-0);
+  padding: 8px 8px 10px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 140ms, transform 140ms var(--ease);
+}
+.ds-card:hover { border-color: var(--ice); transform: translateY(-1px); }
+.ds-card:active { transform: translateY(0); }
+.ds-card .preview { position: relative; border-radius: 8px; overflow: hidden; background: #f2f3f7; }
+.ds-card .meta { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 4px 0; gap: 8px; }
+.ds-card .meta b { font-weight: 650; }
+.ds-card .meta span { color: var(--ink-3); font-size: 12px; }
+.ds-card .desc { padding: 2px 4px 0; color: var(--ink-3); font-size: 12px; }
+.ds-empty { color: var(--ink-3); padding: 24px 4px; text-align: center; }
+
+/* ── 인스펙터 ──────────────────────────────── */
+.ds-section { padding: 14px 0; border-top: 1px solid var(--silver-1); }
+.ds-section:first-child { border-top: 0; padding-top: 2px; }
+.ds-section h3 { margin: 0 0 10px; font-size: 12px; font-weight: 650; color: var(--ink-3); }
+.ds-field { display: grid; gap: 6px; margin-bottom: 12px; }
+.ds-field > label, .ds-field > .lbl { font-size: 12px; color: var(--ink-2); font-weight: 550; display: flex; justify-content: space-between; }
+.ds-field .hint { color: var(--ink-3); font-weight: 400; }
+.ds-swatches { display: flex; gap: 8px; }
+.ds-swatches button {
+  width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; position: relative;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.ds-swatches button[aria-pressed='true']::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--ink-1);
+}
+.ds-series { display: grid; gap: 6px; }
+.ds-series .row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) 28px; gap: 6px; align-items: center; }
+.ds-series .row .ds-icon { width: 28px; height: 28px; }
+.ds-kv { display: flex; justify-content: space-between; padding: 4px 0; color: var(--ink-2); }
+.ds-kv span:last-child { color: var(--ink-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-wlist button {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 34px;
+  border: 0; border-radius: 7px; background: transparent; font: inherit; color: var(--ink-1); cursor: pointer; padding: 0 8px;
+}
+.ds-wlist button:hover { background: var(--pearl-2); }
+.ds-wlist button span:last-child { color: var(--ink-3); font-size: 12px; }
+.ds-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ds-toggle input { width: 34px; height: 20px; accent-color: var(--ice); }
+
+/* ── 무대(캔버스 영역) ─────────────────────── */
+.ds-stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 520px at 12% 8%, rgba(150, 190, 245, 0.22), transparent 62%),
+    radial-gradient(800px 520px at 92% 96%, rgba(180, 164, 245, 0.2), transparent 60%),
+    var(--pearl-2);
+}
+.ds-scroll { position: absolute; inset: 0; overflow: auto; }
+.ds-scroll-inner { display: grid; place-items: center; min-width: 100%; min-height: 100%; padding: 40px; box-sizing: border-box; }
+.ds-sheet {
+  position: relative;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(22, 25, 35, 0.06), 0 2px 4px rgba(22, 25, 35, 0.04), 0 30px 70px -30px rgba(40, 56, 110, 0.35);
+  overflow: hidden;
+  flex: none;
+}
+.ds-sheet-scale { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ds-overlay { position: absolute; inset: 0; pointer-events: none; }
+.ds-sel {
+  position: absolute;
+  border: 2px solid var(--ice);
+  border-radius: 24px;
+  box-shadow: 0 0 0 6px rgba(63, 132, 236, 0.12);
+}
+.ds-sel-tag {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 3px 0 8px;
+  border-radius: 6px;
+  background: var(--ice);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  pointer-events: auto;
+  white-space: nowrap;
+  transform-origin: 100% 50%;
+  box-shadow: 0 2px 6px rgba(46, 111, 214, 0.3);
+}
+.ds-sel-tag button { border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; height: 16px; width: 18px; border-radius: 4px; cursor: pointer; display: grid; place-items: center; }
+.ds-sel-tag button:hover { background: rgba(255, 255, 255, 0.32); }
+
+.ds-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--silver-1);
+  backdrop-filter: blur(12px);
+  z-index: 2;
+}
+.ds-zoom .ds-icon { width: 28px; height: 28px; }
+.ds-zoom .pct { min-width: 52px; height: 28px; border: 0; background: transparent; font: inherit; font-variant-numeric: tabular-nums; color: var(--ink-2); cursor: pointer; border-radius: 7px; }
+.ds-zoom .pct:hover { background: var(--pearl-2); }
+
+.ds-banner {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 14px;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: #fff;
+  border: 1px solid var(--silver-1);
+  box-shadow: 0 8px 24px -12px rgba(22, 25, 35, 0.2);
+}
+.ds-banner.warn { border-color: rgba(212, 82, 78, 0.35); }
+.ds-banner.warn b { color: var(--danger); }
+.ds-banner.info b { color: var(--amethyst); }
+.ds-banner .grow { flex: 1; }
+
+.ds-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: min(640px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 10px;
+  background: var(--ink-1);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.4);
+}
+.ds-toast.error { background: #5a1f1d; }
+.ds-toast .ds-icon { color: #fff; width: 26px; height: 26px; }
+.ds-toast .ds-icon:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* ── Capture Mode ──────────────────────────── */
+.ds-capture {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #e7e9ee;
+}
+.ds-capture .frame { position: relative; display: grid; place-items: center; overflow: hidden; padding: 32px; }
+.ds-capture .frame .ds-sheet { border-radius: 2px; }
+.ds-capture .bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(250, 250, 252, 0.92);
+  border-top: 1px solid var(--silver-1);
+  flex-wrap: wrap;
+}
+.ds-capture .spec { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* ── 좁은 화면: 미리보기와 Capture만 ────────── */
+.ds-narrow-note { display: none; }
+@media (max-width: 960px) {
+  .ds-app { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  .ds-lib, .ds-insp, .ds-top .hide-narrow, .ds-brand > div { display: none; }
+  .ds-top { gap: 8px; padding: 0 10px; }
+  .ds-top .group { margin-left: auto; }
+  .ds-btn { padding: 0 10px; }
+  .ds-zoom { display: none; }
+  .ds-narrow-note { display: block; position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; color: var(--ink-3); font-size: 12px; }
+  .ds-scroll-inner { padding: 16px; }
+}

@@ -1,0 +1,76 @@
+'use client';
+import { useEffect } from 'react';
+import { useProjectStore } from '@/project-store/store';
+import { usePngExport } from '@/export-engine/useExport';
+import { Toolbar } from './Toolbar';
+import { WidgetLibrary } from './WidgetLibrary';
+import { CanvasView } from './CanvasView';
+import { Inspector } from './Inspector';
+import { CaptureMode } from './CaptureMode';
+import { IconClose } from './icons';
+
+const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+
+export function Editor() {
+  const project = useProjectStore((s) => s.project);
+  const libOpen = useProjectStore((s) => s.libraryOpen);
+  const inspOpen = useProjectStore((s) => s.inspectorOpen);
+  const capture = useProjectStore((s) => s.captureMode);
+  const { status, start, dismiss, stage } = usePngExport(project);
+  const exporting = status.state === 'working';
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useProjectStore.getState();
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === 'Escape') {
+        if (s.captureMode) s.setCaptureMode(false);
+        else s.select(null);
+        return;
+      }
+      if (isTyping(e.target) || s.captureMode) return;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) s.redo();
+        else s.undo();
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        s.redo();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedId) {
+        e.preventDefault();
+        s.removeWidget(s.selectedId);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (status.state !== 'done') return;
+    const t = setTimeout(dismiss, 6000);
+    return () => clearTimeout(t);
+  }, [status, dismiss]);
+
+  return (
+    <div className="ds-app" data-lib={libOpen ? 'open' : 'closed'} data-insp={inspOpen ? 'open' : 'closed'}>
+      <Toolbar onExport={() => start()} exporting={exporting} />
+      <WidgetLibrary />
+      <CanvasView />
+      <Inspector />
+      {capture ? <CaptureMode onExport={() => start()} exporting={exporting} /> : null}
+      {stage}
+      {status.state === 'done' || status.state === 'error' ? (
+        <div className={`ds-toast ${status.state === 'error' ? 'error' : ''}`} role={status.state === 'error' ? 'alert' : 'status'} data-testid={`export-${status.state}`}>
+          <span>
+            {status.state === 'done'
+              ? `${status.fileName} 저장 · ${status.result.width}×${status.result.height}px 확인됨 · ${(status.result.bytes / 1024).toFixed(0)}KB`
+              : `PNG 출력 실패 — ${status.message}`}
+          </span>
+          <button className="ds-icon" onClick={dismiss} aria-label="닫기">
+            <IconClose />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
