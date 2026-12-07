@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { LayoutItem, Project, WidgetInstance } from '@/shared-types';
 import { cellRect } from '@/layout-engine';
 import { frameFor, type RenderView } from '@/canvas';
-import { getTheme, type DashboardTheme } from '@/theme-engine';
+import { resolveTheme, type DashboardTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 
 export type RenderMode = 'edit' | 'capture' | 'export';
@@ -73,7 +73,7 @@ export interface DashboardRendererProps {
 }
 
 export function DashboardRenderer({ project, view, mode, onSelect }: DashboardRendererProps) {
-  const theme = getTheme(project.dashboard.themeId);
+  const theme = resolveTheme(project.dashboard);
   const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
   const animate = mode === 'edit' && !reduce;

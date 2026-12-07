@@ -9,8 +9,13 @@ import { BarWidget } from './bar';
 import { DonutWidget } from './donut';
 import { GaugeWidget } from './gauge';
 import { ProgressWidget } from './progress';
+import { HeatmapWidget, LineWidget, StackedWidget } from './matrix';
+import { CalendarWidget, ChecklistWidget, ClockWidget, ImageWidget, TableWidget, TextWidget, TimelineWidget } from './content';
 
-export type FieldKind = 'number' | 'nullableNumber' | 'text' | 'series' | 'select';
+export type FieldKind = 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
+
+export type WidgetCategory = '지표' | '차트' | '진행' | '생산성' | '시간' | '콘텐츠';
+export const WIDGET_CATEGORIES: WidgetCategory[] = ['지표', '차트', '진행', '생산성', '시간', '콘텐츠'];
 
 export interface DataField {
   key: string;
@@ -23,7 +28,7 @@ export interface DataField {
 export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   type: T;
   label: string;
-  category: '지표' | '차트' | '진행';
+  category: WidgetCategory;
   description: string;
   keywords: string[];
   variants: { id: string; label: string }[];
@@ -178,6 +183,7 @@ const gauge: WidgetDefinition<'gauge'> = {
   variants: [
     { id: 'arc', label: '원호' },
     { id: 'blocks', label: '블록' },
+    { id: 'semi', label: '반원 계기판' },
   ],
   layout: LAYOUT_META.gauge,
   usesCurrency: false,
@@ -213,9 +219,339 @@ const progress: WidgetDefinition<'progress'> = {
   Component: ProgressWidget,
 };
 
-export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = { kpi, area, bar, donut, gauge, progress };
+const S = (color: WidgetStyle['color']): WidgetStyle => ({ color, currencyUnit: 'won' });
+const KIND_FIELD: DataField = { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS };
 
-export const WIDGET_ORDER: WidgetType[] = ['kpi', 'area', 'bar', 'donut', 'gauge', 'progress'];
+const lineDef: WidgetDefinition<'line'> = {
+  type: 'line',
+  label: 'Line Chart',
+  category: '차트',
+  description: '여러 계열의 추이를 선으로 비교',
+  keywords: ['line', '선', '추이', '비교', '트렌드'],
+  variants: [
+    { id: 'smooth', label: '곡선' },
+    { id: 'linear', label: '직선 · 포인트' },
+    { id: 'dashed', label: '목표 점선' },
+  ],
+  layout: LAYOUT_META.line,
+  usesCurrency: false,
+  fields: [KIND_FIELD, { key: 'matrix', label: '계열 (행) × 기간 (열)', kind: 'matrix' }],
+  create: () => ({
+    title: '방문자 추이',
+    variant: 'smooth',
+    data: {
+      kind: 'count',
+      countSuffix: '명',
+      columns: ['월', '화', '수', '목', '금', '토', '일'],
+      rows: [
+        { label: '이번 주', values: [820, 932, 901, 1134, 1290, 1530, 1420] },
+        { label: '지난 주', values: [760, 810, 880, 940, 1010, 1180, 1100] },
+      ],
+    },
+    style: S('ice'),
+  }),
+  Component: LineWidget,
+};
+
+const stackedDef: WidgetDefinition<'stacked'> = {
+  type: 'stacked',
+  label: 'Stacked Bar',
+  category: '차트',
+  description: '항목별 구성을 쌓거나 나란히 비교',
+  keywords: ['stacked', '누적', '비교', '막대', 'grouped'],
+  variants: [
+    { id: 'stacked', label: '누적' },
+    { id: 'grouped', label: '비교형' },
+  ],
+  layout: LAYOUT_META.stacked,
+  usesCurrency: false,
+  fields: [KIND_FIELD, { key: 'matrix', label: '계열 (행) × 항목 (열)', kind: 'matrix' }],
+  create: () => ({
+    title: '채널별 리드',
+    variant: 'stacked',
+    data: {
+      kind: 'count',
+      countSuffix: '건',
+      columns: ['1분기', '2분기', '3분기', '4분기'],
+      rows: [
+        { label: '검색', values: [120, 160, 180, 210] },
+        { label: '소셜', values: [80, 95, 140, 150] },
+        { label: '추천', values: [40, 55, 60, 90] },
+      ],
+    },
+    style: S('amethyst'),
+  }),
+  Component: StackedWidget,
+};
+
+const heatmapDef: WidgetDefinition<'heatmap'> = {
+  type: 'heatmap',
+  label: 'Heatmap',
+  category: '차트',
+  description: '요일·시간대처럼 두 기준의 강도',
+  keywords: ['heatmap', '히트맵', '밀도', '패턴', '잔디'],
+  variants: [
+    { id: 'cells', label: '칸' },
+    { id: 'dots', label: '점' },
+  ],
+  layout: LAYOUT_META.heatmap,
+  usesCurrency: false,
+  fields: [KIND_FIELD, { key: 'matrix', label: '행 × 열 값', kind: 'matrix' }],
+  create: () => ({
+    title: '요일·시간대 집중도',
+    variant: 'cells',
+    data: {
+      kind: 'count',
+      countSuffix: '회',
+      columns: ['9시', '11시', '13시', '15시', '17시', '19시'],
+      rows: [
+        { label: '월', values: [4, 9, 3, 7, 6, 2] },
+        { label: '화', values: [6, 8, 5, 9, 4, 1] },
+        { label: '수', values: [3, 7, 6, 10, 8, 3] },
+        { label: '목', values: [5, 10, 4, 8, 7, 2] },
+        { label: '금', values: [7, 6, 2, 5, 9, 5] },
+      ],
+    },
+    style: S('teal'),
+  }),
+  Component: HeatmapWidget,
+};
+
+const tableDef: WidgetDefinition<'table'> = {
+  type: 'table',
+  label: 'Table',
+  category: '차트',
+  description: '행과 열로 정리한 상세 값',
+  keywords: ['table', '표', '목록', '순위', '데이터'],
+  variants: [
+    { id: 'lines', label: '구분선' },
+    { id: 'striped', label: '줄무늬' },
+  ],
+  layout: LAYOUT_META.table,
+  usesCurrency: false,
+  fields: [{ key: 'table', label: '표 (첫 줄 = 머리글)', kind: 'texttable' }],
+  create: () => ({
+    title: '상위 상품',
+    variant: 'lines',
+    data: {
+      columns: ['상품', '판매', '증감'],
+      rows: [
+        ['베이직 티셔츠', '1,240', '+12%'],
+        ['데님 재킷', '860', '+4%'],
+        ['캔버스 토트', '720', '-3%'],
+        ['울 니트', '540', '+18%'],
+      ],
+    },
+    style: S('graphite'),
+  }),
+  Component: TableWidget,
+};
+
+const checklistDef: WidgetDefinition<'checklist'> = {
+  type: 'checklist',
+  label: 'Checklist',
+  category: '생산성',
+  description: '할 일과 완료 여부',
+  keywords: ['checklist', '체크리스트', '할 일', 'todo', '투두'],
+  variants: [
+    { id: 'list', label: '목록' },
+    { id: 'cards', label: '카드' },
+  ],
+  layout: LAYOUT_META.checklist,
+  usesCurrency: false,
+  fields: [{ key: 'items', label: '항목', kind: 'checklist' }],
+  create: () => ({
+    title: '오늘 할 일',
+    variant: 'list',
+    data: {
+      items: [
+        { text: '주간 리포트 공유', done: true },
+        { text: '디자인 리뷰 피드백 정리', done: true },
+        { text: '신규 고객 미팅 준비', done: false },
+        { text: '배포 체크리스트 확인', done: false },
+      ],
+    },
+    style: S('teal'),
+  }),
+  Component: ChecklistWidget,
+};
+
+const textDef: WidgetDefinition<'text'> = {
+  type: 'text',
+  label: 'Text',
+  category: '콘텐츠',
+  description: '메모 · 헤드라인 · 인용',
+  keywords: ['text', '텍스트', '메모', 'memo', '제목', '인용', 'quote'],
+  variants: [
+    { id: 'memo', label: '메모' },
+    { id: 'headline', label: '헤드라인' },
+    { id: 'quote', label: '인용' },
+  ],
+  layout: LAYOUT_META.text,
+  usesCurrency: false,
+  fields: [
+    { key: 'text', label: '내용', kind: 'longtext' },
+    { key: 'note', label: '보조 문구', kind: 'text', hint: '출처·서명 등' },
+  ],
+  create: () => ({
+    title: '메모',
+    variant: 'memo',
+    data: { text: '이번 주 목표\n· 신규 위젯 3종 출시\n· 사용자 인터뷰 5명', note: '' },
+    style: S('amethyst'),
+  }),
+  Component: TextWidget,
+};
+
+const clockDef: WidgetDefinition<'clock'> = {
+  type: 'clock',
+  label: 'Clock',
+  category: '시간',
+  description: '지금 시각 · 다른 도시 시각',
+  keywords: ['clock', '시계', '시간', '세계', 'world'],
+  variants: [
+    { id: 'digital', label: '디지털' },
+    { id: 'analog', label: '아날로그' },
+  ],
+  layout: LAYOUT_META.clock,
+  usesCurrency: false,
+  fields: [
+    { key: 'label', label: '이름', kind: 'text', hint: '비우면 위젯 제목' },
+    {
+      key: 'timeZone',
+      label: '시간대',
+      kind: 'select',
+      options: [
+        { value: '', label: '내 시간대' },
+        { value: 'Asia/Seoul', label: '서울' },
+        { value: 'Asia/Tokyo', label: '도쿄' },
+        { value: 'Asia/Singapore', label: '싱가포르' },
+        { value: 'Europe/London', label: '런던' },
+        { value: 'Europe/Paris', label: '파리' },
+        { value: 'America/New_York', label: '뉴욕' },
+        { value: 'America/Los_Angeles', label: '로스앤젤레스' },
+      ],
+    },
+    { key: 'hour12', label: '오전/오후 표시', kind: 'boolean' },
+  ],
+  create: () => ({ title: '서울', variant: 'digital', data: { label: '', timeZone: 'Asia/Seoul', hour12: true }, style: S('ice') }),
+  Component: ClockWidget,
+};
+
+const calendarDef: WidgetDefinition<'calendar'> = {
+  type: 'calendar',
+  label: 'Calendar',
+  category: '시간',
+  description: '월 달력과 일정',
+  keywords: ['calendar', '캘린더', '달력', '일정', '스케줄'],
+  variants: [
+    { id: 'month', label: '월 달력' },
+    { id: 'agenda', label: '일정 목록' },
+  ],
+  layout: LAYOUT_META.calendar,
+  usesCurrency: false,
+  fields: [
+    { key: 'year', label: '연도', kind: 'number' },
+    { key: 'month', label: '월', kind: 'number' },
+    { key: 'events', label: '일정 (이름 · 날짜)', kind: 'series' },
+  ],
+  create: () => ({
+    title: '12월 일정',
+    variant: 'month',
+    data: {
+      year: 2026,
+      month: 12,
+      events: [
+        { label: '분기 리뷰', value: 4 },
+        { label: '워크숍', value: 11 },
+        { label: '출시', value: 18 },
+        { label: '연말 결산', value: 29 },
+      ],
+    },
+    style: S('coral'),
+  }),
+  Component: CalendarWidget,
+};
+
+const timelineDef: WidgetDefinition<'timeline'> = {
+  type: 'timeline',
+  label: 'Timeline',
+  category: '생산성',
+  description: '프로젝트 단계와 진행 상태',
+  keywords: ['timeline', '타임라인', '로드맵', '마일스톤', '단계'],
+  variants: [
+    { id: 'horizontal', label: '가로' },
+    { id: 'vertical', label: '세로' },
+  ],
+  layout: LAYOUT_META.timeline,
+  usesCurrency: false,
+  fields: [{ key: 'table', label: '단계 · 일정 · 상태(완료/진행/예정)', kind: 'texttable' }],
+  create: () => ({
+    title: '출시 로드맵',
+    variant: 'horizontal',
+    data: {
+      columns: ['단계', '일정', '상태'],
+      rows: [
+        ['기획', '11.04', '완료'],
+        ['디자인', '11.18', '완료'],
+        ['개발', '12.09', '진행'],
+        ['QA', '12.16', '예정'],
+        ['출시', '12.18', '예정'],
+      ],
+    },
+    style: S('ice'),
+  }),
+  Component: TimelineWidget,
+};
+
+const imageDef: WidgetDefinition<'image'> = {
+  type: 'image',
+  label: 'Image',
+  category: '콘텐츠',
+  description: '사진 · 로고 · 무드 이미지',
+  keywords: ['image', '이미지', '사진', '로고', 'photo'],
+  variants: [
+    { id: 'framed', label: '액자' },
+    { id: 'bleed', label: '꽉 채움' },
+  ],
+  layout: LAYOUT_META.image,
+  usesCurrency: false,
+  fields: [
+    { key: 'src', label: '이미지', kind: 'image', hint: 'PNG·JPG, 내 기기에서만 처리' },
+    {
+      key: 'fit',
+      label: '맞춤',
+      kind: 'select',
+      options: [
+        { value: 'cover', label: '채우기(잘림 허용)' },
+        { value: 'contain', label: '전체 보이기' },
+      ],
+    },
+    { key: 'caption', label: '설명', kind: 'text' },
+  ],
+  create: () => ({ title: '이미지', variant: 'framed', data: { src: '', fit: 'cover', caption: '' }, style: S('ice') }),
+  Component: ImageWidget,
+};
+
+export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
+  kpi,
+  area,
+  bar,
+  donut,
+  gauge,
+  progress,
+  line: lineDef,
+  stacked: stackedDef,
+  heatmap: heatmapDef,
+  table: tableDef,
+  checklist: checklistDef,
+  text: textDef,
+  clock: clockDef,
+  calendar: calendarDef,
+  timeline: timelineDef,
+  image: imageDef,
+};
+
+export const WIDGET_ORDER: WidgetType[] = ['kpi', 'line', 'area', 'bar', 'stacked', 'donut', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'image'];
 
 export function getDefinition<T extends WidgetType>(type: T): WidgetDefinition<T> {
   return WIDGET_REGISTRY[type];

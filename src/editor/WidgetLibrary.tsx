@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
 import type { SizeClass, WidgetInstance, WidgetType } from '@/shared-types';
-import { WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
+import { WIDGET_CATEGORIES, WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import { WidgetView } from '@/dashboard-renderer/DashboardRenderer';
 import { pearlReport } from '@/theme-engine';
 import { IconPanelLeft, IconPlus, IconSearch } from './icons';
 
-const CATEGORIES = ['전체', '지표', '차트', '진행'] as const;
+const CATEGORIES = ['전체', ...WIDGET_CATEGORIES] as const;
 
 /** 크기 등급을 미리보기할 대표 픽셀 크기 (실제 캔버스 기준) */
 const SIZE_PREVIEW: Record<SizeClass, { w: number; h: number }> = {

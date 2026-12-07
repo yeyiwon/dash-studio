@@ -185,7 +185,7 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-search { position: relative; margin-bottom: 10px; }
 .ds-search svg { position: absolute; left: 10px; top: 9px; color: var(--ink-3); }
 .ds-search input { padding-left: 30px; }
-.ds-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
+.ds-tabs { display: flex; gap: 4px; margin-bottom: 14px; flex-wrap: wrap; }
 .ds-tabs button {
   height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid transparent; background: transparent;
   font: inherit; color: var(--ink-3); cursor: pointer; font-weight: 550;
@@ -488,3 +488,36 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-gallery .variants { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
 .ds-gallery .variants button { padding: 6px; gap: 4px; }
 .ds-gallery footer { margin-top: 12px; position: sticky; bottom: 0; }
+
+/* ── 표 편집기 ─────────────────────────────── */
+.ds-grid-edit { display: grid; gap: 6px; }
+.ds-grid-edit .scroll { overflow-x: auto; border: 1px solid var(--silver-1); border-radius: 8px; }
+.ds-grid-edit table { border-collapse: collapse; }
+.ds-grid-edit th, .ds-grid-edit td { padding: 2px; }
+.ds-grid-edit .ds-input { width: 72px; height: 28px; padding: 0 6px; font-size: 12px; }
+.ds-grid-edit thead .ds-input { font-weight: 600; background: var(--pearl-2); }
+.ds-grid-edit tbody th .ds-input { width: 64px; font-weight: 600; }
+.ds-grid-edit .actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.ds-grid-edit .actions .ds-btn { height: 26px; padding: 0 8px; font-size: 12px; }
+.ds-series .row.check { grid-template-columns: auto 1fr auto; align-items: center; }
+.ds-swatches.wrap { flex-wrap: wrap; }
+.ds-color { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); background: conic-gradient(#f66, #fd6, #6d8, #6cf, #a7f, #f6c, #f66); cursor: pointer; }
+.ds-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ds-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ds-presets button { display: grid; gap: 4px; padding: 5px; border: 1px solid var(--silver-1); border-radius: 10px; background: var(--pearl-0); cursor: pointer; font: inherit; font-size: 11.5px; color: var(--ink-2); text-align: left; }
+.ds-presets button[aria-pressed=true] { border-color: var(--ice); box-shadow: 0 0 0 2px rgba(63,132,236,0.18); color: var(--ink-1); font-weight: 600; }
+.ds-presets i { display: grid; grid-template-columns: 1.6fr 1fr; gap: 4px; padding: 6px; height: 34px; border-radius: 6px; box-sizing: border-box; }
+.ds-presets b { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+.ds-field input[type=range] { width: 100%; accent-color: var(--ice); }
+.ds-new { position: relative; }
+.ds-new .menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 25; width: 260px; padding: 6px; border-radius: 14px; display: grid; gap: 2px;
+  background: rgba(252, 252, 255, 0.92); backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: 0 0 0 1px rgba(22, 25, 35, 0.07), 0 24px 50px -20px rgba(40, 56, 110, 0.45);
+}
+.ds-new .menu button { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; cursor: pointer; font: inherit; color: var(--ink-1); }
+.ds-new .menu button:hover { background: rgba(22, 25, 35, 0.05); }
+.ds-new .menu button span { font-size: 12px; color: var(--ink-3); }
+.ds-new .menu p { margin: 4px 10px 4px; font-size: 11.5px; color: var(--ink-3); }
+.ds-empty-canvas { position: absolute; left: 50%; top: 55%; width: 360px; display: grid; gap: 6px; text-align: center; padding: 18px 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1px rgba(22,25,35,0.06); color: var(--ink-2); font-size: 13px; pointer-events: none; }
+.ds-empty-canvas b { font-size: 15px; color: var(--ink-1); }

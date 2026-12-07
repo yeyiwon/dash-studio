@@ -3,8 +3,9 @@ import { useProjectStore } from '@/project-store/store';
 import type { ColorKey, CurrencyUnit, Importance, SeriesPoint, ValueKind, WidgetInstance } from '@/shared-types';
 import { getDefinition, WIDGET_REGISTRY } from '@/widgets/registry';
 import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format';
-import { pearlReport } from '@/theme-engine';
-import { Field, NumberInput, SeriesEditor } from './fields';
+import { BACKGROUNDS, DEFAULT_STYLE, NUMBER_WEIGHT, STYLE_PRESETS, pearlReport } from '@/theme-engine';
+import type { DashboardStyle } from '@/shared-types';
+import { ChecklistEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
 import { IconPanelRight, IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
@@ -142,6 +143,55 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
                 />
               </Field>
             );
+          if (f.kind === 'matrix')
+            return (
+              <Field key={f.key} label={f.label} hint={unitHint}>
+                <MatrixEditor
+                  columns={data.columns as string[]}
+                  rows={data.rows as { label: string; values: number[] }[]}
+                  divisor={div}
+                  testId="field-matrix"
+                  onChange={(next, k) => updateWidgetData(widget.id, next, key(`matrix:${k}`))}
+                />
+              </Field>
+            );
+          if (f.kind === 'texttable')
+            return (
+              <Field key={f.key} label={f.label}>
+                <TextTableEditor
+                  columns={data.columns as string[]}
+                  rows={data.rows as string[][]}
+                  fixedColumns={widget.type === 'timeline'}
+                  testId="field-table"
+                  onChange={(next, k) => updateWidgetData(widget.id, next, key(`table:${k}`))}
+                />
+              </Field>
+            );
+          if (f.kind === 'checklist')
+            return (
+              <Field key={f.key} label={f.label}>
+                <ChecklistEditor items={v as { text: string; done: boolean }[]} testId="field-items" onChange={(next, k) => updateWidgetData(widget.id, { [f.key]: next }, key(`items:${k}`))} />
+              </Field>
+            );
+          if (f.kind === 'longtext')
+            return (
+              <Field key={f.key} label={f.label}>
+                <textarea className="ds-input" rows={5} style={{ height: 'auto', paddingTop: 8, resize: 'vertical' }} value={String(v ?? '')} onChange={(e) => updateWidgetData(widget.id, { [f.key]: e.target.value }, key(f.key))} data-testid={`field-${f.key}`} />
+              </Field>
+            );
+          if (f.kind === 'image')
+            return (
+              <Field key={f.key} label={f.label} hint={f.hint}>
+                <ImageField value={String(v ?? '')} onChange={(src) => updateWidgetData(widget.id, { [f.key]: src })} testId={`field-${f.key}`} />
+              </Field>
+            );
+          if (f.kind === 'boolean')
+            return (
+              <label key={f.key} className="ds-check">
+                <span>{f.label}</span>
+                <input type="checkbox" checked={!!v} onChange={(e) => updateWidgetData(widget.id, { [f.key]: e.target.checked })} data-testid={`field-${f.key}`} />
+              </label>
+            );
           // 금액 필드(KPI value/previous)는 표시 단위로 입력받는다. 진행률·수량 필드는 원래 값 그대로.
           const fieldDiv = widget.type === 'kpi' && (f.key === 'value' || f.key === 'previous') ? div : 1;
           return (
@@ -190,6 +240,7 @@ function DashboardInspector() {
           <input type="checkbox" checked={d.showDemoBadge} onChange={(e) => updateDashboard({ showDemoBadge: e.target.checked })} />
         </label>
       </div>
+      <StyleSection />
       <div className="ds-section">
         <h3>출력</h3>
         <div className="ds-kv">
@@ -240,5 +291,61 @@ export function Inspector() {
         {widget ? <WidgetInspector key={widget.id} widget={widget} /> : <DashboardInspector />}
       </div>
     </aside>
+  );
+}
+
+/** 대시보드 전체 스타일: 프리셋 한 번에 적용 + 배경·곡률·간격·숫자 굵기 개별 조정 */
+function StyleSection() {
+  const raw = useProjectStore((s) => s.project.dashboard.style);
+  const style = { ...DEFAULT_STYLE, ...raw };
+  const { updateDashboard } = useProjectStore.getState();
+  const set = (patch: Partial<DashboardStyle>, key?: string) => updateDashboard({ style: { ...style, ...patch } }, key);
+  const isHex = /^#[0-9a-f]{6}$/i.test(style.background);
+  return (
+    <div className="ds-section">
+      <h3>대시보드 스타일</h3>
+      <Field label="프리셋" hint="한 번에 바꾸기">
+        <div className="ds-presets">
+          {STYLE_PRESETS.map((p) => {
+            const bg = BACKGROUNDS.find((b) => b.id === p.style.background)!;
+            const on = JSON.stringify(p.style) === JSON.stringify(style);
+            return (
+              <button key={p.id} aria-pressed={on} onClick={() => set(p.style)} data-testid={`preset-${p.id}`}>
+                <i style={{ background: `${bg.glow}, ${bg.color}` }}>
+                  <b style={{ borderRadius: Math.min(8, p.style.radius / 3) }} />
+                  <b style={{ borderRadius: Math.min(8, p.style.radius / 3) }} />
+                </i>
+                <span>{p.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+      <Field label="배경">
+        <div className="ds-swatches wrap">
+          {BACKGROUNDS.map((b) => (
+            <button key={b.id} aria-label={b.label} title={b.label} aria-pressed={style.background === b.id} style={{ background: `${b.glow}, ${b.color}`, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.12)' }} onClick={() => set({ background: b.id })} data-testid={`bg-${b.id}`} />
+          ))}
+          <label className="ds-color" title="직접 고르기">
+            <input type="color" aria-label="배경색 직접 고르기" value={isHex ? style.background : '#f2f3f7'} onChange={(e) => set({ background: e.target.value }, 'bg-color')} data-testid="bg-custom" />
+          </label>
+        </div>
+      </Field>
+      <Field label="모서리 곡률" hint={`${style.radius}px`}>
+        <input type="range" min={0} max={44} step={1} value={style.radius} onChange={(e) => set({ radius: Number(e.target.value) }, 'radius')} data-testid="style-radius" />
+      </Field>
+      <Field label="위젯 간격" hint={`${style.gap}px · 바꾸면 다시 배치`}>
+        <input type="range" min={8} max={48} step={2} value={style.gap} onChange={(e) => set({ gap: Number(e.target.value) }, 'gap')} data-testid="style-gap" />
+      </Field>
+      <Field label="숫자 굵기">
+        <div className="ds-seg full">
+          {(Object.keys(NUMBER_WEIGHT) as DashboardStyle['numberStyle'][]).map((k) => (
+            <button key={k} aria-pressed={style.numberStyle === k} onClick={() => set({ numberStyle: k })} style={{ fontWeight: NUMBER_WEIGHT[k].weight }} data-testid={`num-${k}`}>
+              {NUMBER_WEIGHT[k].label}
+            </button>
+          ))}
+        </div>
+      </Field>
+    </div>
   );
 }

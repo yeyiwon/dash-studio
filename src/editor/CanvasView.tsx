@@ -5,7 +5,7 @@ import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
 import { cellRect, type GridFrame } from '@/layout-engine';
 import { frameFor, resolveView } from '@/canvas';
-import { getTheme } from '@/theme-engine';
+import { resolveTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import type { LayoutItem } from '@/shared-types';
@@ -65,7 +65,7 @@ export function CanvasView() {
   const selectedId = useProjectStore((s) => s.selectedId);
   const { select, setZoom } = useProjectStore.getState();
   const reduce = useReducedMotion();
-  const theme = getTheme(project.dashboard.themeId);
+  const theme = resolveTheme(project.dashboard);
   const view = useMemo(() => resolveView(project, 'edit'), [project]);
   const frame = frameFor(theme, view.canvas, view.layout);
   const { width: W, height: H } = view.output;
@@ -215,6 +215,12 @@ export function CanvasView() {
               }}
             >
               <DashboardRenderer project={project} view={view} mode="edit" onSelect={select} />
+              {project.widgets.length === 0 ? (
+                <div className="ds-empty-canvas" data-editor-only="" data-testid="empty-canvas" style={{ transform: `translate(-50%, -50%) scale(${Math.min(inv, 2.6)})` }}>
+                  <b>빈 화면입니다</b>
+                  <span>왼쪽 위젯 목록에서 카드를 눌러 디자인과 크기를 고르거나, + 로 바로 추가하세요. 몇 개를 넣든 자동으로 배치됩니다.</span>
+                </div>
+              ) : null}
               <div className="ds-overlay" data-editor-only="">
                 {dropTarget
                   ? (() => {

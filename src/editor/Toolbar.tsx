@@ -1,5 +1,7 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
+import { TEMPLATES } from '@/project-store/templates';
 import type { LayoutMode } from '@/shared-types';
 import { IconCapture, IconDownload, IconRedo, IconUndo, LogoMark } from './icons';
 
@@ -21,6 +23,7 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
           <small className="hide-narrow">From data to design.</small>
         </div>
       </div>
+      <NewMenu />
       <span className="ds-divider hide-narrow" />
       <input
         className="ds-name hide-narrow"
@@ -66,5 +69,48 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
         </button>
       </div>
     </header>
+  );
+}
+
+/** 새로 만들기: 빈 화면 또는 템플릿. 바꾼 뒤에도 실행 취소로 되돌릴 수 있다 */
+function NewMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <div className="ds-new hide-narrow" ref={ref}>
+      <button className="ds-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="new-menu">
+        새로 만들기
+      </button>
+      {open ? (
+        <div className="menu" role="menu">
+          {TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              role="menuitem"
+              onClick={() => {
+                useProjectStore.getState().loadProject(t.make());
+                setOpen(false);
+              }}
+              data-testid={`template-${t.id}`}
+            >
+              <b>{t.label}</b>
+              <span>{t.description}</span>
+            </button>
+          ))}
+          <p>지금 화면은 실행 취소(⌘Z)로 되돌릴 수 있습니다</p>
+        </div>
+      ) : null}
+    </div>
   );
 }

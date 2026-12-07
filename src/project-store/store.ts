@@ -35,6 +35,8 @@ interface StoreState extends UiState {
   /** 순서·수동 크기·고정을 모두 초기화하고 자동 배치 */
   autoArrange(): void;
   setCapture(patch: Partial<CaptureSettings>): void;
+  /** 템플릿으로 바꾼다. 실행 취소로 되돌릴 수 있다 */
+  loadProject(next: Project): void;
   updateWidget(id: string, patch: Partial<Pick<WidgetInstance, 'title' | 'variant' | 'importance' | 'style'>>, coalesceKey?: string): void;
   updateWidgetData(id: string, data: Record<string, unknown>, coalesceKey?: string): void;
   setLayoutMode(mode: LayoutMode): void;
@@ -162,6 +164,11 @@ export const useProjectStore = create<StoreState>((set, get) => {
       commit(withLayout({ ...project, widgets }));
     },
 
+    loadProject(next) {
+      commit(next);
+      set({ selectedId: null });
+    },
+
     setCapture(patch) {
       const { project } = get();
       commit({ ...project, capture: { ...project.capture, ...patch, custom: { ...project.capture.custom, ...patch.custom } } }, 'capture');
@@ -205,7 +212,9 @@ export const useProjectStore = create<StoreState>((set, get) => {
 
     updateDashboard(patch, coalesceKey) {
       const { project } = get();
-      commit({ ...project, dashboard: { ...project.dashboard, ...patch } }, coalesceKey);
+      const next = { ...project, dashboard: { ...project.dashboard, ...patch } };
+      // 간격이 바뀌면 칸 크기가 달라지므로 다시 배치한다
+      commit(patch.style && patch.style.gap !== project.dashboard.style?.gap ? withLayout(next) : next, coalesceKey);
     },
 
     undo() {

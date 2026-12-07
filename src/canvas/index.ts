@@ -5,7 +5,7 @@ import type { DashboardTheme } from '@/theme-engine';
 import type { GridFrame, LayoutArea } from '@/layout-engine';
 import type { Project } from '@/shared-types';
 import { computeLayout } from '@/layout-engine';
-import { getTheme } from '@/theme-engine';
+import { resolveTheme } from '@/theme-engine';
 
 export interface CanvasSize {
   width: number;
@@ -57,7 +57,7 @@ export interface RenderView {
 }
 
 export function editLayout(project: Pick<Project, 'widgets' | 'layoutMode' | 'dashboard'>): LayoutResult {
-  const theme = getTheme(project.dashboard.themeId);
+  const theme = resolveTheme(project.dashboard);
   return computeLayout(project.widgets, project.layoutMode, contentArea(theme, theme.canvas), { allowGrow: true });
 }
 
@@ -74,7 +74,7 @@ function outputSize(theme: DashboardTheme, canvas: CanvasSize, layout: LayoutRes
  * 다르면 그 비율에 맞춰 새로 자동 배치한다. 편집 배치는 바뀌지 않는다. 고정 비율이므로 캔버스를 늘리지 않는다.
  */
 export function resolveView(project: Project, target: 'edit' | 'capture'): RenderView {
-  const theme = getTheme(project.dashboard.themeId);
+  const theme = resolveTheme(project.dashboard);
   if (target === 'edit') return { canvas: theme.canvas, layout: project.layout, output: outputSize(theme, theme.canvas, project.layout) };
   const canvas = captureCanvas(project.capture);
   const grown = project.layout.grid.rows > project.layout.grid.baseRows;

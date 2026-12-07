@@ -35,7 +35,7 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
       <WidgetFrame theme={theme} title={widget.title}>
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', ...tabular }}>
-            <span style={{ fontSize: Math.min(64, Math.max(34, bodyH * 0.3)), fontWeight: 650, letterSpacing: '-0.03em', color: theme.color.ink }}>{label}</span>
+            <span style={{ fontSize: Math.min(64, Math.max(34, bodyH * 0.3)), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink }}>{label}</span>
             {over ? <span style={{ fontSize: 13, color: theme.color.negative, fontWeight: 600 }}>100% 초과</span> : null}
           </div>
           <svg width={bodyW} height={bh}>
@@ -51,6 +51,44 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
             })}
           </svg>
           <div style={{ fontSize: 14, color: theme.color.muted, minHeight: 20 }}>{d.caption}</div>
+        </div>
+      </WidgetFrame>
+    );
+  }
+
+  // semi: 반원형 계기판 — 눈금 + 바늘
+  if (widget.variant === 'semi') {
+    const capH = 40;
+    const r = Math.max(40, Math.min(bodyW / 2 - 8, bodyH - capH - 10));
+    const cx = bodyW / 2;
+    const cy = r + 6;
+    const sw = Math.max(10, r * 0.14);
+    const ang = (p: number) => Math.PI + (p / 100) * Math.PI; // 왼쪽(180°) → 오른쪽(360°)
+    const pt = (a: number, rr: number) => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+    const arc = (p0: number, p1: number) => {
+      const [x0, y0] = pt(ang(p0), r - sw / 2);
+      const [x1, y1] = pt(ang(p1), r - sw / 2);
+      return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${(r - sw / 2).toFixed(2)} ${(r - sw / 2).toFixed(2)} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+    };
+    const [nx, ny] = pt(ang(pct), r * 0.72);
+    return (
+      <WidgetFrame theme={theme} title={widget.title}>
+        <svg width={bodyW} height={cy + 14} style={{ position: 'absolute', left: 0, top: 0 }}>
+          <path d={arc(0, 100)} fill="none" stroke={theme.color.track} strokeWidth={sw} strokeLinecap="round" />
+          {pct > 0 ? <path d={arc(0, pct)} fill="none" stroke={ramp.solid} strokeWidth={sw} strokeLinecap="round" /> : null}
+          {Array.from({ length: 11 }, (_, i) => {
+            const a = ang(i * 10);
+            const [x0, y0] = pt(a, r - sw - 6);
+            const [x1, y1] = pt(a, r - sw - (i % 5 === 0 ? 18 : 11));
+            return <line key={i} x1={x0.toFixed(2)} y1={y0.toFixed(2)} x2={x1.toFixed(2)} y2={y1.toFixed(2)} stroke={theme.color.muted} strokeWidth={i % 5 === 0 ? 2 : 1.2} strokeLinecap="round" />;
+          })}
+          <line x1={cx} y1={cy} x2={nx.toFixed(2)} y2={ny.toFixed(2)} stroke={theme.color.ink} strokeWidth={3.5} strokeLinecap="round" />
+          <circle cx={cx} cy={cy} r={8} fill={theme.color.ink} />
+          <circle cx={cx} cy={cy} r={3} fill={theme.color.surface} />
+        </svg>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 10, ...tabular }}>
+          <span style={{ fontSize: Math.max(22, Math.min(44, r * 0.3)), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink }}>{label}</span>
+          <span style={{ fontSize: 14, color: over ? theme.color.negative : theme.color.muted }}>{over ? '100% 초과' : d.caption}</span>
         </div>
       </WidgetFrame>
     );
@@ -84,7 +122,7 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
         })}
       </svg>
       <div style={{ position: 'absolute', left: 0, right: 0, top: cy - r0 * 0.28, textAlign: 'center', ...tabular }}>
-        <div style={{ fontSize: Math.max(24, r0 * 0.42), fontWeight: 650, letterSpacing: '-0.03em', color: theme.color.ink, lineHeight: 1.1 }}>{label}</div>
+        <div style={{ fontSize: Math.max(24, r0 * 0.42), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink, lineHeight: 1.1 }}>{label}</div>
         {over ? <div style={{ fontSize: 13, color: theme.color.negative, fontWeight: 600, marginTop: 4 }}>100% 초과</div> : null}
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, textAlign: 'center', fontSize: 14, color: theme.color.muted }}>{d.caption}</div>

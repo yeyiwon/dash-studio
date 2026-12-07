@@ -24,7 +24,7 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
   const head = (
     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, whiteSpace: 'nowrap', ...tabular }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, color: theme.color.ink }}>
-        <span style={{ fontSize: Math.min(44, Math.max(26, bodyH * 0.36)), fontWeight: 650, letterSpacing: '-0.03em' }}>{fmt(d.current)}</span>
+        <span style={{ fontSize: Math.min(44, Math.max(26, bodyH * 0.36)), fontWeight: theme.numberWeight, letterSpacing: '-0.03em' }}>{fmt(d.current)}</span>
         <span style={{ fontSize: 17, color: theme.color.muted }}>
           / {fmt(d.target)} {d.unitLabel}
         </span>
@@ -59,7 +59,7 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
         </svg>
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center', ...tabular }}>
           <div>
-            <div style={{ fontSize: Math.max(20, side * 0.22), fontWeight: 680, letterSpacing: '-0.03em', color: theme.color.ink, lineHeight: 1 }}>{pctText}</div>
+            <div style={{ fontSize: Math.max(20, side * 0.22), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink, lineHeight: 1 }}>{pctText}</div>
             {side > 150 ? <div style={{ marginTop: 6, fontSize: 13, color: theme.color.muted }}>{`${fmt(d.current)} / ${fmt(d.target)}${d.unitLabel}`}</div> : null}
           </div>
         </div>
@@ -91,7 +91,7 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
     return column(
       <>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, lineHeight: 0.95, whiteSpace: 'nowrap', ...tabular }}>
-          <span style={{ fontSize: size, fontWeight: 700, letterSpacing: '-0.05em', color: theme.color.ink }}>{pct}</span>
+          <span style={{ fontSize: size, fontWeight: theme.numberWeight, letterSpacing: '-0.05em', color: theme.color.ink }}>{pct}</span>
           <span style={{ fontSize: size * 0.36, fontWeight: 600, color: ramp.ink }}>%</span>
         </div>
         <svg width={bodyW} height={6} aria-hidden>

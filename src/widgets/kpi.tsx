@@ -120,7 +120,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: chart ? 'flex-start' : 'flex-end', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, color: theme.color.ink, lineHeight: 1, marginTop: chart ? 10 : 0, whiteSpace: 'nowrap', ...tabular }}>
           {f.prefix ? <span style={{ fontSize: numberSize * 0.42, fontWeight: 500, color: theme.color.muted, marginRight: 4 }}>{f.prefix}</span> : null}
-          <span style={{ fontSize: numberSize, fontWeight: 650, letterSpacing: '-0.035em' }}>{f.number}</span>
+          <span style={{ fontSize: numberSize, fontWeight: theme.numberWeight, letterSpacing: '-0.035em' }}>{f.number}</span>
           {f.suffix ? <span style={{ fontSize: numberSize * 0.4, fontWeight: 600, color: theme.color.inkSoft, marginLeft: 2 }}>{f.suffix}</span> : null}
         </div>
         {delta}

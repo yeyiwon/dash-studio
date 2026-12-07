@@ -467,3 +467,104 @@ test('Capture 출력 비율: 비율마다 다시 배치하고 그 크기 그대�
   await expect(page.locator('[data-testid=capture-mode]')).toHaveCount(0);
   expect(await boxes(page)).toEqual(before);
 });
+
+// ── 위젯 라이브러리 확장 · 템플릿 · 대시보드 스타일 ─────────────────
+const NEW_TYPES = ['line', 'stacked', 'heatmap', 'table', 'checklist', 'text', 'clock', 'calendar', 'timeline', 'image'];
+
+test('새 위젯 10종: 추가되고 겹치지 않으며, 데이터 수정이 반영되고, PNG로 나간다', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await open(page);
+  await page.click('[data-testid=new-menu]');
+  await page.click('[data-testid=template-blank]');
+  await expect(page.locator('[data-testid=empty-canvas]')).toBeVisible();
+  for (const [i, t] of NEW_TYPES.entries()) {
+    await page.click(`[data-testid=add-${t}]`);
+    await expect(canvasWidgets(page)).toHaveCount(i + 1);
+    await expect(page.locator(`[data-testid=canvas-sheet] [data-widget-type=${t}]`)).toHaveCount(1);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(900);
+  const b = await boxes(page);
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(overlaps(b[i], b[j])).toBe(false);
+  await page.screenshot({ path: 'artifacts/all-new-widgets.png' });
+
+  // 체크리스트: 인스펙터에서 체크하면 위젯의 완료 수가 바뀐다
+  const cl = page.locator('[data-testid=canvas-sheet] [data-widget-type=checklist]');
+  await cl.click();
+  await expect(cl).toContainText('2 / 4');
+  await page.check('[data-testid=field-items-done-2]');
+  await expect(cl).toContainText('3 / 4');
+  // 선 그래프: 표의 값을 바꾸면 마지막 값 라벨이 바뀐다
+  const ln = page.locator('[data-testid=canvas-sheet] [data-widget-type=line]');
+  await ln.click();
+  await page.fill('[data-testid=field-matrix-0-6]', '2000');
+  await expect(ln).toContainText('2,000');
+  // 표: 셀을 고치면 바로 보인다
+  const tb = page.locator('[data-testid=canvas-sheet] [data-widget-type=table]');
+  await tb.click();
+  await page.fill('[data-testid=field-table-0-0]', '린넨 셔츠');
+  await expect(tb).toContainText('린넨 셔츠');
+  // 이미지: 내 기기에서 올린 파일이 data URL로 들어간다
+  const im = page.locator('[data-testid=canvas-sheet] [data-widget-type=image]');
+  await im.click();
+  const png = new PNG({ width: 40, height: 30 });
+  png.data.fill(200);
+  await page.setInputFiles('[data-testid=field-src]', { name: 'a.png', mimeType: 'image/png', buffer: PNG.sync.write(png) });
+  await expect(im.locator('img')).toHaveAttribute('src', /^data:image\/png/);
+  // 시계는 실제 시각을 보여준다(오전/오후 + 시:분)
+  await expect(page.locator('[data-testid=canvas-sheet] [data-widget-type=clock]')).toContainText(/(오전|오후)\s*\d{1,2}:\d{2}/);
+
+  await page.keyboard.press('Escape');
+  const out = (await page.getAttribute('[data-testid=canvas-sheet]', 'data-output'))!.split('x').map(Number);
+  const { png: shot } = await exportPng(page);
+  expect([shot.width, shot.height]).toEqual(out);
+  expect(errors).toEqual([]);
+});
+
+test('템플릿: 빈 화면 · 개인 업무 · 데이터 분석, 실행 취소로 되돌리기', async ({ page }) => {
+  await open(page);
+  await page.click('[data-testid=new-menu]');
+  await page.click('[data-testid=template-personal]');
+  await expect(canvasWidgets(page)).toHaveCount(6);
+  await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('오늘의 작업 공간');
+  await page.waitForTimeout(800);
+  await page.locator('[data-testid=canvas-sheet]').screenshot({ path: 'artifacts/template-personal.png' });
+  await page.click('[data-testid=new-menu]');
+  await page.click('[data-testid=template-analytics]');
+  await expect(canvasWidgets(page)).toHaveCount(6);
+  await page.waitForTimeout(800);
+  await page.locator('[data-testid=canvas-sheet]').screenshot({ path: 'artifacts/template-analytics.png' });
+  await page.click('[data-testid=undo]');
+  await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('오늘의 작업 공간');
+  await page.click('[data-testid=undo]');
+  await expect(canvasWidgets(page)).toHaveCount(7);
+  await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('재무 월간 보고');
+});
+
+test('대시보드 스타일: 프리셋·곡률·간격·배경·숫자 굵기가 화면과 PNG에 반영된다', async ({ page }) => {
+  await open(page);
+  const radius = () => page.locator('[data-testid=canvas-sheet] [data-widget-id] > div').first().evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
+  await page.click('[data-testid=preset-editorial]');
+  await expect.poll(radius).toBe('4px');
+  const before = await boxes(page);
+  await page.locator('[data-testid=style-gap]').fill('44');
+  await page.waitForTimeout(900);
+  const after = await boxes(page);
+  expect(JSON.stringify(after)).not.toEqual(JSON.stringify(before));
+  for (let i = 0; i < after.length; i++) for (let j = i + 1; j < after.length; j++) expect(overlaps(after[i], after[j])).toBe(false);
+  await page.click('[data-testid=bg-white]');
+  await page.click('[data-testid=num-light]');
+  const w = await page.locator('[data-testid=canvas-sheet] [data-widget-type=kpi]').first().locator('span').filter({ hasText: /^\d/ }).first().evaluate((e) => getComputedStyle(e).fontWeight);
+  expect(w).toBe('300');
+  const { png } = await exportPng(page);
+  expect([png.width, png.height]).toEqual([1920, 1080]);
+  // 모서리·아래 가장자리 = 흰 배경 (위젯 그림자가 닿지 않는 곳)
+  for (const [x, y] of [[5, 5], [1000, 1075]]) {
+    const i = (y * png.width + x) * 4;
+    expect([png.data[i], png.data[i + 1], png.data[i + 2]]).toEqual([255, 255, 255]);
+  }
+  await page.click('[data-testid=undo]');
+  await page.screenshot({ path: 'artifacts/style-editorial.png' });
+});

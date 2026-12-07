@@ -3,7 +3,23 @@
 
 export const SCHEMA_VERSION = 1 as const;
 
-export type WidgetType = 'kpi' | 'area' | 'bar' | 'donut' | 'gauge' | 'progress';
+export type WidgetType =
+  | 'kpi'
+  | 'area'
+  | 'bar'
+  | 'donut'
+  | 'gauge'
+  | 'progress'
+  | 'line'
+  | 'stacked'
+  | 'heatmap'
+  | 'table'
+  | 'checklist'
+  | 'text'
+  | 'clock'
+  | 'calendar'
+  | 'timeline'
+  | 'image';
 
 export type LayoutMode = 'balanced' | 'hero' | 'compact';
 
@@ -78,6 +94,51 @@ export interface ProgressData {
   unitLabel: string;
 }
 
+/** 숫자 표: 행 = 계열(선 하나·쌓기 한 층·히트맵 한 줄), 열 = 기간·항목 */
+export interface MatrixData {
+  kind: ValueKind;
+  columns: string[];
+  rows: { label: string; values: number[] }[];
+  countSuffix?: string;
+}
+
+/** 글자 표: 첫 행은 머리글 */
+export interface TextTableData {
+  columns: string[];
+  rows: string[][];
+}
+
+export interface ChecklistData {
+  items: { text: string; done: boolean }[];
+}
+
+export interface TextData {
+  text: string;
+  /** 보조 문구(출처·서명 등) */
+  note: string;
+}
+
+export interface ClockData {
+  /** IANA 시간대. 비우면 보는 사람의 시간대 */
+  timeZone: string;
+  label: string;
+  hour12: boolean;
+}
+
+export interface CalendarData {
+  year: number;
+  month: number; // 1~12
+  /** 표시할 일정: label = 일정 이름, value = 날짜(일) */
+  events: SeriesPoint[];
+}
+
+export interface ImageData {
+  /** data: URL (업로드한 이미지). 외부 URL은 출력 시 CORS 문제로 받지 않는다 */
+  src: string;
+  fit: 'cover' | 'contain';
+  caption: string;
+}
+
 export interface WidgetDataMap {
   kpi: KpiData;
   area: SeriesData;
@@ -85,6 +146,17 @@ export interface WidgetDataMap {
   donut: DonutData;
   gauge: GaugeData;
   progress: ProgressData;
+  line: MatrixData;
+  stacked: MatrixData;
+  heatmap: MatrixData;
+  table: TextTableData;
+  checklist: ChecklistData;
+  text: TextData;
+  clock: ClockData;
+  calendar: CalendarData;
+  /** 열: 단계 · 일정 · 상태(완료/진행/예정) */
+  timeline: TextTableData;
+  image: ImageData;
 }
 
 export interface WidgetStyle {
@@ -135,6 +207,18 @@ export interface CaptureSettings {
 }
 
 // ── 프로젝트 ────────────────────────────────────────────────
+/** 대시보드 전체 스타일. 테마 기본값 위에 덮어쓴다 */
+export interface DashboardStyle {
+  /** 배경 프리셋 id 또는 #RRGGBB */
+  background: string;
+  /** 위젯 모서리 곡률(px) */
+  radius: number;
+  /** 위젯 간격(px) */
+  gap: number;
+  /** 큰 숫자의 굵기 */
+  numberStyle: 'light' | 'regular' | 'semibold' | 'bold';
+}
+
 export interface DashboardMeta {
   title: string;
   period: string;
@@ -142,6 +226,7 @@ export interface DashboardMeta {
   /** 샘플(Demo) 데이터 표시 */
   showDemoBadge: boolean;
   themeId: 'pearl-report';
+  style?: DashboardStyle;
 }
 
 export interface Project {
