@@ -970,3 +970,31 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-check-panel .act button.fix { background: var(--ink-1); color: #fff; }
 .ds-check-panel .act button:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
 .ds-check-panel footer { padding: 10px 16px; font-size: 11.5px; color: var(--ink-3); border-top: 1px solid rgba(22, 25, 35, 0.07); }
+
+/* ── 하단 도구 막대 다듬기: 하나의 차분한 면, 강조는 '위젯 추가' 하나 ─────────────── */
+.ds-dock {
+  bottom: 18px; gap: 2px; padding: 6px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(22, 25, 35, 0.08), 0 1px 2px rgba(22, 25, 35, 0.05), 0 14px 32px -16px rgba(22, 28, 50, 0.35);
+}
+.ds-dock .grp { gap: 2px; padding: 0 4px; position: relative; }
+.ds-dock .grp + .grp { border-left: 0; padding-left: 9px; margin-left: 4px; }
+.ds-dock .grp + .grp::after { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 18px; translate: 0 -50%; background: rgba(22, 25, 35, 0.1); }
+.ds-dock button { height: 34px; min-width: 34px; border-radius: 10px; font-size: 12.5px; font-weight: 520; color: var(--ink-2); }
+.ds-dock button:hover { background: rgba(22, 25, 35, 0.05); color: var(--ink-1); }
+.ds-dock button.on, .ds-dock button[aria-pressed=true], .ds-dock button[aria-checked=true] { background: rgba(22, 25, 35, 0.07); color: var(--ink-1); }
+/* 같은 성격의 선택지는 한 트랙 안에서, 고른 것만 흰 칸으로 */
+.ds-dock .seg { display: flex; gap: 2px; padding: 2px; border-radius: 11px; background: rgba(22, 25, 35, 0.055); }
+.ds-dock .seg button { height: 30px; min-width: 30px; border-radius: 9px; }
+.ds-dock .seg button:hover { background: rgba(255, 255, 255, 0.6); }
+.ds-dock .seg button.on, .ds-dock .seg button[aria-pressed=true], .ds-dock .seg button[aria-checked=true] { background: #fff; color: var(--ink-1); box-shadow: 0 1px 2px rgba(22, 25, 35, 0.12), 0 0 0 0.5px rgba(22, 25, 35, 0.06); }
+.ds-dock .seg button.txt { padding: 0 11px; }
+/* 주 동작 */
+.ds-dock button.add { height: 34px; padding: 0 13px 0 10px; border-radius: 10px; background: var(--ink-1); color: #fff; font-weight: 620; box-shadow: none; }
+.ds-dock button.add:hover { background: #2a2e3a; color: #fff; }
+.ds-dock button.add.on { background: #2a2e3a; color: #fff; }
+.ds-dock button.add.full { background: rgba(22, 25, 35, 0.06); color: var(--ink-3); }
+.ds-dock .pct { min-width: 48px; font-weight: 560; }
+.ds-dock button:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
+.ds-history { padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 0 0 1px rgba(22, 25, 35, 0.08), 0 1px 2px rgba(22, 25, 35, 0.05), 0 14px 32px -16px rgba(22, 28, 50, 0.35); }

@@ -226,7 +226,7 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
 
   return (
     <motion.div className="ds-dock" ref={ref} role="toolbar" aria-label="편집 도구" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
-      <div className="grp" role="radiogroup" aria-label="도구">
+      <div className="grp seg" role="radiogroup" aria-label="도구">
         {(['select', 'hand'] as const).map((t) => (
           <motion.button
             key={t}
@@ -284,11 +284,13 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
         </Pop>
       </div>
       <div className="grp" role="group" aria-label="자동 배치">
-        {LAYOUTS.map((l) => (
-          <motion.button key={l.id} whileTap={press} aria-pressed={mode === l.id} className={`txt${mode === l.id ? ' on' : ''}`} onClick={() => st.setLayoutMode(l.id)} title={`${l.label} 배치 — ${l.hint}`} data-testid={`layout-${l.id}`}>
-            {l.label}
-          </motion.button>
-        ))}
+        <div className="seg">
+          {LAYOUTS.map((l) => (
+            <motion.button key={l.id} whileTap={press} aria-pressed={mode === l.id} className={`txt${mode === l.id ? ' on' : ''}`} onClick={() => st.setLayoutMode(l.id)} title={`${l.label} 배치 — ${l.hint}`} data-testid={`layout-${l.id}`}>
+              {l.label}
+            </motion.button>
+          ))}
+        </div>
         <motion.button whileTap={press} onClick={() => st.autoArrange()} title="직접 바꾼 순서·크기·고정을 풀고 처음부터 자동 배치" aria-label="자동 정렬" data-testid="auto-arrange">
           <Icon d={I.layout} />
         </motion.button>

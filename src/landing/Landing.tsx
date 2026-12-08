@@ -24,7 +24,7 @@ export function Landing() {
     <Page current="/">
       <section className="ld-hero" aria-labelledby="hero-title">
         <h1 id="hero-title">
-          <span>위젯을 골라</span> <span>만드는 대시보드</span>
+          <span>위젯을 골라</span> <span>만드는 <mark>대시보드</mark></span>
         </h1>
         <div className="ld-hero-text">
           <p className="ld-lede">KPI, 추이 그래프, 보고 표, 할 일 같은 위젯을 넣으면 화면에 맞게 자동으로 배치됩니다. 엑셀·CSV를 연결하고 PNG·PDF·PPTX로 내보낼 수 있습니다.</p>
