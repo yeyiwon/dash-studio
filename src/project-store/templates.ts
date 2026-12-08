@@ -4,7 +4,7 @@ import { autoOrder } from '@/layout-engine';
 import { DEFAULT_CAPTURE, editArea, editLayout } from '@/canvas';
 import { presetLayout, type PresetId } from '@/layout-engine/presets';
 import { WIDGET_REGISTRY } from '@/widgets/registry';
-import { DEFAULT_STYLE } from '@/theme-engine';
+import { DEFAULT_STYLE, DESIGN_PRESETS } from '@/theme-engine';
 import { demoProject } from './demo';
 
 export type Seed = { id?: string; unit?: WidgetInstance['style']['currencyUnit']; type: WidgetType; variant?: string; title?: string; importance?: 1 | 2 | 3; data?: Record<string, unknown>; color?: WidgetInstance['style']['color']; design?: CollectionId; material?: MaterialId; size?: 'auto' | 'small' | 'medium' | 'large' | 'wide' | 'tall' };
@@ -79,7 +79,7 @@ export const TEMPLATES: TemplateDef[] = [
     label: '월간 재무 보고',
     description: '매출·비용·이익 KPI, 월별 추이, 비용 구성, 예산 집행',
     audience: '재무 · 회계',
-    make: () => ({ ...demoProject(), dashboard: { ...demoProject().dashboard, style: DEFAULT_STYLE } }),
+    make: () => corporateDemo(),
   },
   {
     id: 'executive',
@@ -212,6 +212,190 @@ export const TEMPLATES: TemplateDef[] = [
         { background: 'aurora', radius: 28, gap: 24, numberStyle: 'light', collection: 'pearl' },
       ),
   },
+  // ── 업무 보고 프리셋: 범용 위젯으로 구성. 위젯을 지우거나 더하고 디자인을 바꿀 수 있다 (숫자는 예시) ──
+  {
+    id: 'fin-kpi',
+    label: 'Financial KPI Dashboard',
+    group: '업무 보고',
+    audience: '재무 · 경영',
+    description: '핵심 재무 KPI 묶음, 매출·이익률 추이, 유동·부채비율 게이지, 비용 구성',
+    make: () =>
+      build(
+        'fin-kpi',
+        'Financial KPI Dashboard',
+        { title: '재무 핵심 지표', period: '2026년 11월', subtitle: '재무팀 월간', showDemoBadge: true },
+        [
+          { type: 'kpigroup', variant: 'tiles', title: '핵심 재무 지표', importance: 3, unit: 'hundredMillion', color: 'ice', data: { items: [
+            { label: '매출', icon: 'revenue', kind: 'currency', value: Math.round(12.8 * EOK), previous: Math.round(12.0 * EOK), yoy: Math.round(10.9 * EOK), polarity: 'up-good' },
+            { label: '영업이익', icon: 'profit', kind: 'currency', value: Math.round(2.87 * EOK), previous: Math.round(2.39 * EOK), yoy: Math.round(2.51 * EOK), polarity: 'up-good' },
+            { label: '순이익', icon: 'margin', kind: 'currency', value: Math.round(2.12 * EOK), previous: Math.round(1.84 * EOK), yoy: Math.round(1.97 * EOK), polarity: 'up-good' },
+            { label: '현금성 자산', icon: 'cash', kind: 'currency', value: Math.round(42.6 * EOK), previous: Math.round(40.1 * EOK), yoy: Math.round(35.2 * EOK), polarity: 'up-good' },
+          ] } },
+          { type: 'combo', title: '매출과 영업이익률', importance: 3, unit: 'hundredMillion', color: 'ice' },
+          { type: 'gauge', variant: 'ratio', title: '유동비율', color: 'ice', data: { percent: 168, caption: '유동자산 ÷ 유동부채', min: 0, max: 250, warnAt: 100, goodAt: 150, direction: 'up', unitLabel: '%' } },
+          { type: 'gauge', variant: 'ratio', title: '부채비율', color: 'ice', data: { percent: 84, caption: '부채 ÷ 자기자본', min: 0, max: 250, warnAt: 100, goodAt: 200, direction: 'down', unitLabel: '%' } },
+          { type: 'donut', variant: 'ring', title: '비용 구성', unit: 'million', color: 'ice', data: { kind: 'currency', segments: [{ label: '인건비', value: 412_000_000 }, { label: '마케팅', value: 186_000_000 }, { label: '운영비', value: 154_000_000 }, { label: 'IT·인프라', value: 98_000_000 }, { label: '기타', value: 74_000_000 }] } },
+          { type: 'kpi', variant: 'ring', title: '연간 매출 목표', unit: 'hundredMillion', color: 'teal', data: { kind: 'currency', value: Math.round(128.4 * EOK), previous: null, target: Math.round(150 * EOK), series: [] } },
+        ],
+        DEFAULT_STYLE,
+      ),
+  },
+  {
+    id: 'fin-tracking',
+    label: 'Financial Performance Tracking',
+    group: '업무 보고',
+    audience: '재무 · FP&A',
+    description: '매출·비용·이익 다중 추이(목표선), 분기 계획 대비, 사업부 Bullet, 전년 대비 KPI',
+    make: () =>
+      build(
+        'fin-tracking',
+        'Financial Performance Tracking',
+        { title: '재무 성과 추적', period: '2026년 1–11월', subtitle: 'FP&A', showDemoBadge: true },
+        [
+          { type: 'kpi', variant: 'icon', title: '누적 매출', unit: 'hundredMillion', color: 'ice', data: { kind: 'currency', icon: 'revenue', value: Math.round(128.4 * EOK), previous: Math.round(115.6 * EOK), yoy: Math.round(109.8 * EOK), basis: 'prev', series: [] } },
+          { type: 'kpi', variant: 'icon', title: '누적 영업이익', unit: 'hundredMillion', color: 'teal', data: { kind: 'currency', icon: 'profit', value: Math.round(27.1 * EOK), previous: Math.round(24.0 * EOK), yoy: Math.round(22.8 * EOK), basis: 'prev', series: [] } },
+          { type: 'line', variant: 'smooth', title: '월별 매출·비용·이익', importance: 3, unit: 'hundredMillion', color: 'ice', data: { kind: 'currency', columns: ['6월', '7월', '8월', '9월', '10월', '11월'], rows: [
+            { label: '매출', values: [11.9, 11.5, 12.1, 12.6, 12.0, 12.8].map((v) => Math.round(v * EOK)) },
+            { label: '비용', values: [9.05, 9.32, 9.48, 9.7, 9.61, 9.24].map((v) => Math.round(v * EOK)) },
+            { label: '영업이익', values: [2.85, 2.18, 2.62, 2.9, 2.39, 3.56].map((v) => Math.round(v * EOK)) },
+          ] } },
+          { type: 'stacked', variant: 'grouped', title: '분기별 계획 대비 실적', unit: 'hundredMillion', color: 'ice', data: { kind: 'currency', columns: ['1분기', '2분기', '3분기', '4분기(1–11월)'], rows: [{ label: '계획', values: [32, 34, 36, 25].map((v) => v * EOK) }, { label: '실적', values: [31.4, 35.1, 36.2, 24.8].map((v) => Math.round(v * EOK)) }] } },
+          { type: 'variance', variant: 'bullet', title: '사업부별 목표 대비', unit: 'hundredMillion', color: 'ice' },
+        ],
+        { ...DEFAULT_STYLE, density: 'compact', gap: 14 },
+      ),
+  },
+  {
+    id: 'budget-actual',
+    label: 'Budget vs Actual',
+    group: '업무 보고',
+    audience: '재무 · 예산 관리',
+    description: '부서별 예산 대비 소계·합계 표, 편차 버블, 집행률, 조치 사항',
+    make: () =>
+      build(
+        'budget-actual',
+        'Budget vs Actual',
+        { title: '예산 대비 실적', period: '2026년 11월 누계', subtitle: '경영지원본부', showDemoBadge: true },
+        [
+          { type: 'fintable', variant: 'grouped', title: '부서별 비용 예산 대비', importance: 3, unit: 'million', color: 'graphite', data: { kind: 'currency', planLabel: '예산', polarity: 'down-good', total: true, totalLabel: '전사 합계', rows: [
+            { label: '영업본부', level: 0, actual: null, plan: null },
+            { label: '국내영업', level: 1, actual: 248_000_000, plan: 240_000_000, prior: 221_000_000 },
+            { label: '해외영업', level: 1, actual: 164_000_000, plan: 160_000_000, prior: 150_000_000 },
+            { label: '마케팅본부', level: 0, actual: null, plan: null },
+            { label: '퍼포먼스', level: 1, actual: 158_000_000, plan: 130_000_000, prior: 118_000_000 },
+            { label: '브랜드', level: 1, actual: 80_000_000, plan: 70_000_000, prior: 66_000_000 },
+            { label: '기술본부', level: 0, actual: null, plan: null },
+            { label: '개발', level: 1, actual: 512_000_000, plan: 540_000_000, prior: 470_000_000 },
+          ] } },
+          { type: 'bubble', variant: 'quadrant', title: '예산 편차 지도', unit: 'million', color: 'ice', data: { kind: 'currency', planLabel: '예산', polarity: 'down-good', items: [
+            { label: '국내영업', actual: 248_000_000, plan: 240_000_000 },
+            { label: '해외영업', actual: 164_000_000, plan: 160_000_000 },
+            { label: '퍼포먼스', actual: 158_000_000, plan: 130_000_000 },
+            { label: '브랜드', actual: 80_000_000, plan: 70_000_000 },
+            { label: '개발', actual: 512_000_000, plan: 540_000_000 },
+          ] } },
+          { type: 'kpi', variant: 'ring', title: '연간 예산 집행률', unit: 'hundredMillion', color: 'coral', data: { kind: 'currency', value: 1_162_000_000, previous: null, target: 1_400_000_000, polarity: 'down-good', series: [] } },
+          { type: 'insight', variant: 'list', title: '조치 사항', color: 'graphite', data: { items: [
+            { level: 'risk', text: '퍼포먼스 마케팅이 예산을 21.5% 초과했습니다. 12월 집행을 동결합니다.' },
+            { level: 'warn', text: '브랜드 예산이 14.3% 초과 — 연말 캠페인 범위 재검토가 필요합니다.' },
+            { level: 'good', text: '개발 본부는 예산의 94.8% 집행으로 범위 안입니다.' },
+          ] } },
+        ],
+        DEFAULT_STYLE,
+      ),
+  },
+  {
+    id: 'cashflow',
+    label: 'Cash Flow & Liquidity',
+    group: '업무 보고',
+    audience: '재무 · 자금',
+    description: '현금흐름 다리, 월말 잔고와 최소 유지 현금선, 유동·당좌비율, 운전자본',
+    make: () =>
+      build(
+        'cashflow',
+        'Cash Flow & Liquidity',
+        { title: '현금흐름과 유동성', period: '2026년 11월', subtitle: '자금팀', showDemoBadge: true },
+        [
+          { type: 'waterfall', variant: 'classic', title: '11월 현금흐름', importance: 3, unit: 'hundredMillion', color: 'ice', data: { kind: 'currency', polarity: 'up-good', items: [
+            { label: '기초 현금', value: Math.round(40.1 * EOK) },
+            { label: '영업활동', value: Math.round(4.6 * EOK) },
+            { label: '투자활동', value: Math.round(-1.8 * EOK) },
+            { label: '재무활동', value: Math.round(-0.3 * EOK) },
+            { label: '기말 현금', value: 0, total: true },
+          ] } },
+          { type: 'area', variant: 'smooth', title: '월말 현금 잔고', unit: 'hundredMillion', color: 'teal', data: { kind: 'currency', series: [33.8, 35.2, 36.9, 38.4, 40.1, 42.6].map((v, i) => ({ label: months6[i], value: Math.round(v * EOK) })) } },
+          { type: 'gauge', variant: 'ratio', title: '유동비율', color: 'ice', data: { percent: 168, caption: '유동자산 ÷ 유동부채', min: 0, max: 250, warnAt: 100, goodAt: 150, direction: 'up', unitLabel: '%' } },
+          { type: 'gauge', variant: 'ratio', title: '당좌비율', color: 'ice', data: { percent: 112, caption: '당좌자산 ÷ 유동부채', min: 0, max: 200, warnAt: 80, goodAt: 100, direction: 'up', unitLabel: '%' } },
+          { type: 'kpigroup', variant: 'list', title: '운전자본', unit: 'hundredMillion', color: 'ice', data: { items: [
+            { label: '매출채권', icon: 'order', kind: 'currency', value: Math.round(18.4 * EOK), previous: Math.round(17.2 * EOK), yoy: Math.round(15.1 * EOK), polarity: 'down-good' },
+            { label: '재고자산', icon: 'stock', kind: 'currency', value: Math.round(9.6 * EOK), previous: Math.round(10.2 * EOK), yoy: Math.round(9.9 * EOK), polarity: 'down-good' },
+            { label: '매입채무', icon: 'cost', kind: 'currency', value: Math.round(11.3 * EOK), previous: Math.round(10.8 * EOK), yoy: Math.round(10.1 * EOK), polarity: 'up-good' },
+          ] } },
+        ],
+        DEFAULT_STYLE,
+      ),
+  },
+  {
+    id: 'pnl',
+    label: 'Profit & Loss Summary',
+    group: '업무 보고',
+    audience: '재무 · 회계',
+    description: '손익 계층표(소계·영업이익), 손익 다리, 이익률 KPI, 매출·이익률 복합 그래프',
+    make: () =>
+      build(
+        'pnl',
+        'Profit & Loss Summary',
+        { title: '손익 요약', period: '2026년 11월', subtitle: '회계팀', showDemoBadge: true },
+        [
+          { type: 'fintable', variant: 'grouped', title: '손익계산서 요약', importance: 3, unit: 'hundredMillion', color: 'graphite', data: { kind: 'currency', planLabel: '계획', polarity: 'up-good', total: true, totalLabel: '영업이익', rows: [
+            { label: '매출', level: 0, actual: null, plan: null },
+            { label: '제품 매출', level: 1, actual: Math.round(9.2 * EOK), plan: Math.round(8.8 * EOK), prior: Math.round(8.1 * EOK) },
+            { label: '서비스 매출', level: 1, actual: Math.round(3.6 * EOK), plan: Math.round(3.7 * EOK), prior: Math.round(3.2 * EOK) },
+            { label: '매출원가', level: 0, actual: null, plan: null },
+            { label: '원재료', level: 1, actual: Math.round(-3.8 * EOK), plan: Math.round(-3.7 * EOK), prior: Math.round(-3.5 * EOK) },
+            { label: '생산 인건비', level: 1, actual: Math.round(-1.6 * EOK), plan: Math.round(-1.6 * EOK), prior: Math.round(-1.5 * EOK) },
+            { label: '판매관리비', level: 0, actual: null, plan: null },
+            { label: '급여', level: 1, actual: Math.round(-2.5 * EOK), plan: Math.round(-2.4 * EOK), prior: Math.round(-2.3 * EOK) },
+            { label: '마케팅', level: 1, actual: Math.round(-1.03 * EOK), plan: Math.round(-1.1 * EOK), prior: Math.round(-0.9 * EOK) },
+          ] } },
+          { type: 'waterfall', variant: 'classic', title: '손익 흐름', unit: 'hundredMillion', color: 'ice', data: { kind: 'currency', polarity: 'up-good', items: [
+            { label: '매출', value: Math.round(12.8 * EOK) },
+            { label: '매출원가', value: Math.round(-5.4 * EOK) },
+            { label: '매출총이익', value: 0, total: true },
+            { label: '판관비', value: Math.round(-3.53 * EOK) },
+            { label: '영업이익', value: 0, total: true },
+          ] } },
+          { type: 'kpigroup', variant: 'strip', title: '이익률', color: 'ice', data: { items: [
+            { label: '매출총이익률', icon: 'margin', kind: 'percent', value: 57.8, previous: 56.4, yoy: 55.9, polarity: 'up-good' },
+            { label: '영업이익률', icon: 'percent', kind: 'percent', value: 30.2, previous: 26.5, yoy: 27.1, polarity: 'up-good' },
+          ] } },
+          { type: 'combo', title: '매출과 영업이익률', unit: 'hundredMillion', color: 'ice' },
+        ],
+        DEFAULT_STYLE,
+      ),
+  },
+  {
+    id: 'exec-monthly',
+    label: 'Executive Monthly Report',
+    group: '업무 보고',
+    audience: '경영진 보고',
+    description: '번호 붙은 보고서 구조: KPI 띠, 실적 추이, 목표 대비, 손익 표, 주요 사항, 운영 현황',
+    make: () =>
+      build(
+        'exec-monthly',
+        'Executive Monthly Report',
+        { title: '11월 월간 경영 보고', period: '2026년 11월', subtitle: '경영기획실 · 임원 회의', showDemoBadge: true },
+        [
+          { type: 'kpigroup', variant: 'strip', title: '이번 달 핵심 숫자', importance: 3, unit: 'hundredMillion', color: 'graphite' },
+          { type: 'combo', title: '매출과 이익률 추이', importance: 3, unit: 'hundredMillion', color: 'graphite' },
+          { type: 'variance', variant: 'bullet', title: '사업부 목표 대비', unit: 'hundredMillion', color: 'graphite' },
+          { type: 'fintable', variant: 'flat', title: '손익 요약', unit: 'hundredMillion', color: 'graphite' },
+          { type: 'insight', variant: 'list', title: '주요 사항', color: 'graphite' },
+          { type: 'status', variant: 'list', title: '운영 현황', color: 'graphite' },
+        ],
+        { background: 'white', radius: 2, gap: 16, numberStyle: 'bold', collection: 'swiss', material: 'matte', density: 'presentation' },
+      ),
+  },
   {
     id: 'mixed',
     label: '컬렉션 혼합',
@@ -262,6 +446,29 @@ export const TEMPLATES: TemplateDef[] = [
           ] as const
         ).map(([variant, design, color]) => ({ type: 'progress' as const, variant, design, color, title: { segradial: 'Segmented Radial', orbit: 'Orbital Rings', track: 'Capsule Track', big: 'Editorial Type', liquid: 'Liquid Fill', dots: 'Dot Matrix', semi: 'Radial Gauge', steps: 'Modular Blocks', minimal: 'Minimal Line' }[variant], data: { current: 72, target: 100, unitLabel: '' } })),
         { background: 'mist', radius: 26, gap: 20, numberStyle: 'semibold', collection: 'pearl' },
+      ),
+  },
+  {
+    id: 'material-designs',
+    label: '재질 비교',
+    group: '디자인 비교',
+    description: '같은 데이터·같은 그래프에 재질만 다르게 — Flat부터 Liquid Glass까지',
+    make: () =>
+      build(
+        'material-designs',
+        '재질 비교',
+        { title: '재질 비교', period: '같은 데이터 · 같은 그래프', subtitle: 'MATERIAL STUDIO', showDemoBadge: true },
+        (['flat', 'matte', 'soft-depth', 'paper', 'frosted', 'liquid', 'pearl-iris', 'smoked', 'metal'] as const).map((m) => ({
+          type: 'kpi' as const,
+          variant: 'sparkline',
+          title: { flat: 'Flat', matte: 'Solid Matte', 'soft-depth': 'Soft Depth', paper: 'Editorial Paper', frosted: 'Frosted Glass', liquid: 'Liquid Glass', 'pearl-iris': 'Iridescent Pearl', smoked: 'Smoked Glass', metal: 'Metallic' }[m],
+          design: 'corporate' as const,
+          material: m,
+          color: 'ice' as const,
+          unit: 'hundredMillion' as const,
+          data: { kind: 'currency', value: 1_280_000_000, previous: 1_200_000_000, series: [1.19, 1.15, 1.21, 1.26, 1.2, 1.28].map((v, i) => ({ label: `${6 + i}월`, value: Math.round(v * 1e9) })) },
+        })),
+        { background: 'aurora', radius: 26, gap: 26, numberStyle: 'semibold', collection: 'corporate' },
       ),
   },
   {
@@ -319,3 +526,16 @@ export const TEMPLATES: TemplateDef[] = [
       ),
   },
 ];
+
+/** 기본 데모(재무 월간 보고)를 신규 기본 디자인으로. 스타일(간격)이 바뀌므로 배치를 다시 계산한다 */
+export function corporateDemo(): Project {
+  const d = demoProject();
+  const p: Project = { ...d, dashboard: { ...d.dashboard, style: DEFAULT_STYLE } };
+  return { ...p, layout: editLayout(p) };
+}
+
+/** 빈 캔버스를 목적별 디자인으로 시작 (고르지 않으면 Corporate Modern) */
+export function blankWith(presetId: string): Project {
+  const preset = DESIGN_PRESETS.find((p) => p.id === presetId) ?? DESIGN_PRESETS[0];
+  return build('blank', '새 대시보드', { title: '새 대시보드', period: '', subtitle: '', showDemoBadge: false }, [], preset.style);
+}

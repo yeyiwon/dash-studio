@@ -5,11 +5,16 @@ import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
 import { CAPTURE_RATIOS, CUSTOM_LIMITS, RESOLUTIONS, exportScale, resolvePages } from '@/canvas';
 import { useFitScale } from './CanvasView';
 import { IconChevronLeft, IconDownload } from './icons';
+import { outputProject } from '@/export-engine/outputStyle';
+import { PPTX_EDITABLE_NOTE } from '@/export-engine/pptx';
+import { ACCENTS } from '@/design-system';
+import { pearlReport } from '@/theme-engine';
 
 const FORMATS = [
   { id: 'png', label: 'PNG', hint: '화면·발표용 무손실' },
   { id: 'jpeg', label: 'JPG', hint: '가벼운 공유용' },
   { id: 'pdf', label: 'PDF', hint: '보고서 제출·인쇄' },
+  { id: 'pptx', label: 'PPTX', hint: 'PowerPoint 슬라이드' },
 ] as const;
 
 /**
@@ -18,7 +23,9 @@ const FORMATS = [
  * 다른 비율이나 쪽 나누기를 제안한다 — 쪽 나누기는 사용자가 누를 때만 적용된다.
  */
 export function CaptureMode({ onExport, exporting }: { onExport: () => void; exporting: boolean }) {
-  const project = useProjectStore((s) => s.project);
+  const original = useProjectStore((s) => s.project);
+  // 출력 전용 스타일 미리보기: 원본은 그대로, 여기서만 바뀐 모습으로 보여 준다
+  const project = useMemo(() => outputProject(original), [original]);
   const setCapture = useProjectStore((s) => s.setCapture);
   const pages = useMemo(() => resolvePages(project), [project]);
   const view = pages.views[0];
@@ -121,10 +128,42 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
             ))}
           </div>
         </div>
+          {format === 'pptx' ? (
+            <div className="opt">
+              <span>PowerPoint</span>
+              <div className="ratios" role="radiogroup" aria-label="PowerPoint 방식">
+                <button role="radio" aria-checked={(c.pptxMode ?? 'image') === 'image'} className={(c.pptxMode ?? 'image') === 'image' ? 'on' : undefined} onClick={() => setCapture({ pptxMode: 'image' })} title="화면과 똑같은 고해상도 이미지 슬라이드 (편집 불가)" data-testid="pptx-image">
+                  이미지(화면 그대로)
+                </button>
+                <button role="radio" aria-checked={c.pptxMode === 'editable'} className={c.pptxMode === 'editable' ? 'on' : undefined} onClick={() => setCapture({ pptxMode: 'editable' })} title={PPTX_EDITABLE_NOTE} data-testid="pptx-editable">
+                  편집 가능(실험)
+                </button>
+              </div>
+            </div>
+          ) : null}
+          <div className="opt">
+            <span>출력 스타일</span>
+            <div className="ratios" role="radiogroup" aria-label="출력 스타일">
+              <button role="radio" aria-checked={(c.outputStyle ?? 'original') === 'original'} className={(c.outputStyle ?? 'original') === 'original' ? 'on' : undefined} onClick={() => setCapture({ outputStyle: 'original' })} data-testid="out-original">
+                원본 디자인
+              </button>
+              <button role="radio" aria-checked={c.outputStyle === 'presentation'} className={c.outputStyle === 'presentation' ? 'on' : undefined} onClick={() => setCapture({ outputStyle: 'presentation' })} title="흰 바탕·평면·발표용 글자 크기. 원본 프로젝트는 바뀌지 않습니다" data-testid="out-presentation">
+                회사 제출용
+              </button>
+            </div>
+            {c.outputStyle === 'presentation' ? (
+              <div className="brand" role="radiogroup" aria-label="브랜드 색">
+                {ACCENTS.map((a) => (
+                  <button key={a.key} role="radio" aria-checked={c.brandColor === a.key} aria-label={`브랜드 색 ${a.label}`} title={a.label} style={{ background: pearlReport.palette[a.key].solid }} onClick={() => setCapture({ brandColor: c.brandColor === a.key ? undefined : a.key })} data-testid={`brand-${a.key}`} />
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
         <div className="act">
         <span className="spec" data-testid="capture-spec">
-          {px} px · {format === 'jpeg' ? 'JPG' : format.toUpperCase()}
+          {format === 'pptx' ? `PPTX · ${(c.pptxMode ?? 'image') === 'image' ? '이미지 슬라이드' : '편집 가능 슬라이드'}` : `${px} px · ${format === 'jpeg' ? 'JPG' : format.toUpperCase()}`}
+          {c.outputStyle === 'presentation' ? ' · 회사 제출용 스타일(원본 유지)' : ''}
           {n > 1 ? ` · ${n}쪽` : ''}
           {view.layout.usedFallback ? ' · 압축 밀도' : ''}
         </span>

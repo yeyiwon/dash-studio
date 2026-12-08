@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Onboarding } from './Onboarding';
+import { ContextMenu, DesignPopover, TitleEditor } from './StyleTools';
 import type { WidgetType } from '@/shared-types';
 import { motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
@@ -77,7 +78,31 @@ export function CanvasView() {
   const project = useProjectStore((s) => s.project);
   const zoom = useProjectStore((s) => s.zoom);
   const selectedId = useProjectStore((s) => s.selectedId);
+  const selectedIds = useProjectStore((s) => s.selectedIds);
+  const preview = useProjectStore((s) => s.preview);
   const { select, setZoom } = useProjectStore.getState();
+  // Shift·⌘ 클릭 = 다중 선택 (렌더러의 선택 신호를 이 값으로 가른다)
+  const additive = useRef(false);
+  const onSelect = (id: string | null) => {
+    if (additive.current && id) {
+      additive.current = false;
+      useProjectStore.getState().toggleSelect(id);
+    } else select(id);
+  };
+  // 적용 전 미리보기: 캔버스에만 반영
+  const shown = useMemo(() => {
+    if (!preview) return project;
+    return {
+      ...project,
+      widgets: project.widgets.map((w) => {
+        if (!preview.ids.includes(w.id)) return w;
+        const v = preview.patch.variant && getDefinition(w.type).variants.some((x) => x.id === preview.patch.variant) ? preview.patch.variant : w.variant;
+        return { ...w, variant: v, style: { ...w.style, ...preview.patch.style } } as typeof w;
+      }),
+    };
+  }, [project, preview]);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [editTitle, setEditTitle] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const theme = resolveTheme(project.dashboard);
   const view = useMemo(() => resolveView(project, 'edit'), [project]);
@@ -306,10 +331,36 @@ export function CanvasView() {
               style={{ width: W, height: H, transform: `scale(${scale})` }}
               onPointerDownCapture={(e) => {
                 const el = (e.target as HTMLElement).closest<HTMLElement>('[data-widget-id]');
-                if (el && !(e.target as HTMLElement).closest('[data-editor-only]')) beginDrag(e, el.dataset.widgetId!, 'move');
+                if (!el || (e.target as HTMLElement).closest('[data-editor-only]')) return;
+                if (e.shiftKey || e.metaKey || e.ctrlKey) {
+                  additive.current = true;
+                  return;
+                }
+                beginDrag(e, el.dataset.widgetId!, 'move');
+              }}
+              onContextMenu={(e) => {
+                const el = (e.target as HTMLElement).closest<HTMLElement>('[data-widget-id]');
+                if (!el || (e.target as HTMLElement).closest('[data-editor-only]')) return;
+                e.preventDefault();
+                const id = el.dataset.widgetId!;
+                if (!useProjectStore.getState().selectedIds.includes(id)) select(id);
+                setMenu({ id, x: e.clientX, y: e.clientY });
+              }}
+              onDoubleClick={(e) => {
+                const el = (e.target as HTMLElement).closest<HTMLElement>('[data-widget-id]');
+                if (!el || (e.target as HTMLElement).closest('[data-editor-only]')) return;
+                const id = el.dataset.widgetId!;
+                const r = el.getBoundingClientRect();
+                // 위쪽 제목 줄을 두 번 누르면 제목, 그 밖은 데이터 편집
+                if ((e.clientY - r.top) / scale < 70) setEditTitle(id);
+                else {
+                  select(id);
+                  if (!useProjectStore.getState().inspectorOpen) useProjectStore.getState().toggleInspector();
+                  setTimeout(() => window.dispatchEvent(new Event('ds:focus-data')), 60);
+                }
               }}
             >
-              <DashboardRenderer project={project} view={renderView} mode="edit" onSelect={select} lift={lift} />
+              <DashboardRenderer project={shown} view={renderView} mode="edit" onSelect={onSelect} lift={lift} />
               {project.widgets.length === 0 ? (
                 <div className="ds-empty-canvas" data-editor-only="" data-testid="empty-canvas" style={{ transform: `translate(-50%, -50%) scale(${Math.min(inv, 2.6)})` }}>
                   <b>첫 위젯을 골라 보세요</b>
@@ -352,7 +403,27 @@ export function CanvasView() {
                       </div>
                     );
                   })}
-                {selItem && selWidget && !drag?.active ? (
+                {selectedIds
+                  .filter((id) => id !== selectedId)
+                  .map((id) => {
+                    const it = itemOf(id);
+                    if (!it) return null;
+                    const r = rectOf(it);
+                    return <div key={id} className="ds-multi" data-testid="multi-outline" style={{ left: r.left - 5, top: r.top - 5, width: r.width + 10, height: r.height + 10, borderWidth: 2 * inv }} />;
+                  })}
+                {editTitle && itemOf(editTitle) ? (
+                  <TitleEditor
+                    key={editTitle}
+                    rect={rectOf(itemOf(editTitle)!)}
+                    inv={inv}
+                    value={project.widgets.find((w) => w.id === editTitle)?.title ?? ''}
+                    onDone={(v) => {
+                      if (v !== null) useProjectStore.getState().updateWidget(editTitle, { title: v });
+                      setEditTitle(null);
+                    }}
+                  />
+                ) : null}
+                {selItem && selWidget && !drag?.active && !editTitle ? (
                   <SelectionFrame
                     rect={rectOf(selItem)}
                     inv={inv}
@@ -374,6 +445,7 @@ export function CanvasView() {
           </div>
         </div>
       </div>
+      {menu ? <ContextMenu at={menu} onClose={() => setMenu(null)} onRename={(id) => setEditTitle(id)} /> : null}
       <HistoryCapsule />
       <FloatingDock scale={scale} onZoom={stepZoom} onFit={() => setZoom('fit')} />
       <div className="ds-narrow-note">좁은 화면에서는 미리보기와 캡처만 지원합니다</div>
@@ -423,6 +495,12 @@ function SelectionFrame({
   scale: number;
 }) {
   const st = useProjectStore.getState();
+  const [designOpen, setDesignOpen] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent).detail === widgetId && setDesignOpen(true);
+    window.addEventListener('ds:open-design-pop', on);
+    return () => window.removeEventListener('ds:open-design-pop', on);
+  }, [widgetId]);
   const pad = 6;
   const barH = 52 * inv; // 화면 기준 높이
   // 실제 도구막대 폭을 재서 캔버스 가장자리 밖으로 나가지 않게 보정
@@ -503,7 +581,7 @@ function SelectionFrame({
         {btn('pin', pinned ? '위치 고정 해제' : '위치 고정', () => st.togglePin(widgetId), <PinIcon />, pinned)}
         {btn('lock-size', sizeLocked ? '크기 고정 해제' : '크기 고정 (자동 배치에서도 크기 유지)', () => st.setPlacement(widgetId, { lockSize: !sizeLocked }), <CtxIcon d="M3.5 6.5v-3h3M11.5 3.5h3v3M14.5 11.5v3h-3M6.5 14.5h-3v-3M7 9h4" />, sizeLocked)}
         {btn('duplicate', '복제 (⌘D)', () => st.duplicateWidget(widgetId), <CtxIcon d="M6.5 6.5h7v7h-7zM4.5 11.5h-1v-8h8v1" />)}
-        {btn('replace', '디자인 교체', () => window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type, replace: widgetId } })), <CtxIcon d="M9 3.5a5.5 5.5 0 100 11c.9 0 1.3-.6 1.3-1.2 0-.8-.7-1-.7-1.8 0-.6.5-1 1.1-1h1.6a2.2 2.2 0 002.2-2.2c0-2.7-2.5-4.8-5.5-4.8z" />)}
+        {btn('design', '그래프 디자인·재질', () => setDesignOpen((v) => !v), <CtxIcon d="M9 3.5a5.5 5.5 0 100 11c.9 0 1.3-.6 1.3-1.2 0-.8-.7-1-.7-1.8 0-.6.5-1 1.1-1h1.6a2.2 2.2 0 002.2-2.2c0-2.7-2.5-4.8-5.5-4.8z" />, designOpen)}
         {btn(
           'data',
           '데이터 수정',
@@ -518,6 +596,7 @@ function SelectionFrame({
         <motion.button whileTap={{ scale: 0.9 }} className="danger" title="삭제 (Delete)" aria-label="삭제 (Delete)" onClick={() => st.removeWidget(widgetId)} data-testid="ctx-delete">
           <CtxIcon d="M3.5 5h11M7.2 5V3.6h3.6V5M5 5l.7 9.4h6.6L13 5M7.6 7.6v4.4M10.4 7.6v4.4" />
         </motion.button>
+        {designOpen ? <DesignPopover widgetId={widgetId} anchor={barRef.current} onClose={() => setDesignOpen(false)} /> : null}
       </motion.div>
     </>
   );

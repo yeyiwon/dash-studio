@@ -6,7 +6,7 @@ import { CaptureDemo, CollectionStrip, LayoutDemo, Pricing, Showcase, UseCases }
 
 const FLOW = [
   { t: '시작점 고르기', d: '빈 캔버스나 업무별 템플릿에서 시작합니다.' },
-  { t: '위젯 넣기', d: '숫자, 추이, 구성, 할 일, 일정까지 22종을 고릅니다.' },
+  { t: '위젯 넣기', d: '숫자, 추이, 보고 표, 할 일, 일정까지 25종을 고릅니다.' },
   { t: '자동 배치', d: '몇 개를 넣든 빈 곳 없이 다시 배치됩니다. 끌어서 바꿔도 됩니다.' },
   { t: '내 데이터로', d: '표에 직접 적거나 엑셀·CSV를 가져와 위젯에 연결합니다.' },
   { t: '디자인 바꾸기', d: '위젯마다 그래프 모양과 컬렉션을 따로 고릅니다.' },
@@ -62,7 +62,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="show-title">
         <div className="ld-head">
           <h2 id="show-title">위젯은 장식이 아니라 읽히는 그래프입니다</h2>
-          <p>직접 다듬은 85가지 그래프 디자인. 모두 실제 데이터로 그린 화면이며, 누르면 그 디자인 그대로 편집기에 들어갑니다.</p>
+          <p>직접 다듬은 96가지 그래프 디자인과 9가지 표면 재질. 모두 실제 데이터로 그린 화면이며, 누르면 그 디자인 그대로 편집기에 들어갑니다.</p>
         </div>
         <Showcase />
       </section>
@@ -85,7 +85,7 @@ export function Landing() {
 
       <section className="ld-sec" aria-labelledby="col-title">
         <div className="ld-head">
-          <h2 id="col-title">디자인 컬렉션 여섯 가지</h2>
+          <h2 id="col-title">디자인 컬렉션 일곱 가지</h2>
           <p>컬렉션은 숫자의 굵기, 제목 형식, 그래프 끝 모양, 표면 재질을 함께 바꿉니다. 한 대시보드 안에서 위젯마다 섞어 써도 됩니다.</p>
         </div>
         <CollectionStrip />

@@ -532,6 +532,7 @@ test('새 위젯 10종: 추가되고 겹치지 않으며, 데이터 수정이 �
   await page.fill('[data-testid=field-table-0-0]', '린넨 셔츠');
   await expect(tb).toContainText('린넨 셔츠');
   // 이미지: 내 기기에서 올린 파일이 data URL로 들어간다
+  await page.keyboard.press('Escape');
   const im = page.locator('[data-testid=canvas-sheet] [data-widget-type=image]');
   await im.click();
   const png = new PNG({ width: 40, height: 30 });
@@ -619,7 +620,7 @@ test('Floating Dock: 도구 전환 · 위젯 추가 · 캔버스 기본 컬렉�
   await page.keyboard.press('v');
   await expect(page.locator('[data-testid=tool-select]')).toHaveAttribute('aria-checked', 'true');
   await page.click('[data-testid=dock-add]');
-  await page.click('[data-testid=dock-add-progress]');
+  await page.click('[data-testid=dock-add-progress]', { modifiers: ['Shift'] });
   await expect(page.locator('[data-testid=gallery]')).toBeVisible();
   await page.click('[data-testid=gallery-variant-orbit]');
   await page.click('[data-testid=gallery-add]');
@@ -647,7 +648,7 @@ test('맥락 도구막대: 복제 · 디자인 교체(데이터 유지) · 데�
   await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('당월 매출 사본');
   // 교체: 같은 데이터(12.8억)를 Chromatic 라임 큰 숫자로
   await pick(page, 'w-1');
-  await page.click('[data-testid=ctx-replace]');
+  await page.click('[data-testid=open-replace]');
   await expect(page.locator('[data-testid=gallery]')).toContainText('디자인 교체');
   await page.click('[data-testid=gallery-collection-chromatic]');
   await page.click('[data-testid=gallery-color-lime]');

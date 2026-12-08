@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import type { DataBinding, DataSource, CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
 import { autoOrder, computeLayout, insertionIndex, placeNew, removeLocal, swapLocal, fitsRect, type EditContext } from '@/layout-engine';
 import { editArea, editLayout } from '@/canvas';
-import { DEFAULT_STYLE } from '@/theme-engine';
+import { currentStyle } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
 import { boundWidget } from '@/data-engine';
@@ -12,6 +12,12 @@ import { presetLayout, type PresetId } from '@/layout-engine/presets';
 import type { CollectionId, DashboardStyle } from '@/shared-types';
 
 const HISTORY_LIMIT = 100;
+
+/** 디자인만 바꾸는 패치 (데이터·배치와 무관) */
+export interface StylePatch {
+  variant?: string;
+  style?: Partial<WidgetStyle>;
+}
 const COALESCE_MS = 700;
 
 interface UiState {
@@ -85,6 +91,26 @@ interface StoreState extends UiState {
   reset(project?: Project): void;
 
   select(id: string | null): void;
+  /** 다중 선택 (Shift·⌘ 클릭). 기본 선택(selectedId)도 함께 들어 있다 */
+  selectedIds: string[];
+  toggleSelect(id: string): void;
+  /** 적용 전 미리보기: 캔버스에만 잠시 반영하고 기록하지 않는다 */
+  preview: { ids: string[]; patch: StylePatch } | null;
+  setPreview(p: { ids: string[]; patch: StylePatch } | null): void;
+  /** 여러 위젯에 같은 디자인을 한 번에 (한 번의 실행 취소) */
+  applyStyle(ids: string[], patch: StylePatch): void;
+  /** 스타일 복사·붙여넣기 (그래프 디자인은 같은 종류일 때만) */
+  styleClipboard: { type: WidgetType; variant: string; style: WidgetStyle } | null;
+  copyStyle(id: string): void;
+  pasteStyle(ids: string[]): void;
+  /** 위젯 디자인을 기본값으로 (데이터·위치·크기는 그대로) */
+  resetStyle(ids: string[]): void;
+  /** 모든 위젯의 개별 디자인을 지우고 전체 테마를 따르게 (디자인 고정 위젯 제외) */
+  resetAllStyles(): void;
+  /** 여러 위젯 삭제 (한 번의 실행 취소) */
+  removeWidgets(ids: string[]): void;
+  /** 대시보드 전체 기본 재질. clearOverrides면 위젯별 재질을 지운다(디자인 고정 제외) */
+  setCanvasMaterial(material: DashboardStyle['material'], clearOverrides: boolean): void;
   toggleLibrary(): void;
   toggleInspector(): void;
   setZoom(z: number | 'fit'): void;
@@ -316,6 +342,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const next = { ...project, widgets };
       commit(local ? { ...next, layout: local } : (withLayoutKeep(next) ?? withLayout(next)));
       if (selectedId === id) set({ selectedId: null });
+      set({ selectedIds: get().selectedIds.filter((x) => x !== id) });
     },
 
     updateWidget(id, patch, coalesceKey) {
@@ -352,7 +379,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const { project } = get();
       const next = { ...project, dashboard: { ...project.dashboard, ...patch } };
       // 간격·캔버스 크기가 바뀌면 칸이 달라지므로 크기를 최대한 유지하며 다시 배치. 들어가지 않으면 바꾸지 않는다
-      const cur = { ...DEFAULT_STYLE, ...project.dashboard.style };
+      const cur = currentStyle(project.dashboard);
       const nxt = { ...cur, ...patch.style };
       const geo = !!patch.style && (nxt.gap !== cur.gap || (nxt.canvas ?? 'hd') !== (cur.canvas ?? 'hd'));
       if (!geo) return commit(next, coalesceKey);
@@ -376,7 +403,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const widgets = [...project.widgets];
       widgets.splice(i + 1, 0, copy);
       commit({ ...project, widgets, layout: placed.layout });
-      set({ selectedId: copy.id });
+      set({ selectedId: copy.id, selectedIds: [copy.id] });
     },
 
     setTool(tool) {
@@ -432,7 +459,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
 
     applyTheme(style, overwrite) {
       const { project } = get();
-      const cur = { ...DEFAULT_STYLE, ...project.dashboard.style };
+      const cur = currentStyle(project.dashboard);
       const nextStyle = { ...cur, ...style };
       let next: Project = { ...project, dashboard: { ...project.dashboard, style: nextStyle } };
       if (overwrite) next = { ...next, widgets: next.widgets.map((w) => (w.style.locked ? w : ({ ...w, style: { ...w.style, design: undefined, material: undefined } } as WidgetInstance))) };
@@ -489,7 +516,74 @@ export const useProjectStore = create<StoreState>((set, get) => {
       set({ project: project ?? demoProject(), past: [], future: [], lastCommit: null, selectedId: null });
     },
 
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set({ selectedId: id, selectedIds: id ? [id] : [] }),
+    selectedIds: [],
+    toggleSelect(id) {
+      const { selectedIds, selectedId } = get();
+      const has = selectedIds.includes(id);
+      const next = has ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
+      set({ selectedIds: next, selectedId: has ? (selectedId === id ? (next[next.length - 1] ?? null) : selectedId) : id });
+    },
+    preview: null,
+    setPreview: (p) => set({ preview: p }),
+    applyStyle(ids, patch) {
+      const { project } = get();
+      const set1 = new Set(ids);
+      const widgets = project.widgets.map((w) => {
+        if (!set1.has(w.id)) return w;
+        const variant = patch.variant && getDefinition(w.type).variants.some((v) => v.id === patch.variant) ? patch.variant : w.variant;
+        return { ...w, variant, style: { ...w.style, ...patch.style } } as WidgetInstance;
+      });
+      commit({ ...project, widgets });
+      set({ preview: null });
+    },
+    styleClipboard: null,
+    copyStyle(id) {
+      const w = get().project.widgets.find((x) => x.id === id);
+      if (!w) return;
+      set({ styleClipboard: { type: w.type, variant: w.variant, style: structuredClone(w.style) } });
+      get().notify('스타일을 복사했습니다. 다른 위젯을 고르고 ⌥⌘V(Ctrl+Alt+V)로 붙여 넣으세요.');
+    },
+    pasteStyle(ids) {
+      const c = get().styleClipboard;
+      if (!c || !ids.length) return;
+      const { project } = get();
+      const widgets = project.widgets.map((w) => {
+        if (!ids.includes(w.id)) return w;
+        // 금액 단위는 위젯의 데이터 의미이므로 그대로 둔다
+        const { currencyUnit: _u, ...look } = c.style;
+        void _u;
+        return { ...w, variant: w.type === c.type ? c.variant : w.variant, style: { ...w.style, ...look } } as WidgetInstance;
+      });
+      commit({ ...project, widgets });
+    },
+    resetStyle(ids) {
+      const { project } = get();
+      const widgets = project.widgets.map((w) => {
+        if (!ids.includes(w.id)) return w;
+        const base = getDefinition(w.type).create();
+        return { ...w, variant: base.variant, style: { ...base.style, currencyUnit: w.style.currencyUnit } } as WidgetInstance;
+      });
+      commit({ ...project, widgets });
+    },
+    removeWidgets(ids) {
+      if (ids.length <= 1) return ids[0] ? get().removeWidget(ids[0]) : undefined;
+      const { project } = get();
+      const next = { ...project, widgets: project.widgets.filter((w) => !ids.includes(w.id)) };
+      commit(withLayoutKeep(next) ?? withLayout(next));
+      set({ selectedId: null, selectedIds: [] });
+    },
+    resetAllStyles() {
+      const { project } = get();
+      const widgets = project.widgets.map((w) => (w.style.locked ? w : ({ ...w, style: { color: w.style.color, currencyUnit: w.style.currencyUnit } } as WidgetInstance)));
+      commit({ ...project, widgets });
+    },
+    setCanvasMaterial(material, clearOverrides) {
+      const { project } = get();
+      const style = { ...currentStyle(project.dashboard), material };
+      const widgets = clearOverrides ? project.widgets.map((w) => (w.style.locked || !w.style.material || w.style.material === 'auto' ? w : ({ ...w, style: { ...w.style, material: 'auto' } } as WidgetInstance))) : project.widgets;
+      commit({ ...project, widgets, dashboard: { ...project.dashboard, style } });
+    },
     toggleLibrary: () => set((s) => ({ libraryOpen: !s.libraryOpen })),
     toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
     setZoom: (z) => set({ zoom: z }),

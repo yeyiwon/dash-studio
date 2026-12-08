@@ -1,6 +1,8 @@
 'use client';
+import type { BizIcon, CurrencyUnit, SeriesPoint, ValueKind } from '@/shared-types';
+import { BIZ_ICONS } from '@/widgets/enterprise';
+import { unitDivisor } from '@/widgets/format';
 import { useEffect, useId, useState } from 'react';
-import type { SeriesPoint } from '@/shared-types';
 import { IconPlus, IconTrash } from './icons';
 
 /** 문자열 → 숫자. 쉼표·공백 허용. 실패 시 null */
@@ -423,6 +425,103 @@ export function StatusEditor({ items, onChange, testId }: { items: SItem[]; onCh
       <button className="ds-btn" style={{ height: 28, justifySelf: 'start' }} onClick={() => onChange([...items, { label: '새 항목', status: 'ok', value: '', note: '' }], 'add')}>
         <IconPlus width={14} height={14} /> 항목 추가
       </button>
+    </div>
+  );
+}
+
+// ── 보고 표: 그룹(소계)·항목 ──
+type FRow = { label: string; level: 0 | 1; actual: number | null; plan: number | null; prior?: number | null };
+export function FinRowsEditor({ rows, divisor, planLabel, onChange, testId }: { rows: FRow[]; divisor: number; planLabel: string; onChange: (next: FRow[], key: string) => void; testId?: string }) {
+  const set = (i: number, p: Partial<FRow>, k: string) => onChange(rows.map((x, j) => (j === i ? { ...x, ...p } : x)), `${k}-${i}`);
+  return (
+    <div className="ds-series" data-testid={testId}>
+      <p className="ds-hint" style={{ margin: 0 }}>그룹 줄의 값은 아래 항목을 더한 소계로 자동 계산됩니다. 항목이 없을 때만 직접 입력한 값을 씁니다.</p>
+      <div className="row fhead">
+        <span>구분</span>
+        <span>항목</span>
+        <span>실적</span>
+        <span>{planLabel || '계획'}</span>
+        <span>전년</span>
+        <span />
+      </div>
+      {rows.map((it, i) => (
+        <div className="row fin" key={i}>
+          <button className="ds-btn" style={{ height: 28, padding: '0 6px', fontSize: 11.5 }} onClick={() => set(i, { level: it.level === 0 ? 1 : 0 }, 'level')} aria-label={`${it.label} 그룹/항목 바꾸기`} data-testid={testId ? `${testId}-level-${i}` : undefined}>
+            {it.level === 0 ? '그룹' : '항목'}
+          </button>
+          <input className="ds-input" style={{ paddingLeft: it.level ? 14 : 8 }} aria-label={`${i + 1}번 이름`} value={it.label} onChange={(e) => set(i, { label: e.target.value }, 'label')} />
+          <NumberInput value={it.actual} divisor={divisor} nullable label={`${it.label} 실적`} testId={testId ? `${testId}-actual-${i}` : undefined} onCommit={(n) => set(i, { actual: n }, 'actual')} />
+          <NumberInput value={it.plan} divisor={divisor} nullable label={`${it.label} ${planLabel}`} onCommit={(n) => set(i, { plan: n }, 'plan')} />
+          <NumberInput value={it.prior ?? null} divisor={divisor} nullable label={`${it.label} 전년`} onCommit={(n) => set(i, { prior: n }, 'prior')} />
+          <button className="ds-icon" aria-label={`${it.label} 삭제`} onClick={() => onChange(rows.filter((_, j) => j !== i), 'remove')}>
+            <IconTrash width={14} height={14} />
+          </button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button className="ds-btn" style={{ height: 28 }} onClick={() => onChange([...rows, { label: '새 그룹', level: 0, actual: null, plan: null }], 'add-g')}>
+          <IconPlus width={14} height={14} /> 그룹
+        </button>
+        <button className="ds-btn" style={{ height: 28 }} onClick={() => onChange([...rows, { label: '새 항목', level: 1, actual: null, plan: null }], 'add-i')}>
+          <IconPlus width={14} height={14} /> 항목
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── KPI 묶음 ──
+type KItem = { label: string; icon: BizIcon; kind: ValueKind; value: number; previous: number | null; yoy?: number | null; polarity: 'up-good' | 'down-good'; countSuffix?: string };
+export function KpiItemsEditor({ items, unit, onChange, testId }: { items: KItem[]; unit: CurrencyUnit; onChange: (next: KItem[], key: string) => void; testId?: string }) {
+  const set = (i: number, p: Partial<KItem>, k: string) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)), `${k}-${i}`);
+  const div = (k: ValueKind) => unitDivisor(k, unit);
+  return (
+    <div className="ds-series kpis" data-testid={testId}>
+      {items.map((it, i) => (
+        <div className="kpi-item" key={i}>
+          <div className="r1">
+            <select className="ds-input" aria-label={`${i + 1}번 아이콘`} value={it.icon} onChange={(e) => set(i, { icon: e.target.value as BizIcon }, 'icon')}>
+              {Object.entries(BIZ_ICONS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+            <input className="ds-input" aria-label={`${i + 1}번 이름`} value={it.label} onChange={(e) => set(i, { label: e.target.value }, 'label')} />
+            <select className="ds-input" aria-label={`${i + 1}번 값 형식`} value={it.kind} onChange={(e) => set(i, { kind: e.target.value as ValueKind }, 'kind')}>
+              <option value="currency">금액</option>
+              <option value="count">수량</option>
+              <option value="percent">%</option>
+            </select>
+            <button className="ds-icon" aria-label={`${it.label} 삭제`} onClick={() => onChange(items.filter((_, j) => j !== i), 'remove')}>
+              <IconTrash width={14} height={14} />
+            </button>
+          </div>
+          <div className="r2">
+            <label>
+              이번
+              <NumberInput value={it.value} divisor={div(it.kind)} label={`${it.label} 값`} testId={testId ? `${testId}-value-${i}` : undefined} onCommit={(n) => set(i, { value: n ?? 0 }, 'value')} />
+            </label>
+            <label>
+              전월
+              <NumberInput value={it.previous} divisor={div(it.kind)} nullable label={`${it.label} 전월`} onCommit={(n) => set(i, { previous: n }, 'prev')} />
+            </label>
+            <label>
+              전년
+              <NumberInput value={it.yoy ?? null} divisor={div(it.kind)} nullable label={`${it.label} 전년`} onCommit={(n) => set(i, { yoy: n }, 'yoy')} />
+            </label>
+            <select className="ds-input" aria-label={`${it.label} 좋은 방향`} value={it.polarity} onChange={(e) => set(i, { polarity: e.target.value as KItem['polarity'] }, 'pol')}>
+              <option value="up-good">↑ 좋음</option>
+              <option value="down-good">↓ 좋음</option>
+            </select>
+          </div>
+        </div>
+      ))}
+      {items.length < 8 ? (
+        <button className="ds-btn" style={{ height: 28, justifySelf: 'start' }} onClick={() => onChange([...items, { label: '새 지표', icon: 'chart', kind: 'count', value: 0, previous: null, polarity: 'up-good' }], 'add')}>
+          <IconPlus width={14} height={14} /> 지표 추가
+        </button>
+      ) : null}
     </div>
   );
 }

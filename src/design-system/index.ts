@@ -10,7 +10,9 @@
 //
 // 출력(PNG)과 화면이 같도록 backdrop-filter·SVG filter를 쓰지 않는다. 유리·발광은 반투명 면,
 // 그라디언트, 겹친 선으로 표현한다.
-import type { CollectionId, ColorKey, MaterialId, WidgetInstance } from '@/shared-types';
+import type { CollectionId, ColorKey, MaterialId, MaterialTune, WidgetInstance } from '@/shared-types';
+import { opticsParams } from './MaterialLayer';
+import type { OpticKind } from './optics';
 import type { ColorRamp, DashboardTheme } from '@/theme-engine';
 
 export interface CollectionDef {
@@ -30,6 +32,10 @@ export interface CollectionDef {
 }
 
 export const COLLECTIONS: CollectionDef[] = [
+  {
+    id: 'corporate', label: 'Corporate Modern', description: '평면 그래픽, 정확한 숫자, 절제된 강조색 — 업무 보고 기본', material: 'flat', accents: ['ice', 'graphite', 'teal', 'coral'], pack: 'core',
+    showcase: [{ type: 'kpi', variant: 'comparison', color: 'ice' }, { type: 'combo', variant: 'smooth', color: 'ice' }, { type: 'variance', variant: 'bullet', color: 'graphite' }, { type: 'table', variant: 'lines', color: 'graphite' }],
+  },
   {
     id: 'chromatic', label: 'Chromatic Bento', description: '강조색 면 위의 굵은 숫자, 캡슐 막대', material: 'solid', accents: ['lime', 'orange', 'yellow', 'ice', 'pink'], pack: 'core',
     showcase: [{ type: 'kpi', variant: 'large', color: 'lime' }, { type: 'bar', variant: 'pill', color: 'orange' }, { type: 'gauge', variant: 'precision', color: 'yellow' }, { type: 'progress', variant: 'steps', color: 'ice' }],
@@ -59,16 +65,37 @@ export const COLLECTIONS: CollectionDef[] = [
 /** 아직 구현하지 않은 컬렉션 (없음 — 구현된 것만 노출) */
 export const PLANNED_COLLECTIONS: string[] = [];
 
-export const MATERIALS: { id: MaterialId; label: string }[] = [
-  { id: 'auto', label: '기본' },
-  { id: 'matte', label: '무광' },
-  { id: 'solid', label: '컬러 면' },
-  { id: 'glass', label: '유리' },
-  { id: 'pearl', label: '진주' },
-  { id: 'dark', label: '다크' },
-  { id: 'soft', label: '종이' },
-  { id: 'block', label: '블록' },
+export interface MaterialDef {
+  id: MaterialId;
+  label: string;
+  /** 'preset' = 어느 컬렉션에도 쓰는 재질 프리셋 · 'native' = 컬렉션 고유 표면 */
+  group: 'preset' | 'native';
+  /** 렌더 방식: css = 평면·그림자·질감(CSS) · optics = canvas 굴절/반사 계산 */
+  engine: 'css' | 'optics';
+  note: string;
+  /** 고급 설정에서 실제로 조절되는 값 */
+  tunes: (keyof MaterialTune)[];
+}
+
+export const MATERIALS: MaterialDef[] = [
+  { id: 'auto', label: '기본', group: 'preset', engine: 'css', note: '전체 설정 또는 컬렉션 기본 재질을 따른다', tunes: [] },
+  { id: 'flat', label: 'Flat', group: 'preset', engine: 'css', note: '얇은 테두리, 그림자 없음', tunes: ['radius'] },
+  { id: 'matte', label: 'Solid Matte', group: 'preset', engine: 'css', note: '불투명 흰 면, 아주 옅은 그림자', tunes: ['shadow', 'radius'] },
+  { id: 'soft-depth', label: 'Soft Depth', group: 'preset', engine: 'css', note: '도자기처럼 부드러운 볼륨과 그림자', tunes: ['shadow', 'radius'] },
+  { id: 'paper', label: 'Editorial Paper', group: 'preset', engine: 'css', note: '종이 결(노이즈)과 괘선', tunes: ['shadow', 'radius'] },
+  { id: 'frosted', label: 'Frosted Glass', group: 'preset', engine: 'optics', note: '배경을 실제로 흐리게 투과(캔버스 계산)', tunes: ['clarity', 'blur', 'refraction', 'reflection', 'thickness', 'shadow', 'radius'] },
+  { id: 'liquid', label: 'Liquid Glass', group: 'preset', engine: 'optics', note: '가장자리 곡면에서 배경 굴절·색 분산·Fresnel 반사', tunes: ['clarity', 'blur', 'refraction', 'reflection', 'thickness', 'dispersion', 'shadow', 'radius'] },
+  { id: 'pearl-iris', label: 'Iridescent Pearl', group: 'preset', engine: 'optics', note: '박막 간섭 무지갯빛과 진주 몸체', tunes: ['reflection', 'thickness', 'shadow', 'radius'] },
+  { id: 'smoked', label: 'Smoked Glass', group: 'preset', engine: 'optics', note: '어두운 유리, 흰 글자', tunes: ['clarity', 'blur', 'refraction', 'reflection', 'thickness', 'shadow', 'radius'] },
+  { id: 'metal', label: 'Metallic', group: 'preset', engine: 'optics', note: '가상의 스튜디오 환경 반사(모사)', tunes: ['reflection', 'thickness', 'shadow', 'radius'] },
+  { id: 'solid', label: '컬러 면', group: 'native', engine: 'css', note: '강조색 면 (Chromatic)', tunes: ['shadow', 'radius'] },
+  { id: 'pearl', label: '진주광', group: 'native', engine: 'css', note: '그라디언트 진주 면 (Pearl)', tunes: ['shadow', 'radius'] },
+  { id: 'dark', label: '다크', group: 'native', engine: 'css', note: '검은 면 (Orbital)', tunes: ['shadow', 'radius'] },
+  { id: 'soft', label: '종이색', group: 'native', engine: 'css', note: '크림 면 (Soft Organic)', tunes: ['shadow', 'radius'] },
+  { id: 'block', label: '블록', group: 'native', engine: 'css', note: '굵은 테두리 + 오프셋 그림자 (Modernism)', tunes: ['radius'] },
+  { id: 'glass', label: '간단 유리', group: 'native', engine: 'css', note: '반투명 면 (이전 버전)', tunes: ['shadow', 'radius'] },
 ];
+const OPTIC_KINDS: Partial<Record<MaterialId, OpticKind>> = { frosted: 'frosted', liquid: 'liquid', 'pearl-iris': 'pearl-iris', smoked: 'smoked', metal: 'metal' };
 
 export const ACCENTS: { key: ColorKey; label: string }[] = [
   { key: 'ice', label: '아이스 블루' },
@@ -87,9 +114,35 @@ export function collectionOf(w: WidgetInstance, canvasDefault: CollectionId): Co
   return d && d !== 'auto' ? d : canvasDefault;
 }
 
-export function materialOf(w: WidgetInstance, collection: CollectionId): Exclude<MaterialId, 'auto'> {
+/** 위젯 재질 > 대시보드 전체 재질 > 컬렉션 기본 재질 */
+export function materialOf(w: WidgetInstance, collection: CollectionId, canvasMaterial?: MaterialId): Exclude<MaterialId, 'auto'> {
   const m = w.style.material;
-  return m && m !== 'auto' ? m : COLLECTIONS.find((c) => c.id === collection)!.material;
+  if (m && m !== 'auto') return m;
+  // 위젯이 컬렉션을 직접 골랐다면 그 컬렉션의 고유 표면을 쓴다(전체 재질은 '테마를 따르는' 위젯에만)
+  const own = w.style.design && w.style.design !== 'auto';
+  if (!own && canvasMaterial && canvasMaterial !== 'auto') return canvasMaterial;
+  return (COLLECTIONS.find((c) => c.id === collection) ?? COLLECTIONS[0]).material;
+}
+
+// 종이 결: 한 번 만든 노이즈 PNG를 재사용 (data URL → 출력에도 그대로 들어간다)
+let grain: string | null = null;
+function paperGrain() {
+  if (grain || typeof document === 'undefined') return grain;
+  const c = document.createElement('canvas');
+  c.width = c.height = 180;
+  const x = c.getContext('2d');
+  if (!x) return null;
+  const img = x.createImageData(180, 180);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 120 + rnd() * 90;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = rnd() < 0.5 ? 10 : 18;
+  }
+  x.putImageData(img, 0, 0);
+  grain = c.toDataURL('image/png');
+  return grain;
 }
 
 // ── 색 계산 ─────────────────────────────────────────────
@@ -121,13 +174,25 @@ const neon = (hex: string) => mix(hex, '#FFFFFF', 0.18);
  */
 export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDefault: CollectionId, index: number): DashboardTheme {
   const collection = collectionOf(w, canvasDefault);
-  const material = materialOf(w, collection);
+  const material = materialOf(w, collection, canvas.surface?.material);
+  const mt: MaterialTune = { ...canvas.surface?.mat, ...w.style.mat };
   const accent = canvas.palette[w.style.color] ?? canvas.palette.ice;
   const r = canvas.radius.widget;
 
   // 1) 컬렉션: 타이포그래피 · 제목 · 그래프 모양
   let t: DashboardTheme = { ...canvas, frame: { ...canvas.frame, index: index + 1 }, chart: { ...canvas.chart } };
-  if (collection === 'chromatic') {
+  if (collection === 'corporate') {
+    t = {
+      ...t,
+      numberWeight: canvas.numberWeight,
+      numberTracking: '-0.03em',
+      radius: { widget: r, inner: Math.min(4, r) },
+      frame: { ...t.frame, titleStyle: 'plain', titleSize: 14, titleWeight: 650 },
+      chart: { barEnd: 'round', stroke: 2, area: 'flat', grid: 'solid', glow: false },
+      // 절제된 업무용 팔레트: 블루 · 네이비 · 틸 · 그레이 · 앰버 · 레드
+      categorical: ['#2F62D8', '#1D2B4A', '#3E9E98', '#A0A8B8', '#D99A2B', '#C8503B'],
+    };
+  } else if (collection === 'chromatic') {
     t = {
       ...t,
       numberWeight: Math.max(canvas.numberWeight, 760),
@@ -200,7 +265,53 @@ export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDef
     frame: { ...t.frame, titleColor: c.ink ?? light.ink, ...frame },
   });
 
+  if (mt.radius !== undefined) t = { ...t, radius: { widget: Math.max(0, Math.min(44, mt.radius)), inner: Math.min(t.radius.inner, mt.radius) } };
+  const sh = mt.shadow;
+  const dk = canvas.canvasDark;
+  const shadowOf = (base: number, css: (k: number) => string) => {
+    const k = sh === undefined ? base : sh;
+    return k <= 0.01 ? 'none' : css(k);
+  };
+  const optic = OPTIC_KINDS[material];
+  if (optic) {
+    const p = opticsParams(optic, mt);
+    const lightInk = optic === 'smoked' || ((optic === 'liquid' || optic === 'frosted') && dk);
+    const ink = lightInk ? '#F4F6FA' : '#151823';
+    const soft = lightInk ? 'rgba(244,246,250,0.82)' : '#3A3F4E';
+    const muted = lightInk ? 'rgba(244,246,250,0.62)' : '#5E6475';
+    const hair = lightInk ? 'rgba(255,255,255,0.16)' : 'rgba(30,36,60,0.14)';
+    return withColors(
+      { surface: lightInk ? '#1E2230' : '#FFFFFF', ink, inkSoft: soft, muted, hairline: hair, track: lightInk ? 'rgba(255,255,255,0.14)' : 'rgba(30,36,60,0.10)', ...(lightInk ? { positive: '#5BE3A8', negative: '#FF8A7A' } : {}) },
+      lightInk ? { solid: mix(accent.solid, '#FFFFFF', 0.2), soft: rgba(accent.solid, 0.25), ink: mix(accent.solid, '#FFFFFF', 0.25) } : accent,
+      { background: 'transparent', border: 'none', sheen: 'none', titleColor: soft, optics: { kind: optic, params: p } },
+      { shadow: { widget: shadowOf(0.6, (k) => `0 ${Math.round(2 + 10 * k)}px ${Math.round(8 + 40 * k)}px -${Math.round(4 + 14 * k)}px rgba(20, 24, 48, ${(0.18 + 0.3 * k).toFixed(2)})`) } },
+    );
+  }
+
   switch (material) {
+    case 'flat':
+      return withColors(
+        dk ? { surface: '#171B24', ink: '#F2F4F8', inkSoft: '#C9CDD8', muted: '#8C92A4', hairline: 'rgba(255,255,255,0.08)', track: 'rgba(255,255,255,0.08)' } : { surface: '#FFFFFF', inkSoft: '#3A3F4E', muted: '#6E7484', hairline: '#E6E8EE', track: '#EEF0F4' },
+        accent,
+        { background: dk ? '#171B24' : '#FFFFFF', border: dk ? '1px solid rgba(255,255,255,0.07)' : '1px solid #E2E5EB', sheen: 'none', titleColor: dk ? '#C9CDD8' : '#3A3F4E' },
+        { shadow: { widget: shadowOf(0, (k) => `0 1px 2px rgba(20,24,40,${(0.04 * k * 2).toFixed(2)}), 0 ${Math.round(8 * k)}px ${Math.round(24 * k)}px -${Math.round(12 * k)}px rgba(20,24,40,${(0.25 * k).toFixed(2)})`) } },
+      );
+    case 'soft-depth':
+      return withColors(
+        { surface: '#FFFFFF', inkSoft: '#3A3F4E', muted: '#757B8C', hairline: 'rgba(30,36,60,0.08)', track: '#EDEFF3' },
+        accent,
+        { background: 'linear-gradient(180deg, #FFFFFF 0%, #F7F8FA 100%)', border: 'none', sheen: 'radial-gradient(120% 60% at 30% 0%, rgba(255,255,255,0.9), transparent 60%)', titleColor: '#3A3F4E' },
+        { shadow: { widget: shadowOf(0.6, (k) => `inset 0 1px 0 rgba(255,255,255,1), inset 0 -2px 6px -2px rgba(30,36,60,${(0.08 * k).toFixed(2)}), 0 2px 4px rgba(20,24,40,${(0.06 * k).toFixed(2)}), 0 ${Math.round(24 * k)}px ${Math.round(44 * k)}px -${Math.round(20 * k)}px rgba(20,24,40,${(0.34 * k).toFixed(2)})`) } },
+      );
+    case 'paper': {
+      const g = paperGrain();
+      return withColors(
+        { surface: '#FBFAF6', ink: '#1C1B18', inkSoft: '#45423B', muted: '#7D786C', hairline: 'rgba(40,36,26,0.14)', track: 'rgba(40,36,26,0.08)' },
+        accent,
+        { background: g ? `url(${g}) repeat, #FBFAF6` : '#FBFAF6', border: '1px solid rgba(40,36,26,0.12)', sheen: 'none', titleColor: '#1C1B18' },
+        { shadow: { widget: shadowOf(0.15, (k) => `0 1px 0 rgba(40,36,26,${(0.06 + 0.1 * k).toFixed(2)}), 0 ${Math.round(10 * k)}px ${Math.round(24 * k)}px -${Math.round(14 * k)}px rgba(40,36,26,${(0.3 * k).toFixed(2)})`) } },
+      );
+    }
     case 'solid': {
       // 강조색 면. 글자·그래프는 면 위에서 읽히는 잉크색(밝은 면=검정, 어두운 면=흰색)
       const onLight = lum(accent.solid) > 0.4;
@@ -268,13 +379,14 @@ export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDef
         { background: '#FFFFFF', border: '2.5px solid #151823', sheen: `linear-gradient(${accent.solid}, ${accent.solid}) top left / 100% 8px no-repeat`, titleColor: '#151823' },
         { shadow: { widget: '6px 6px 0 #151823' } },
       );
-    default: // matte
+    default: // matte (Solid Matte)
       return withColors(
-        { surface: collection === 'swiss' ? '#FFFFFF' : '#FFFFFF' },
+        { surface: '#FFFFFF' },
         accent,
         collection === 'swiss'
           ? { background: '#FFFFFF', border: '1px solid rgba(21, 24, 35, 0.16)', sheen: 'none' }
           : { background: '#FFFFFF', border: 'none', sheen: 'none' },
+        sh === undefined ? {} : { shadow: { widget: shadowOf(0.3, (k) => `0 1px 2px rgba(20,24,40,${(0.06 * k + 0.02).toFixed(2)}), 0 ${Math.round(14 * k)}px ${Math.round(32 * k)}px -${Math.round(16 * k)}px rgba(20,24,40,${(0.3 * k).toFixed(2)})`) } },
       );
   }
 }

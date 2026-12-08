@@ -223,9 +223,11 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
                 key={t}
                 disabled={!cap.can[t]}
                 title={cap.can[t] ? undefined : '이 위젯이 들어갈 공간이 없습니다'}
-                onClick={() => {
+                onClick={(e) => {
                   setMenu(null);
-                  window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
+                  // 바로 추가(한 번). 디자인을 먼저 고르고 싶으면 Shift+클릭 또는 왼쪽 갤러리
+                  if (e.shiftKey) window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
+                  else useProjectStore.getState().addWidget(t);
                 }}
                 data-testid={`dock-add-${t}`}
               >

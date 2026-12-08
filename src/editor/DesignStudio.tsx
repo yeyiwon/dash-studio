@@ -5,19 +5,25 @@ import { useMemo, useState } from 'react';
 import type { Project } from '@/shared-types';
 import { useProjectStore } from '@/project-store/store';
 import { LAYOUT_PRESETS, presetLayout } from '@/layout-engine/presets';
-import { DEFAULT_STYLE, DENSITIES, DESIGN_THEMES } from '@/theme-engine';
+import { DENSITIES, DESIGN_PRESETS, DESIGN_THEMES, currentStyle } from '@/theme-engine';
 import { editArea, editLayout } from '@/canvas';
 import { Thumb } from '@/studio/Thumb';
 import { IconClose } from './icons';
 
 type Tab = 'layout' | 'theme' | 'density';
 
+/** 목적별 추천 7종(앞) + 기존 테마 */
+const ALL_THEMES = [
+  ...DESIGN_PRESETS.map((p) => ({ key: `preset-${p.id}`, testId: `theme-preset-${p.id}`, label: p.label, purpose: p.purpose, description: p.description, style: p.style })),
+  ...DESIGN_THEMES.map((t) => ({ key: t.id, testId: `theme-${t.id}`, label: t.label, purpose: '', description: t.description, style: t.style })),
+];
+
 export function DesignStudio({ onClose }: { onClose(): void }) {
   const project = useProjectStore((s) => s.project);
   const st = useProjectStore.getState();
   const [tab, setTab] = useState<Tab>('layout');
   const [overwrite, setOverwrite] = useState(false);
-  const style = { ...DEFAULT_STYLE, ...project.dashboard.style };
+  const style = currentStyle(project.dashboard);
   const fixed = project.widgets.filter((w) => w.placement?.pin || w.placement?.lockSize).length;
   const custom = project.widgets.filter((w) => (w.style.design && w.style.design !== 'auto') || (w.style.material && w.style.material !== 'auto'));
   const locked = custom.filter((w) => w.style.locked).length;
@@ -30,19 +36,19 @@ export function DesignStudio({ onClose }: { onClose(): void }) {
       }),
     [project],
   );
-  const themedList = useMemo(() => DESIGN_THEMES.map((t) => themed(t)), [project, overwrite]); // eslint-disable-line react-hooks/exhaustive-deps
-  const denseList = useMemo(() => DENSITIES.map((d) => dense(d.gap)), [project]); // eslint-disable-line react-hooks/exhaustive-deps
-  function themed(t: (typeof DESIGN_THEMES)[number]): Project {
-    const p: Project = { ...project, dashboard: { ...project.dashboard, style: { ...style, ...t.style, canvas: style.canvas } } };
+  const themedList = useMemo(() => ALL_THEMES.map((t) => themed(t)), [project, overwrite]); // eslint-disable-line react-hooks/exhaustive-deps
+  const denseList = useMemo(() => DENSITIES.map((d) => dense(d.gap, d.id)), [project]); // eslint-disable-line react-hooks/exhaustive-deps
+  function themed(t: (typeof ALL_THEMES)[number]): Project {
+    const p: Project = { ...project, dashboard: { ...project.dashboard, style: { ...style, material: 'auto', ...t.style, canvas: style.canvas } } };
     const widgets = overwrite ? p.widgets.map((w) => (w.style.locked ? w : { ...w, style: { ...w.style, design: undefined, material: undefined } })) : p.widgets;
     const q = { ...p, widgets } as Project;
     return { ...q, layout: editLayout(q, { prev: project.layout, keepSizes: true }) };
   }
-  function dense(gap: number): Project {
-    const p: Project = { ...project, dashboard: { ...project.dashboard, style: { ...style, gap } } };
+  function dense(gap: number, density: (typeof DENSITIES)[number]['id']): Project {
+    const p: Project = { ...project, dashboard: { ...project.dashboard, style: { ...style, gap, density } } };
     return { ...p, layout: editLayout(p, { prev: project.layout, keepSizes: true }) };
   }
-  const isTheme = (t: (typeof DESIGN_THEMES)[number]) => t.style.background === style.background && t.style.collection === style.collection && t.style.radius === style.radius;
+  const isTheme = (t: (typeof ALL_THEMES)[number]) => t.style.background === style.background && t.style.collection === style.collection && t.style.radius === style.radius && (t.style.material ?? 'auto') === (style.material ?? 'auto');
 
   return (
     <div className="ds-design-back" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -112,10 +118,13 @@ export function DesignStudio({ onClose }: { onClose(): void }) {
               </span>
             </div>
             <div className="ds-design-grid">
-              {DESIGN_THEMES.map((t) => (
-                <button key={t.id} className="ds-design-card" aria-pressed={isTheme(t)} onClick={() => st.applyTheme({ ...t.style, collection: t.style.collection! }, overwrite)} data-testid={`theme-${t.id}`}>
-                  <Thumb project={themedList[DESIGN_THEMES.indexOf(t)]} eager />
-                  <b>{t.label}</b>
+              {ALL_THEMES.map((t, i) => (
+                <button key={t.key} className="ds-design-card" aria-pressed={isTheme(t)} onClick={() => st.applyTheme({ material: 'auto', ...t.style, collection: t.style.collection! }, overwrite)} data-testid={t.testId}>
+                  <Thumb project={themedList[i]} eager />
+                  <b>
+                    {t.label}
+                    {t.purpose ? <em>{t.purpose}</em> : null}
+                  </b>
                   <span>{t.description}</span>
                 </button>
               ))}
@@ -125,13 +134,13 @@ export function DesignStudio({ onClose }: { onClose(): void }) {
 
         {tab === 'density' ? (
           <>
-            <p className="ds-design-note">간격만 바꿉니다. 위젯이 읽기 어려운 크기로 줄어들면 적용하지 않습니다.</p>
+            <p className="ds-design-note">위젯 안의 글자·여백·그래프 요소 크기와 위젯 간격을 함께 바꿉니다. 최소 가독 크기 아래로는 줄이지 않고, 위젯이 들어가지 않으면 적용하지 않습니다.</p>
             <div className="ds-design-grid three">
               {DENSITIES.map((d) => (
-                <button key={d.id} className="ds-design-card" aria-pressed={style.gap === d.gap} onClick={() => st.applyTheme({ gap: d.gap, collection: style.collection ?? 'pearl' }, false)} data-testid={`density-${d.id}`}>
+                <button key={d.id} className="ds-design-card" aria-pressed={(style.density ?? 'balanced') === d.id} onClick={() => st.applyTheme({ gap: d.gap, density: d.id, material: style.material, collection: style.collection ?? 'pearl' }, false)} data-testid={`density-${d.id}`}>
                   <Thumb project={denseList[DENSITIES.indexOf(d)]} eager />
                   <b>
-                    {d.label} <em>{d.gap}px</em>
+                    {d.label} <em>글자 {Math.round(d.scale * 100)}% · 간격 {d.gap}px</em>
                   </b>
                   <span>{d.hint}</span>
                 </button>

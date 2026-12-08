@@ -68,7 +68,7 @@ test('맥락 도구막대: 버튼 크기·세로 중앙 통일, 삭제 같은 �
     expect(bb.x).toBeGreaterThanOrEqual(sheet!.x - 1);
     expect(bb.x + bb.width).toBeLessThanOrEqual(sheet!.x + sheet!.width + 1);
     const btns = await bar.locator('button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { h: r.height, w: r.width, cy: r.top + r.height / 2, id: e.getAttribute('data-testid') }; }));
-    const icons = btns.filter((b) => ['ctx-pin', 'ctx-lock-size', 'ctx-duplicate', 'ctx-replace', 'ctx-data', 'ctx-delete'].includes(b.id ?? ''));
+    const icons = btns.filter((b) => ['ctx-pin', 'ctx-lock-size', 'ctx-duplicate', 'ctx-design', 'ctx-data', 'ctx-delete'].includes(b.id ?? ''));
     expect(icons).toHaveLength(6);
     const h0 = icons[0].h;
     for (const b of icons) {

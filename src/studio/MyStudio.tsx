@@ -2,7 +2,8 @@
 // My Studio — 내 프로젝트와 내 템플릿. 모든 내용은 이 브라우저(IndexedDB)에만 저장된다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Project } from '@/shared-types';
-import { TEMPLATES } from '@/project-store/templates';
+import { TEMPLATES, blankWith } from '@/project-store/templates';
+import { DESIGN_PRESETS } from '@/theme-engine';
 import { cloneProject, deleteProject, deleteTemplate, download, listProjects, listTemplates, makeBackup, parseBackup, safeName, saveProject, saveTemplate, uid, type ProjectRecord, type TemplateRecord } from '@/persistence';
 import { useWorkspace } from '@/persistence/workspace';
 import { Thumb, ago } from './Thumb';
@@ -104,6 +105,16 @@ export function MyStudio() {
               <button key={t.id} className="ms-starter" onClick={() => create({ ...t.make(), id: uid('p') })} data-testid={`start-${t.id}`}>
                 <span className={`ms-starter-sheet ${t.id === 'blank' ? 'blank' : ''}`}>{t.id === 'blank' ? <i>+</i> : <Thumb project={t.make()} eager />}</span>
                 <b>{t.id === 'blank' ? '빈 캔버스' : t.label}</b>
+              </button>
+            ))}
+          </div>
+          <div className="ms-designs" role="group" aria-label="빈 캔버스를 목적별 디자인으로 시작">
+            <span>빈 캔버스 디자인</span>
+            {DESIGN_PRESETS.map((d) => (
+              <button key={d.id} onClick={() => create({ ...blankWith(d.id), id: uid('p') })} title={d.description} data-testid={`start-design-${d.id}`}>
+                <i className={`sw sw-${d.id}`} aria-hidden />
+                <b>{d.purpose}</b>
+                <small>{d.label}</small>
               </button>
             ))}
           </div>

@@ -6,7 +6,7 @@ export type FeatureId =
   | 'export-basic' // PNG·JPG (기본 해상도)
   | 'export-pro' // 4K·인쇄 300DPI·PDF·여러 쪽
   | 'brand-free' // 출력물에서 DASH STUDIO 표기 숨기기
-  | 'pack:core' // 기본 컬렉션 6종
+  | 'pack:core' // 기본 컬렉션 7종
   | 'pack:extra'; // 이후 판매할 추가 디자인 팩 (아직 없음)
 
 export interface PlanDef {
@@ -30,7 +30,7 @@ export const PLANS: PlanDef[] = [
     priceKrw: 0,
     status: 'available',
     description: '가입 없이 지금 바로. 베타 기간에는 아래 모든 기능을 무료로 씁니다.',
-    includes: ['위젯 22종, 디자인 85가지', '자동 배치와 직접 편집', '엑셀·CSV 가져오기', '이 브라우저에 자동 저장', 'PNG·JPG·PDF 출력'],
+    includes: ['위젯 25종, 그래프 디자인 96가지, 재질 9가지', '자동 배치와 직접 편집', '엑셀·CSV 가져오기', '이 브라우저에 자동 저장', 'PNG·JPG·PDF·PowerPoint 출력'],
     features: ['editor', 'export-basic', 'export-pro', 'pack:core'],
   },
   {

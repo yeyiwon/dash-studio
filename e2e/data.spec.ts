@@ -206,6 +206,9 @@ test('연결된 위젯: 항목이 많으면 안내하고, 연결을 끊어도 �
   await importFile(page, CSV);
   await page.click('[data-testid=import-confirm]');
   await page.click('[data-testid=close-data-studio]');
+  // 이 검사는 위젯 너비에 따라 달라지므로 예전 기본 스타일(간격 24)로 고정한다
+  await page.keyboard.press('Escape');
+  await page.click('[data-testid=preset-pearl]');
   await pick(page, 'w-7');
   await page.selectOption('[data-testid=bind-source]', { index: 1 });
   await page.selectOption('[data-testid=bind-x]', { label: '월' });

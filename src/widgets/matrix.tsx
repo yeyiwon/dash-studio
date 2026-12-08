@@ -5,7 +5,7 @@ import { scaleBand, scalePoint } from 'd3-scale';
 import type { MatrixData, WidgetInstance } from '@/shared-types';
 import type { DashboardTheme } from '@/theme-engine';
 import { formatShort, formatTick, unitLabel } from './format';
-import { Callout, GlowPath, axisWidth, onColor } from './chartkit';
+import { Callout, GlowPath, Points, RefLines, axisWidth, onColor, refsOf, withRefs } from './chartkit';
 import { gridLine, barRadius, EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
 
 /** 계열 색: 위젯 기본 색을 첫 계열로, 나머지는 테마의 범주형 색 */
@@ -49,7 +49,8 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
   const bodyW = width - PAD * 2;
   const legendH = density === 'compact' || d.rows.length < 2 ? 0 : 26;
   const bodyH = height - PAD * 2 - TITLE_H - 8 - legendH;
-  const all = d.rows.flatMap((r) => r.values);
+  const refs = refsOf(widget.style.tune, d.rows[0].values, (v) => formatShort(v, d.kind, unit, d.countSuffix), d.rows[1]?.values[d.rows[1].values.length - 1]);
+  const all = withRefs(d.rows.flatMap((r) => r.values), refs);
   const bottom = 24;
   const { scale: y, ticks } = valueScale(all, [bodyH - bottom, 16], 4);
   const axisW = density === 'compact' ? 0 : axisWidth(ticks.map((t) => formatTick(t, d.kind, unit, d.countSuffix)));
@@ -116,6 +117,7 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
           {d.rows.map((r, k) => (
             <circle key={`e${k}`} cx={x(last)} cy={y(r.values[last])} r={4} fill={colors[k]} stroke={theme.color.surface} strokeWidth={2} />
           ))}
+          <RefLines refs={refs} y={(v) => y(v)} x1={axisW} x2={bodyW} theme={theme} />
           {widget.variant === 'layered' && density !== 'compact'
             ? (() => {
                 // 끝 값 라벨: 위에서부터 정렬해 서로 겹치지 않게 최소 간격을 둔다
@@ -140,6 +142,10 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
     );
   }
 
+  const tune = widget.style.tune;
+  const fmtV = (v: number) => formatShort(v, d.kind, unit, d.countSuffix);
+  const sw = tune?.stroke ?? theme.chart.stroke + 0.5;
+  const gid = `ls${uid}`;
   return (
     <WidgetFrame theme={theme} title={widget.title} aside={aside}>
       {legendH ? (
@@ -148,6 +154,17 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
         </div>
       ) : null}
       <svg width={bodyW} height={bodyH} style={{ position: 'absolute', left: 0, top: 8 + legendH, overflow: 'visible', ...tabular }}>
+        {widget.variant === 'gradient' ? (
+          <defs>
+            {d.rows.map((_, k) => (
+              <linearGradient key={k} id={`${gid}-${k}`} x1={axisW} x2={bodyW} y1="0" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor={colors[k]} stopOpacity={0.18} />
+                <stop offset="70%" stopColor={colors[k]} stopOpacity={0.75} />
+                <stop offset="100%" stopColor={colors[k]} stopOpacity={1} />
+              </linearGradient>
+            ))}
+          </defs>
+        ) : null}
         {axisW
           ? ticks.map((t) => (
               <g key={t}>
@@ -175,8 +192,9 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
             <g key={k}>
               {fillPath ? <path d={fillPath} fill={colors[k]} opacity={d.rows.length > 1 ? 0.14 : 0.2} /> : null}
               {theme.chart.glow ? <path d={path} fill="none" stroke={colors[k]} strokeWidth={theme.chart.stroke * 4} strokeOpacity={0.14} strokeLinecap="round" /> : null}
-              <path d={path} fill="none" stroke={colors[k]} strokeWidth={k === 0 ? theme.chart.stroke + 0.5 : theme.chart.stroke - 0.25} strokeDasharray={widget.variant === 'dashed' && k > 0 ? '6 6' : undefined} strokeLinecap="round" />
-              {widget.variant === 'linear' ? r.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill={theme.color.surface} stroke={colors[k]} strokeWidth={2} />) : null}
+              <path d={path} fill="none" stroke={widget.variant === 'gradient' ? `url(#${gid}-${k})` : colors[k]} strokeWidth={widget.variant === 'gradient' ? sw + 1.5 : k === 0 ? sw : Math.max(1, sw - 0.75)} strokeDasharray={widget.variant === 'dashed' && k > 0 ? '6 6' : undefined} strokeLinecap="round" />
+              {widget.variant === 'linear' && (!tune?.point || tune.point === 'auto') ? r.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={tune?.pointSize ?? 3.5} fill={theme.color.surface} stroke={colors[k]} strokeWidth={2} />) : null}
+              <Points kind={tune?.point} xs={r.values.map((_, i) => x(i)!)} ys={r.values.map((v) => y(v))} values={r.values} color={colors[k]} theme={theme} size={tune?.pointSize} fmt={fmtV} />
               <circle cx={x(last)} cy={y(r.values[last])} r={5} fill={theme.color.surface} stroke={colors[k]} strokeWidth={2.5} />
               {density !== 'compact' ? (
                 <text x={x(last)! - 8} y={y(r.values[last]) - 10} textAnchor="end" fontSize={12.5} fontWeight={650} fill={colors[k]}>
@@ -186,6 +204,7 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
             </g>
           );
         })}
+        <RefLines refs={refs} y={(v) => y(v)} x1={axisW} x2={bodyW} theme={theme} />
         {d.columns.map((c, i) =>
           i % every === 0 || i === last ? (
             <text key={i} x={x(i)} y={bodyH - 4} textAnchor="middle" fontSize={12.5} fill={i === last ? theme.color.ink : theme.color.muted} fontWeight={i === last ? 600 : 400}>

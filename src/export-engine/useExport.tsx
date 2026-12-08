@@ -1,5 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { outputProject } from './outputStyle';
+import { OpticsScale } from '@/design-system/MaterialLayer';
 import { createPortal } from 'react-dom';
 import type { Project } from '@/shared-types';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
@@ -8,7 +10,7 @@ import { ExportError, downloadBlob, renderImage, safeFileName, type PngResult } 
 import { buildPdf, type PdfPage } from './pdf';
 
 export interface ExportResult extends PngResult {
-  format: 'png' | 'jpeg' | 'pdf';
+  format: 'png' | 'jpeg' | 'pdf' | 'pptx';
   pages: number;
 }
 export type ExportStatus =
@@ -23,11 +25,12 @@ export type ExportStatus =
  */
 export function usePngExport(project: Project) {
   const [status, setStatus] = useState<ExportStatus>({ state: 'idle' });
-  const [stage, setStage] = useState<{ view: RenderView; page: { index: number; total: number } | null } | null>(null);
+  const [stage, setStage] = useState<{ view: RenderView; page: { index: number; total: number } | null; scale: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const projectRef = useRef(project);
   projectRef.current = project;
   const busy = useRef(false);
+  const stageProject = useRef<Project | null>(null);
   const mounted = useRef<(() => void) | null>(null);
 
   // 스테이지가 그려지면 기다리던 쪽에 알린다
@@ -52,8 +55,10 @@ export function usePngExport(project: Project) {
   /** target: 'edit' = 편집 캔버스 그대로(PNG), 'capture' = Capture·Export Studio 설정(비율·해상도·형식·쪽) */
   const start = useCallback(async (opts: { download: boolean; target?: 'edit' | 'capture' } = { download: true }) => {
     if (busy.current) return;
-    const p = projectRef.current;
     const target = opts.target ?? 'edit';
+    // 캡처 출력은 출력 전용 스타일(있으면)로 그린다 — 원본 프로젝트는 바꾸지 않는다
+    const p = target === 'capture' ? outputProject(projectRef.current) : projectRef.current;
+    stageProject.current = p;
     const pages = target === 'edit' ? { views: [resolveView(p, 'edit')], overflow: resolveView(p, 'edit').layout.overflow, splitPossible: 0 } : resolvePages(p);
     if (pages.overflow.length) {
       setStatus({
@@ -64,7 +69,8 @@ export function usePngExport(project: Project) {
       return;
     }
     const format = target === 'edit' ? 'png' : (p.capture.format ?? 'png');
-    const scale = target === 'edit' ? 1 : exportScale(p.capture, pages.views[0].output);
+    // PPTX 이미지는 화면 2배 해상도로 (슬라이드 확대·인쇄에도 선명하게)
+    const scale = target === 'edit' ? 1 : format === 'pptx' ? Math.max(2, exportScale(p.capture, pages.views[0].output)) : exportScale(p.capture, pages.views[0].output);
     const total = pages.views.length;
     busy.current = true;
     setStatus({ state: 'working', page: 1, total });
@@ -72,13 +78,20 @@ export function usePngExport(project: Project) {
       const shots: PngResult[] = [];
       for (let i = 0; i < total; i++) {
         setStatus({ state: 'working', page: i + 1, total });
-        const el = await mount({ view: pages.views[i], page: total > 1 ? { index: i + 1, total } : null });
-        shots.push(await renderImage(el, pages.views[i].output, { scale, format: format === 'png' ? 'png' : 'jpeg', quality: format === 'pdf' ? 0.95 : 0.93 }));
+        const el = await mount({ view: pages.views[i], page: total > 1 ? { index: i + 1, total } : null, scale });
+        shots.push(await renderImage(el, pages.views[i].output, { scale, format: format === 'png' || format === 'pptx' ? 'png' : 'jpeg', quality: format === 'pdf' ? 0.95 : 0.93 }));
       }
       const first = shots[0];
       let fileName: string;
       let blob: Blob;
-      if (format === 'pdf') {
+      if (format === 'pptx') {
+        const { buildPptx } = await import('./pptx');
+        const built = await buildPptx(p, shots.map((s, i) => ({ view: pages.views[i], png: s.blob, width: s.width, height: s.height })), p.capture.pptxMode ?? 'image');
+        blob = built.blob;
+        fileName = safeFileName(p.name, first.width, first.height, new Date(), 'pptx');
+        (window as unknown as { __lastPptx?: unknown }).__lastPptx = { imageWidgets: built.imageWidgets, mode: p.capture.pptxMode ?? 'image' };
+        if (opts.download) downloadBlob(blob, fileName);
+      } else if (format === 'pdf') {
         const pdfPages: PdfPage[] = await Promise.all(shots.map(async (s) => ({ jpeg: new Uint8Array(await s.blob.arrayBuffer()), width: s.width, height: s.height })));
         blob = buildPdf(pdfPages, { a4: p.capture.ratio === 'a4-landscape' || p.capture.ratio === 'a4-portrait', title: p.name });
         fileName = safeFileName(p.name, first.width, first.height, new Date(), 'pdf');
@@ -112,7 +125,9 @@ export function usePngExport(project: Project) {
             data-export-stage=""
             style={{ position: 'fixed', left: -30000, top: 0, width: stage.view.output.width, height: stage.view.output.height, overflow: 'hidden', pointerEvents: 'none' }}
           >
-            <DashboardRenderer project={projectRef.current} view={stage.view} mode="export" page={stage.page} />
+            <OpticsScale.Provider value={Math.min(3, Math.max(1, stage.scale))}>
+              <DashboardRenderer project={stageProject.current ?? projectRef.current} view={stage.view} mode="export" page={stage.page} />
+            </OpticsScale.Provider>
           </div>,
           document.body,
         )

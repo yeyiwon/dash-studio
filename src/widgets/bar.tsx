@@ -1,7 +1,7 @@
 import { scaleBand } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { formatShort, formatTick, unitLabel } from './format';
-import { Callout, RefLine, axisWidth, onColor } from './chartkit';
+import { Callout, RefLine, RefLines, axisWidth, onColor, refsOf, withRefs } from './chartkit';
 import { gridLine, barRadius, EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
 
 export function BarWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'bar'>>) {
@@ -201,13 +201,15 @@ export function BarWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
   const valueGap = widget.variant === 'lollipop' ? 14 : 8;
   const bottom = 26;
   const top = 22;
-  const axisW = plain ? 0 : axisWidth(valueScale(vals, [bodyH - bottom, top], 4).ticks.map((t) => formatTick(t, d.kind, unit, d.countSuffix)));
+  const refs = refsOf(widget.style.tune, vals, (n) => formatShort(n, d.kind, unit, d.countSuffix));
+  const axisW = plain ? 0 : axisWidth(valueScale(withRefs(vals, refs), [bodyH - bottom, top], 4).ticks.map((t) => formatTick(t, d.kind, unit, d.countSuffix)));
+  const gapTune = widget.style.tune?.barGap;
   const xb = scaleBand<number>()
     .domain(vals.map((_, i) => i))
     .range([axisW + (plain ? 0 : 6), bodyW])
-    .paddingInner(widget.variant === 'pill' ? 0.42 : widget.variant === 'segmented' ? 0.3 : 0.36)
+    .paddingInner(gapTune !== undefined ? Math.max(0.02, Math.min(0.8, gapTune)) : widget.variant === 'pill' ? 0.42 : widget.variant === 'segmented' ? 0.3 : 0.36)
     .paddingOuter(plain ? 0 : 0.12);
-  const { scale: y, ticks } = valueScale(vals, [bodyH - bottom, top], 4);
+  const { scale: y, ticks } = valueScale(withRefs(vals, refs), [bodyH - bottom, top], 4);
   const zero = y(0);
   const bw = xb.bandwidth();
   const showValue = (i: number) => (widget.variant === 'minimal' ? i === last || i === 0 : density !== 'compact' || i === last);
@@ -283,6 +285,7 @@ export function BarWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
             </g>
           );
         })}
+        <RefLines refs={refs} y={(n) => y(n)} x1={axisW} x2={bodyW} theme={theme} />
       </svg>
     </WidgetFrame>
   );

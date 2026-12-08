@@ -4,7 +4,7 @@ import { scalePoint } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { formatShort, formatTick, unitLabel } from './format';
 import { gridLine, EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
-import { Callout, GlowPath, RefLine, axisWidth, onColor, rangeTicks } from './chartkit';
+import { Callout, GlowPath, Points, RefLine, RefLines, axisWidth, onColor, rangeTicks, refsOf, withRefs } from './chartkit';
 import { scaleLinear } from 'd3-scale';
 
 /**
@@ -86,8 +86,9 @@ export function AreaWidget({ widget, width, height, theme }: WidgetRenderProps<W
   const topPad = v === 'luminous' ? 52 : v === 'precision' || v === 'dotline' ? 34 : 18;
   // 선만 그리는 Variant는 데이터 범위 축(라벨로 명시), 영역을 칠하는 Variant는 0 기준 축
   const ranged = v === 'precision' || v === 'dotline';
-  const zeroBased = valueScale(vals, [bodyH - bottom, topPad], 4);
-  const rt = rangeTicks(vals, 4);
+  const refs = refsOf(widget.style.tune, vals, (n) => formatShort(n, d.kind, unit, d.countSuffix));
+  const zeroBased = valueScale(withRefs(vals, refs), [bodyH - bottom, topPad], 4);
+  const rt = rangeTicks(withRefs(vals, refs), 4);
   const y = ranged ? scaleLinear().domain(rt.domain).range([bodyH - bottom, topPad]) : zeroBased.scale;
   const ticks = ranged ? rt.ticks : zeroBased.ticks;
   const axisW = density === 'compact' ? 0 : axisWidth(ticks.map((t) => formatTick(t, d.kind, unit, d.countSuffix)));
@@ -144,6 +145,7 @@ export function AreaWidget({ widget, width, height, theme }: WidgetRenderProps<W
           <Callout x={x(callI)!} y={y(vals[callI]) - 4} text={`${d.series[callI].label} ${fmt(vals[callI])}`} fill={ramp.solid} ink={onColor(ramp.solid)} minX={axisW} maxX={bodyW} />
           {callI !== last ? <circle cx={x(last)} cy={y(vals[last])} r={4.5} fill={ramp.solid} /> : null}
           {xLabels}
+          <RefLines refs={refs} y={(n) => y(n)} x1={axisW} x2={bodyW} theme={theme} />
         </svg>
       </WidgetFrame>
     );
@@ -182,6 +184,7 @@ export function AreaWidget({ widget, width, height, theme }: WidgetRenderProps<W
             </text>
           ) : null}
           {xLabels}
+          <RefLines refs={refs} y={(n) => y(n)} x1={axisW} x2={bodyW} theme={theme} />
         </svg>
       </WidgetFrame>
     );
@@ -212,6 +215,8 @@ export function AreaWidget({ widget, width, height, theme }: WidgetRenderProps<W
         <text x={x(last)! - 8} y={y(vals[last]) - 16} textAnchor="end" fontSize={15} fontWeight={650} fill={ramp.ink}>
           {fmt(vals[last])}
         </text>
+        <RefLines refs={refs} y={(n) => y(n)} x1={axisW} x2={bodyW} theme={theme} />
+        <Points kind={widget.style.tune?.point} xs={vals.map((_, i) => x(i)!)} ys={vals.map((n) => y(n))} values={vals} color={ramp.solid} theme={theme} size={widget.style.tune?.pointSize} fmt={(n) => formatShort(n, d.kind, unit, d.countSuffix)} />
       </svg>
     </WidgetFrame>
   );

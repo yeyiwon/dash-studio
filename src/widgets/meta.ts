@@ -24,6 +24,9 @@ export interface LayoutMeta {
 }
 
 export const LAYOUT_META: Record<WidgetType, LayoutMeta> = {
+  kpigroup: { comfort: { w: 620, h: 200 }, floor: { w: 340, h: 170 }, aspect: [1.4, 6], weight: 2.2, priority: 29, family: 0 },
+  fintable: { comfort: { w: 560, h: 340 }, floor: { w: 400, h: 240 }, aspect: [1, 3], weight: 2.6, priority: 19, family: 1 },
+  bubble: { comfort: { w: 480, h: 320 }, floor: { w: 360, h: 250 }, aspect: [1.1, 2.6], weight: 2.3, priority: 17, family: 1 },
   kpi: { comfort: { w: 300, h: 170 }, floor: { w: 230, h: 140 }, aspect: [1.3, 3.2], weight: 1, priority: 30, family: 0 },
   progress: { comfort: { w: 320, h: 150 }, floor: { w: 250, h: 130 }, aspect: [1.8, 6], weight: 1, priority: 12, family: 2 },
   gauge: { comfort: { w: 270, h: 250 }, floor: { w: 220, h: 200 }, aspect: [0.8, 1.7], weight: 1.4, priority: 16, family: 1 },

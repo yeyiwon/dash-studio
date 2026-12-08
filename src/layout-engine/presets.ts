@@ -18,6 +18,9 @@ export const LAYOUT_PRESETS: { id: PresetId; label: string; purpose: string; des
 type Role = 'metric' | 'trend' | 'part' | 'detail' | 'note';
 const ROLE: Record<WidgetType, Role> = {
   kpi: 'metric',
+  kpigroup: 'trend',
+  fintable: 'detail',
+  bubble: 'part',
   gauge: 'part',
   progress: 'metric',
   area: 'trend',

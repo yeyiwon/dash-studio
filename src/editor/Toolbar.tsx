@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
-import { TEMPLATES } from '@/project-store/templates';
+import { TEMPLATES, blankWith } from '@/project-store/templates';
+import { DESIGN_PRESETS } from '@/theme-engine';
 import type { LayoutMode } from '@/shared-types';
 import { IconChevronLeft, IconCapture, IconDownload, IconPalette, IconPlay, IconTable, LogoMark } from './icons';
 import { useWorkspace, createFrom } from '@/persistence/workspace';
@@ -104,6 +105,27 @@ function NewMenu() {
       </button>
       {open ? (
         <div className="menu" role="menu">
+          <div className="blank-designs" role="group" aria-label="빈 대시보드 디자인">
+            <h4>빈 대시보드 · 목적별 디자인</h4>
+            <div>
+              {DESIGN_PRESETS.map((d) => (
+                <button
+                  key={d.id}
+                  role="menuitem"
+                  title={`${d.purpose} — ${d.description}`}
+                  onClick={() => {
+                    void useWorkspace.getState().create({ ...blankWith(d.id), id: uid('p') });
+                    setOpen(false);
+                  }}
+                  data-testid={`blank-${d.id}`}
+                >
+                  <i className={`sw sw-${d.id}`} aria-hidden />
+                  {d.purpose}
+                </button>
+              ))}
+            </div>
+          </div>
+          <h4>템플릿</h4>
           {TEMPLATES.map((t) => (
             <button
               key={t.id}

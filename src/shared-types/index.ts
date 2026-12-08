@@ -5,6 +5,9 @@ export const SCHEMA_VERSION = 1 as const;
 
 export type WidgetType =
   | 'kpi'
+  | 'kpigroup'
+  | 'fintable'
+  | 'bubble'
   | 'waterfall'
   | 'treemap'
   | 'combo'
@@ -56,9 +59,51 @@ export interface WidgetPlacement {
 export type ColorKey = 'ice' | 'amethyst' | 'teal' | 'graphite' | 'coral' | 'lime' | 'orange' | 'yellow' | 'pink';
 
 /** 위젯 디자인 컬렉션. auto = 캔버스 테마의 기본 컬렉션을 따른다 */
-export type CollectionId = 'chromatic' | 'pearl' | 'swiss' | 'orbital' | 'organic' | 'modern';
+export type CollectionId = 'corporate' | 'chromatic' | 'pearl' | 'swiss' | 'orbital' | 'organic' | 'modern';
 /** 표면 재질. auto = 컬렉션 기본 재질 */
-export type MaterialId = 'auto' | 'matte' | 'solid' | 'glass' | 'pearl' | 'dark' | 'soft' | 'block';
+/**
+ * 표면 재질. 컬렉션·그래프 디자인·데이터와 독립이다.
+ * 재질 프리셋: flat · matte · soft-depth · frosted · liquid · pearl-iris · smoked · metal · paper
+ * 컬렉션 고유 재질(기존): solid(강조색 면) · glass · pearl · dark · soft(종이색) · block
+ */
+export type MaterialId = 'auto' | 'flat' | 'matte' | 'soft-depth' | 'frosted' | 'liquid' | 'pearl-iris' | 'smoked' | 'metal' | 'paper' | 'solid' | 'glass' | 'pearl' | 'dark' | 'soft' | 'block';
+
+/** 재질 고급 설정 (실제로 렌더러가 쓰는 값만) */
+export interface MaterialTune {
+  /** 투명도 0~1 (광학 재질) */
+  clarity?: number;
+  blur?: number;
+  refraction?: number;
+  reflection?: number;
+  thickness?: number;
+  dispersion?: number;
+  /** 그림자 깊이 0~1 */
+  shadow?: number;
+  /** 모서리 곡률 px (없으면 컬렉션 값) */
+  radius?: number;
+}
+
+/** 그래프·글자 고급 설정 (지원하는 위젯에서만 쓰인다) */
+export interface GraphicTune {
+  /** 선 굵기 px */
+  stroke?: number;
+  /** 막대 간격 0~0.8 (칸 대비) */
+  barGap?: number;
+  /** 게이지·진행률 분절 수 */
+  segments?: number;
+  /** 데이터 포인트 크기 px */
+  pointSize?: number;
+  /** 데이터 포인트 표시 */
+  point?: 'auto' | 'none' | 'dot' | 'ring' | 'highlight' | 'label';
+  /** 비교선 */
+  refs?: { target?: number | null; average?: boolean; previous?: boolean };
+  /** 글자·숫자 배율 0.85~1.25 */
+  fontScale?: number;
+  /** 내부 여백 배율 0.6~1.6 */
+  pad?: number;
+}
+
+export type DensityId = 'spacious' | 'balanced' | 'compact' | 'presentation';
 
 /** 금액 표시 단위. 저장값은 항상 원(KRW) 단위의 원본 숫자다. */
 export type CurrencyUnit = 'won' | 'thousand' | 'million' | 'hundredMillion';
@@ -83,6 +128,39 @@ export interface KpiData {
   /** sparkline variant용 최근 추이. 마지막 값은 value와 같아야 한다. */
   series: SeriesPoint[];
   countSuffix?: string;
+  /** 아이콘 카드용 업무 아이콘 */
+  icon?: BizIcon;
+  /** 전년 동기 값 (있으면 전년 대비도 함께 표시) */
+  yoy?: number | null;
+  /** 목표 값 (원형 게이지 달성률) */
+  target?: number | null;
+}
+
+export type BizIcon = 'revenue' | 'cost' | 'profit' | 'cash' | 'customer' | 'order' | 'percent' | 'target' | 'time' | 'chart' | 'margin' | 'stock';
+
+/** 여러 KPI를 한 위젯에 */
+export interface KpiGroupData {
+  items: { label: string; icon: BizIcon; kind: ValueKind; value: number; previous: number | null; yoy?: number | null; polarity: 'up-good' | 'down-good'; countSuffix?: string }[];
+}
+/** 계층형 보고 표: level 0 = 그룹(자식 합계=소계), level 1 = 항목 */
+export interface FinTableData {
+  kind: ValueKind;
+  planLabel: string;
+  polarity: 'up-good' | 'down-good';
+  rows: { label: string; level: 0 | 1; actual: number | null; plan: number | null; prior?: number | null }[];
+  /** 합계 줄 표시 (기본 true) */
+  total?: boolean;
+  /** 합계 줄 이름 (손익표면 '영업이익' 등) */
+  totalLabel?: string;
+  countSuffix?: string;
+}
+/** 편차 버블: 계획(예산) 규모 × 차이율 × 실적 */
+export interface BubbleData {
+  kind: ValueKind;
+  planLabel: string;
+  polarity: 'up-good' | 'down-good';
+  items: { label: string; actual: number | null; plan: number | null }[];
+  countSuffix?: string;
 }
 
 export interface SeriesData {
@@ -98,9 +176,16 @@ export interface DonutData {
 }
 
 export interface GaugeData {
-  /** 0~100 (%) */
+  /** 0~100 (%). 비율 게이지(ratio)에서는 실제 비율 값(예: 유동비율 152) */
   percent: number;
   caption: string;
+  /** 비율 게이지: 축 범위와 주의·양호 경계, 높을수록 좋은지 */
+  min?: number;
+  max?: number;
+  warnAt?: number;
+  goodAt?: number;
+  direction?: 'up' | 'down';
+  unitLabel?: string;
 }
 
 export interface ProgressData {
@@ -189,6 +274,9 @@ export interface StatusData {
 }
 
 export interface WidgetDataMap {
+  kpigroup: KpiGroupData;
+  fintable: FinTableData;
+  bubble: BubbleData;
   waterfall: WaterfallData;
   treemap: TreemapData;
   combo: ComboData;
@@ -224,6 +312,10 @@ export interface WidgetStyle {
   currencyUnit: CurrencyUnit;
   /** 디자인 고정: 전체 테마를 바꿔도 이 위젯의 디자인은 유지 */
   locked?: boolean;
+  /** 재질 고급 설정 */
+  mat?: MaterialTune;
+  /** 그래프·글자 고급 설정 */
+  tune?: GraphicTune;
 }
 
 // ── 데이터 소스와 위젯 연결 ────────────────────────────────
@@ -311,7 +403,13 @@ export interface CaptureSettings {
   /** 출력 해상도: 기본(비율 기준 크기) · 4K(긴 변 3840) · 인쇄(긴 변 3508 = A4 300DPI) · 사용자(긴 변 px) */
   resolution?: 'base' | '4k' | 'print' | 'custom';
   customLong?: number;
-  format?: 'png' | 'jpeg' | 'pdf';
+  format?: 'png' | 'jpeg' | 'pdf' | 'pptx';
+  /** PowerPoint: image = 쪽마다 고해상도 이미지 1장 · editable = 텍스트·표·차트를 편집 가능한 요소로(지원하지 않는 위젯은 이미지) */
+  pptxMode?: 'image' | 'editable';
+  /** 출력 전용 스타일. 원본 프로젝트 디자인은 바꾸지 않는다 */
+  outputStyle?: 'original' | 'presentation';
+  /** 출력 스타일의 브랜드 강조색 */
+  brandColor?: ColorKey;
   /** 한 화면에 들어가지 않을 때 여러 쪽으로 나누기 (사용자가 승인한 경우에만) */
   split?: boolean;
 }
@@ -331,6 +429,12 @@ export interface DashboardStyle {
   collection?: CollectionId;
   /** 편집 캔버스 크기. 위젯이 들어갈 공간의 한계이며, 사용자가 직접 바꿀 때만 바뀐다 */
   canvas?: EditCanvasId;
+  /** 대시보드 전체 기본 재질 (위젯이 따로 고르지 않았을 때) */
+  material?: MaterialId;
+  /** 전체 재질 고급 설정 */
+  mat?: MaterialTune;
+  /** 정보 밀도 */
+  density?: DensityId;
 }
 
 export type EditCanvasId = 'hd' | 'qhd' | '4:3' | '1:1' | 'a4-landscape' | 'a4-portrait';

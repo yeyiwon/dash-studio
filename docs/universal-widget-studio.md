@@ -150,3 +150,14 @@ interface WidgetDefinition<T> {
 - 보안: CSP·nosniff·frame-ancestors none 등 헤더, 가져오기 한도(10MB·5만 행·200열·셀 2000자), 형식 제한, 백업 복원 시 이미지 data URL만 허용·템플릿 검증, 새로 고침 직전 변경을 localStorage에 임시 기록 후 복구.
 - 온보딩: 빈 캔버스 빠른 추가, 상단 오른쪽 '시작하기' 진행 버튼(스스로 체크, 강제 팝업 없음).
 - 남은 과제: CSP의 'unsafe-inline' 제거(nonce), 실제 결제·계정, 유료 팩 자원의 서버 전달.
+
+## Phase 07 — Material Studio · Enterprise Reporting · Corporate Default
+
+- 기본 디자인: 신규 프로젝트 = Corporate Modern(뉴트럴 바탕, Flat 재질, Balanced). 스타일 정보가 없는 기존 프로젝트는 `LEGACY_STYLE`(이전 Pearl)로 그대로 보인다.
+- 디자인 속성 분리: 전체 테마(DashboardStyle) · 위젯 디자인(컬렉션) · 그래프 디자인(variant) · 재질(material + mat) · 강조색 · 정보 밀도(density) · 레이아웃. 재질 우선순위: 위젯 > 전체(테마를 따르는 위젯만) > 컬렉션 고유.
+- 재질 9종: CSS(Flat·Solid Matte·Soft Depth·Editorial Paper) + Canvas 광학(Frosted·Liquid·Iridescent Pearl·Smoked·Metallic, `src/design-system/optics.ts`). 실제 계산: 배경 굴절·색 분산·투과 흐림·Fresnel·정반사·박막 간섭. 모사: 표면 두께(SDF 높이 함수), 금속의 환경 반사(가상 스튜디오). 비트맵이므로 PNG·JPG·PDF·PPTX에 그대로 들어간다.
+- 고급 설정(접힘): 재질별로 렌더러가 쓰는 값만, 그래프는 위젯·디자인별 지원 항목만(선 굵기·포인트·비교선·막대 간격·분절 수·글자 배율).
+- 편집: 맥락 도구막대의 디자인 팝오버(가리키면 미리보기), 우클릭 메뉴, 더블클릭 제목 편집, 스타일 복사/붙여넣기(⌥⌘C/V), Shift·⌘ 다중 선택 일괄 적용(한 번의 실행 취소), 최근·즐겨찾기 디자인, 디자인 초기화, 전체 초기화, ⌘A.
+- 업무 위젯: KPI Summary(kpigroup), Report Table(fintable, 소계·합계), Variance Bubble(bubble), KPI Icon/Ring, Ratio Gauge, Gradient Stroke, 비교선(목표·평균·이전 기간).
+- 업무 보고 프리셋 6종, 목적별 디자인 추천 7종, 정보 밀도 4단계.
+- PPTX: 이미지(화면 그대로) 구현, 편집 가능(실험) — 텍스트·KPI·표·기본 차트는 PowerPoint 요소, 나머지는 이미지(슬라이드 노트에 목록). 출력 전용 '회사 제출용' 스타일(원본 유지, 브랜드 색).

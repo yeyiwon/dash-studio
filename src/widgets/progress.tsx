@@ -90,8 +90,9 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
   // ── Segmented Radial: 원을 칸으로 나눠 진행한 칸만 채운다 (칸 수 = 목표가 40 이하 정수면 목표, 아니면 40) ──
   if (widget.variant === 'segradial') {
     const side = Math.min(bodyH, bodyW * (bodyW > bodyH * 1.6 && density !== 'compact' ? 0.45 : 1));
-    const N = valid && Number.isInteger(d.target) && d.target <= 40 && d.target >= 4 ? d.target : 40;
-    const filled = valid && N === d.target ? Math.min(N, d.current) : shown * N;
+    const segTune = widget.style.tune?.segments;
+    const N = segTune ? Math.max(6, Math.min(60, Math.round(segTune))) : valid && Number.isInteger(d.target) && d.target <= 40 && d.target >= 4 ? d.target : 40;
+    const filled = valid && N === d.target && !segTune ? Math.min(N, d.current) : shown * N;
     const c = side / 2;
     const r1 = c - 2;
     const r0 = r1 * 0.74;
@@ -383,8 +384,9 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
   if (widget.variant === 'steps' && valid) {
     // 목표가 40 이하 정수면 한 칸 = 1단위, 아니면 20칸 비례
     const exact = d.target <= 40 && Number.isInteger(d.target) && Number.isInteger(d.current);
-    const N = exact ? d.target : 20;
-    const fillN = exact ? d.current : shown * N;
+    const segTune = widget.style.tune?.segments;
+    const N = segTune ? Math.max(4, Math.min(48, Math.round(segTune))) : exact ? d.target : 20;
+    const fillN = exact && !segTune ? d.current : shown * N;
     const gap = N > 24 ? 4 : 6;
     const sw = (bodyW - gap * (N - 1)) / N;
     const bh = density === 'expanded' ? Math.min(64, bodyH * 0.3) : 16;

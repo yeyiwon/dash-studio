@@ -49,6 +49,18 @@ export function Editor() {
         return;
       }
       if (isTyping(e.target) || s.captureMode) return;
+      if (mod && e.altKey && (e.code === 'KeyC' || e.code === 'KeyV')) {
+        e.preventDefault();
+        if (e.code === 'KeyC' && s.selectedId) s.copyStyle(s.selectedId);
+        if (e.code === 'KeyV') s.pasteStyle(s.selectedIds.length ? s.selectedIds : s.selectedId ? [s.selectedId] : []);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        const ids = s.project.widgets.map((w) => w.id);
+        useProjectStore.setState({ selectedIds: ids, selectedId: ids[0] ?? null });
+        return;
+      }
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) s.redo();
@@ -65,7 +77,7 @@ export function Editor() {
         s.setTool('hand');
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedId) {
         e.preventDefault();
-        s.removeWidget(s.selectedId);
+        s.removeWidgets(s.selectedIds.length > 1 ? s.selectedIds : [s.selectedId]);
       }
     };
     window.addEventListener('keydown', onKey);

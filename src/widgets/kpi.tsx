@@ -3,6 +3,7 @@ import { area, line, curveMonotoneX } from 'd3-shape';
 import { scaleLinear } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { BASIS_LABEL, deltaOf, fmtDelta, formatFull, formatShort, formatValue, judge } from './format';
+import { KpiIconCard, KpiRing } from './enterprise';
 import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
 
 /**
@@ -10,7 +11,13 @@ import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRe
  *  compact: 숫자 + 증감 / regular: + 전월 값(추이선 variant는 작은 추이선) /
  *  expanded: 숫자 위, 아래에 추이 그래프(에디토리얼=막대, 추이선=영역)와 기간 라벨
  */
-export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'kpi'>>) {
+export function KpiWidget(props: WidgetRenderProps<WidgetInstance<'kpi'>>) {
+  if (props.widget.variant === 'icon') return <KpiIconCard {...props} />;
+  if (props.widget.variant === 'ring') return <KpiRing {...props} />;
+  return <KpiBase {...props} />;
+}
+
+function KpiBase({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'kpi'>>) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const d = widget.data;
   const ramp = theme.palette[widget.style.color];

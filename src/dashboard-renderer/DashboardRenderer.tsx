@@ -2,6 +2,9 @@
 // Dashboard Renderer — 편집 화면, Capture Mode, PNG 출력이 모두 이 컴포넌트 하나를 쓴다.
 // 편집 전용 UI(선택 테두리, 핸들)는 여기에 넣지 않는다. 편집기가 별도 오버레이로 그린다.
 import { memo, useMemo } from 'react';
+import { MaterialLayer, OpticsEnv } from '@/design-system/MaterialLayer';
+import { parseBackdrop } from '@/design-system/optics';
+import { DENSITIES } from '@/theme-engine';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { CollectionId, LayoutItem, Project, WidgetInstance } from '@/shared-types';
 import { widgetTheme } from '@/design-system';
@@ -36,7 +39,30 @@ export const WidgetView = memo(function WidgetView({
   const def = getDefinition(widget.type);
   const C = def.Component as React.ComponentType<{ widget: WidgetInstance; width: number; height: number; theme: DashboardTheme }>;
   const wt = useMemo(() => widgetTheme(theme, widget, collection, index), [theme, widget, collection, index]);
-  return <C widget={widget} width={width} height={height} theme={wt} />;
+  // 정보 밀도 × 위젯 글자 배율: 위젯 크기는 그대로 두고 안쪽 요소(글자·여백·그래프 요소)만 비례해 줄이거나 키운다
+  const dens = DENSITIES.find((d) => d.id === theme.surface?.density)?.scale ?? 1;
+  const fs = widget.style.tune?.fontScale;
+  const k = Math.max(0.82, Math.min(1.3, dens * (fs ? Math.max(0.85, Math.min(1.25, fs)) : 1)));
+  const optics = wt.frame.optics;
+  const layer = optics ? <MaterialLayer spec={optics} width={width} height={height} radius={wt.radius.widget * k} /> : null;
+  if (Math.abs(k - 1) < 0.005) {
+    return layer ? (
+      <>
+        {layer}
+        <C widget={widget} width={width} height={height} theme={wt} />
+      </>
+    ) : (
+      <C widget={widget} width={width} height={height} theme={wt} />
+    );
+  }
+  return (
+    <>
+      {layer}
+      <div style={{ position: 'absolute', left: 0, top: 0, width: width / k, height: height / k, transform: `scale(${k})`, transformOrigin: '0 0' }}>
+        <C widget={widget} width={width / k} height={height / k} theme={wt} />
+      </div>
+    </>
+  );
 });
 
 const spring = { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 } as const;
@@ -127,6 +153,8 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
   const byId = new Map(bound.map((w) => [w.id, w]));
   const collection = project.dashboard.style?.collection ?? 'pearl';
   const items = view.layout.items.filter((it) => byId.has(it.widgetId));
+  // 광학 재질이 굴절시킬 '위젯 뒤' 배경 — 화면에 그린 배경과 같은 값을 해석한다
+  const backdrop = useMemo(() => parseBackdrop(theme.color.background, theme.color.backgroundGlow, view.output.width, view.output.height), [theme.color.background, theme.color.backgroundGlow, view.output.width, view.output.height]);
 
   return (
     <div
@@ -161,7 +189,11 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
             'aria-label': mode === 'workspace' ? `${w.title} 상세 보기` : undefined,
             style: { position: 'absolute' as const, cursor: mode === 'edit' || mode === 'workspace' ? 'pointer' : undefined },
           };
-          const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={bound.indexOf(w)} />;
+          const content = (
+            <OpticsEnv.Provider value={{ backdrop, x: r.left, y: r.top }}>
+              <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={bound.indexOf(w)} />
+            </OpticsEnv.Provider>
+          );
           // 추가: 제자리에서 살짝 커지며 나타남 / 이동·크기 변경: 스프링 / 삭제: 줄어들며 사라짐
           const lifted = lift?.id === w.id;
           return animate ? (

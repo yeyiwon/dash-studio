@@ -46,6 +46,7 @@ const SIZE_PREVIEW: Record<SizeClass, { w: number; h: number }> = {
 
 /** 미리보기 배경: 컬렉션에 어울리는 바탕 위에서 보여준다 */
 export const PREVIEW_BG: Record<CollectionId, string> = {
+  corporate: '#F3F4F6',
   chromatic: '#F4F1EA',
   pearl: 'radial-gradient(420px 220px at 20% 10%, rgba(150,190,245,0.35), transparent 70%), radial-gradient(380px 240px at 90% 100%, rgba(180,164,245,0.32), transparent 70%), #EEF0F6',
   swiss: '#FFFFFF',

@@ -33,8 +33,8 @@ describe('templates', () => {
 });
 
 describe('collections', () => {
-  it('exposes 6 implemented collections and no planned placeholders', () => {
-    expect(COLLECTIONS.map((c) => c.label)).toEqual(['Chromatic Bento', 'Pearl Optical', 'Swiss Editorial', 'Orbital Dark', 'Soft Organic', 'Graphic Modernism']);
+  it('exposes 7 implemented collections and no planned placeholders', () => {
+    expect(COLLECTIONS.map((c) => c.label)).toEqual(['Corporate Modern', 'Chromatic Bento', 'Pearl Optical', 'Swiss Editorial', 'Orbital Dark', 'Soft Organic', 'Graphic Modernism']);
     expect(PLANNED_COLLECTIONS).toEqual([]);
   });
   it('each collection produces distinct widget tokens', () => {

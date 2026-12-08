@@ -5,8 +5,7 @@ import { WIDGET_REGISTRY } from '@/widgets/registry';
 import { ACCENTS, COLLECTIONS } from '@/design-system';
 import { DEFAULT_STYLE, DESIGN_THEMES } from '@/theme-engine';
 import { useProjectStore } from '@/project-store/store';
-import { demoProject } from '@/project-store/demo';
-import { TEMPLATES } from '@/project-store/templates';
+import { TEMPLATES, corporateDemo } from '@/project-store/templates';
 import { cloneProject, getProject, listProjects, sanitizeProject, saveProject, uid, validateProject } from './index';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -123,7 +122,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (m && (await get().open(decodeURIComponent(m[1])))) return;
         if (window.location.hash === '#/studio') return get().goStudio();
         const list = await listProjects();
-        if (!list.length) return get().create({ ...demoProject(), id: uid('p') });
+        if (!list.length) return get().create({ ...corporateDemo(), id: uid('p') });
         let last: string | null = null;
         try {
           last = localStorage.getItem('ds:last');
@@ -132,7 +131,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (!(await get().open(rec.id))) show(rec.project);
       } catch (e) {
         // 저장소를 쓸 수 없어도 편집은 할 수 있게 하고, 저장되지 않는다는 사실을 알린다
-        useProjectStore.getState().openProject({ ...demoProject(), id: uid('p') });
+        useProjectStore.getState().openProject({ ...corporateDemo(), id: uid('p') });
         set({ screen: 'editor', save: { state: 'error', at: null, message: `로컬 저장소를 열 수 없어 저장되지 않습니다 — ${e instanceof Error ? e.message : String(e)}` } });
       }
     },

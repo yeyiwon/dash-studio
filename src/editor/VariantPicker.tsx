@@ -7,12 +7,13 @@ import { WidgetView } from '@/dashboard-renderer/DashboardRenderer';
 import { resolveTheme } from '@/theme-engine';
 import { boundWidget } from '@/data-engine';
 import { getDefinition } from '@/widgets/registry';
+import { rememberLook } from './StyleTools';
 
 const NO_SOURCES: DataSource[] = [];
 const PW = 420;
 const PH = 270;
 
-export function VariantPicker({ widget }: { widget: WidgetInstance }) {
+export function VariantPicker({ widget, ids }: { widget: WidgetInstance; ids?: string[] }) {
   const dashboard = useProjectStore((s) => s.project.dashboard);
   const sources = useProjectStore((s) => s.project.dataSources ?? NO_SOURCES);
   const theme = useMemo(() => resolveTheme(dashboard), [dashboard]);
@@ -20,13 +21,17 @@ export function VariantPicker({ widget }: { widget: WidgetInstance }) {
   const w = useMemo(() => boundWidget(widget, sources), [widget, sources]);
   const def = getDefinition(widget.type);
   return (
-    <div className="ds-variants" role="radiogroup" aria-label="그래프 디자인">
+    <div className="ds-variants" role="radiogroup" aria-label="그래프 디자인" onMouseLeave={() => useProjectStore.getState().setPreview(null)}>
       {def.variants.map((v) => (
         <button
           key={v.id}
           role="radio"
           aria-checked={widget.variant === v.id}
-          onClick={() => useProjectStore.getState().updateWidget(widget.id, { variant: v.id })}
+          onMouseEnter={() => useProjectStore.getState().setPreview({ ids: ids ?? [widget.id], patch: { variant: v.id } })}
+          onClick={() => {
+            useProjectStore.getState().applyStyle(ids ?? [widget.id], { variant: v.id });
+            rememberLook({ ...widget, variant: v.id });
+          }}
           data-testid={`variant-${v.id}`}
           title={v.label}
         >

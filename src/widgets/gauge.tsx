@@ -1,4 +1,5 @@
 import type { WidgetInstance } from '@/shared-types';
+import { RatioGauge } from './enterprise';
 import { PAD, TITLE_H, WidgetFrame, tabular, type WidgetRenderProps } from './shared';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -16,7 +17,12 @@ function segPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1:
   return `M${x0} ${y0}A${q(r1)} ${q(r1)} 0 ${large} 1 ${x1} ${y1}L${x2} ${y2}A${q(r0)} ${q(r0)} 0 ${large} 0 ${x3} ${y3}Z`;
 }
 
-export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'gauge'>>) {
+export function GaugeWidget(props: WidgetRenderProps<WidgetInstance<'gauge'>>) {
+  if (props.widget.variant === 'ratio') return <RatioGauge {...props} />;
+  return <GaugeBase {...props} />;
+}
+
+function GaugeBase({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'gauge'>>) {
   const d = widget.data;
   const ramp = theme.palette[widget.style.color];
   const pct = clamp(Number.isFinite(d.percent) ? d.percent : 0, 0, 100);
@@ -25,8 +31,9 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
   const bodyH = height - PAD * 2 - TITLE_H;
   const label = `${(Number.isFinite(d.percent) ? d.percent : 0).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
+  const segTune = widget.style.tune?.segments;
   if (widget.variant === 'blocks') {
-    const N = 20;
+    const N = segTune ? Math.max(6, Math.min(48, Math.round(segTune))) : 20;
     const gap = 5;
     const bw = (bodyW - gap * (N - 1)) / N;
     const bh = Math.min(64, Math.max(28, bodyH * 0.34));
@@ -147,7 +154,7 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
   }
 
   // arc variant: 240° 분절형 원호
-  const N = 24;
+  const N = segTune ? Math.max(6, Math.min(60, Math.round(segTune))) : 24;
   const sweep = (Math.PI * 4) / 3;
   const start = Math.PI / 2 + (Math.PI * 2 - sweep) / 2; // 아래쪽이 열린 원호
   const captionH = 22;

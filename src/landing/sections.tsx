@@ -69,8 +69,9 @@ export function LayoutDemo() {
   );
 }
 
-export function UseCases({ limit }: { limit?: number }) {
-  const list = limit ? CORE_TEMPLATES.slice(0, limit) : CORE_TEMPLATES;
+export function UseCases({ limit, group }: { limit?: number; group?: string }) {
+  const src = group ? TEMPLATES.filter((t) => t.group === group) : CORE_TEMPLATES;
+  const list = limit ? src.slice(0, limit) : src;
   return (
     <ul className="ld-cases">
       {list.map((t) => (

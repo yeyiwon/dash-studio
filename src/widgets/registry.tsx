@@ -4,6 +4,7 @@ import type { WidgetDataMap, WidgetInstance, WidgetStyle, WidgetType } from '@/s
 import { LAYOUT_META, type LayoutMeta } from './meta';
 import type { WidgetRenderProps } from './shared';
 import { KpiWidget } from './kpi';
+import { BIZ_ICONS, BubbleWidget, FinTableWidget, KpiGroupWidget } from './enterprise';
 import { AreaWidget } from './area';
 import { BarWidget } from './bar';
 import { DonutWidget } from './donut';
@@ -14,7 +15,7 @@ import { ComboWidget, StatusWidget, TreemapWidget, WaterfallWidget } from './bus
 import { HeatmapWidget, LineWidget, StackedWidget } from './matrix';
 import { CalendarWidget, ChecklistWidget, ClockWidget, ImageWidget, TableWidget, TextWidget, TimelineWidget } from './content';
 
-export type FieldKind = 'waterfall' | 'status' | 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
+export type FieldKind = 'finrows' | 'kpiitems' | 'waterfall' | 'status' | 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
 
 export type WidgetCategory = '지표' | '차트' | '진행' | '생산성' | '시간' | '콘텐츠';
 export const WIDGET_CATEGORIES: WidgetCategory[] = ['지표', '차트', '진행', '생산성', '시간', '콘텐츠'];
@@ -25,6 +26,8 @@ export interface DataField {
   kind: FieldKind;
   options?: { value: string; label: string }[];
   hint?: string;
+  /** 이 그래프 디자인에서만 보이는 항목 */
+  only?: string[];
 }
 
 export interface WidgetDefinition<T extends WidgetType = WidgetType> {
@@ -64,6 +67,8 @@ const kpi: WidgetDefinition<'kpi'> = {
     { id: 'target', label: 'Target Metric' },
     { id: 'stacked', label: 'Stacked Metric' },
     { id: 'delta', label: '증감 강조' },
+    { id: 'icon', label: 'Icon Card' },
+    { id: 'ring', label: 'Number + Ring' },
   ],
   layout: LAYOUT_META.kpi,
   usesCurrency: true,
@@ -92,6 +97,9 @@ const kpi: WidgetDefinition<'kpi'> = {
         { value: 'down-good', label: '감소가 좋음' },
       ],
     },
+    { key: 'icon', label: '아이콘', kind: 'select', options: Object.entries(BIZ_ICONS).map(([value, v]) => ({ value, label: v.label })), only: ['icon'] },
+    { key: 'yoy', label: '전년 동기 값', kind: 'nullableNumber', hint: '있으면 전년 대비도 표시', only: ['icon'] },
+    { key: 'target', label: '목표 값', kind: 'nullableNumber', hint: '원형 게이지 = 실적 ÷ 목표', only: ['ring'] },
     { key: 'series', label: '추이 (추이선 variant)', kind: 'series' },
   ],
   create: () => ({
@@ -217,12 +225,26 @@ const gauge: WidgetDefinition<'gauge'> = {
     { id: 'precision', label: 'Precision Radial' },
     { id: 'blocks', label: '블록' },
     { id: 'semi', label: '반원 계기판' },
+    { id: 'ratio', label: 'Ratio Gauge' },
   ],
   layout: LAYOUT_META.gauge,
   usesCurrency: false,
   fields: [
-    { key: 'percent', label: '진행률 (%)', kind: 'number' },
+    { key: 'percent', label: '값 (%)', kind: 'number' },
     { key: 'caption', label: '설명', kind: 'text' },
+    { key: 'warnAt', label: '주의 경계', kind: 'nullableNumber', only: ['ratio'] },
+    { key: 'goodAt', label: '양호 경계', kind: 'nullableNumber', only: ['ratio'] },
+    { key: 'max', label: '축 최대값', kind: 'nullableNumber', only: ['ratio'] },
+    {
+      key: 'direction',
+      label: '좋은 방향',
+      kind: 'select',
+      options: [
+        { value: 'up', label: '높을수록 좋음 (유동비율 등)' },
+        { value: 'down', label: '낮을수록 좋음 (부채비율 등)' },
+      ],
+      only: ['ratio'],
+    },
   ],
   create: () => ({ title: '새 게이지', variant: 'arc', data: { percent: 64, caption: '목표 대비' }, style: { color: 'amethyst', currencyUnit: 'won' } }),
   Component: GaugeWidget,
@@ -276,7 +298,8 @@ const lineDef: WidgetDefinition<'line'> = {
     { id: 'dot', label: '점' },
     { id: 'step', label: '계단' },
     { id: 'dashed', label: '비교 점선' },
-  ],
+    { id: 'gradient', label: 'Gradient Stroke' },
+    ],
   layout: LAYOUT_META.line,
   usesCurrency: false,
   fields: [KIND_FIELD, { key: 'matrix', label: '계열 (행) × 기간 (열)', kind: 'matrix' }],
@@ -796,7 +819,131 @@ const imageDef: WidgetDefinition<'image'> = {
   Component: ImageWidget,
 };
 
+const POL_FIELD: DataField = {
+  key: 'polarity',
+  label: '증가의 의미',
+  kind: 'select',
+  options: [
+    { value: 'up-good', label: '증가가 좋음 (매출)' },
+    { value: 'down-good', label: '감소가 좋음 (비용)' },
+  ],
+};
+
+const kpigroupDef: WidgetDefinition<'kpigroup'> = {
+  type: 'kpigroup',
+  label: 'KPI Summary',
+  category: '지표',
+  description: '아이콘·숫자·전월/전년 대비를 여러 개 한 위젯에',
+  keywords: ['kpi', 'summary', '요약', '지표', '아이콘', '전년', '전월', '여러'],
+  variants: [
+    { id: 'tiles', label: 'Icon Tiles' },
+    { id: 'list', label: 'KPI List' },
+    { id: 'strip', label: 'KPI Strip' },
+  ],
+  layout: LAYOUT_META.kpigroup,
+  usesCurrency: true,
+  fields: [{ key: 'items', label: '지표', kind: 'kpiitems' }],
+  create: () => ({
+    title: '핵심 지표',
+    variant: 'tiles',
+    data: {
+      items: [
+        { label: '매출', icon: 'revenue', kind: 'currency', value: 1_280_000_000, previous: 1_200_000_000, yoy: 1_090_000_000, polarity: 'up-good' },
+        { label: '영업이익', icon: 'profit', kind: 'currency', value: 287_000_000, previous: 239_000_000, yoy: 251_000_000, polarity: 'up-good' },
+        { label: '영업비용', icon: 'cost', kind: 'currency', value: 924_000_000, previous: 961_000_000, yoy: 880_000_000, polarity: 'down-good' },
+        { label: '영업이익률', icon: 'percent', kind: 'percent', value: 22.4, previous: 19.9, yoy: 23.0, polarity: 'up-good' },
+      ],
+    },
+    style: { color: 'ice', currencyUnit: 'hundredMillion' },
+  }),
+  Component: KpiGroupWidget,
+};
+
+const fintableDef: WidgetDefinition<'fintable'> = {
+  type: 'fintable',
+  label: 'Report Table',
+  category: '지표',
+  description: '그룹 소계·합계, 계획 대비 차이·달성률·전년비가 있는 보고 표',
+  keywords: ['table', '표', '소계', '합계', '손익', '계층', '예산', 'p&l', '보고'],
+  variants: [
+    { id: 'grouped', label: 'Grouped Subtotals' },
+    { id: 'flat', label: 'Ledger' },
+  ],
+  layout: LAYOUT_META.fintable,
+  usesCurrency: true,
+  fields: [
+    { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS },
+    { key: 'planLabel', label: '계획 열 이름', kind: 'text', hint: '목표·예산·계획' },
+    POL_FIELD,
+    { key: 'total', label: '합계 줄', kind: 'boolean' },
+    { key: 'totalLabel', label: '합계 줄 이름', kind: 'text', hint: '예: 영업이익' },
+    { key: 'rows', label: '행 (그룹 = 소계)', kind: 'finrows' },
+  ],
+  create: () => ({
+    title: '손익 요약',
+    variant: 'grouped',
+    data: {
+      kind: 'currency',
+      planLabel: '계획',
+      polarity: 'up-good',
+      total: true,
+      rows: [
+        { label: '매출', level: 0, actual: null, plan: null },
+        { label: '제품 매출', level: 1, actual: 920_000_000, plan: 880_000_000, prior: 810_000_000 },
+        { label: '서비스 매출', level: 1, actual: 360_000_000, plan: 370_000_000, prior: 320_000_000 },
+        { label: '영업비용', level: 0, actual: null, plan: null },
+        { label: '인건비', level: 1, actual: -412_000_000, plan: -400_000_000, prior: -390_000_000 },
+        { label: '마케팅비', level: 1, actual: -186_000_000, plan: -200_000_000, prior: -150_000_000 },
+        { label: '운영비', level: 1, actual: -326_000_000, plan: -310_000_000, prior: -305_000_000 },
+      ],
+    },
+    style: { color: 'graphite', currencyUnit: 'hundredMillion' },
+  }),
+  Component: FinTableWidget,
+};
+
+const bubbleDef: WidgetDefinition<'bubble'> = {
+  type: 'bubble',
+  label: 'Variance Bubble',
+  category: '차트',
+  description: '예산 규모 × 편차율 × 실적(원 크기)으로 이상 항목 찾기',
+  keywords: ['bubble', '버블', '편차', '예산', '차이', 'variance', '산점도'],
+  variants: [
+    { id: 'quadrant', label: 'Quadrant' },
+    { id: 'plain', label: 'Plain' },
+  ],
+  layout: LAYOUT_META.bubble,
+  usesCurrency: true,
+  fields: [
+    { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS },
+    { key: 'planLabel', label: '계획 이름', kind: 'text' },
+    POL_FIELD,
+    { key: 'items', label: '항목', kind: 'variance' },
+  ],
+  create: () => ({
+    title: '부서별 예산 편차',
+    variant: 'quadrant',
+    data: {
+      kind: 'currency',
+      planLabel: '예산',
+      polarity: 'down-good',
+      items: [
+        { label: '영업', actual: 412_000_000, plan: 400_000_000 },
+        { label: '마케팅', actual: 238_000_000, plan: 200_000_000 },
+        { label: '개발', actual: 512_000_000, plan: 540_000_000 },
+        { label: '운영', actual: 146_000_000, plan: 150_000_000 },
+        { label: '인사', actual: 92_000_000, plan: 80_000_000 },
+      ],
+    },
+    style: { color: 'ice', currencyUnit: 'million' },
+  }),
+  Component: BubbleWidget,
+};
+
 export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
+  kpigroup: kpigroupDef,
+  fintable: fintableDef,
+  bubble: bubbleDef,
   kpi,
   area,
   bar,
@@ -821,7 +968,7 @@ export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   image: imageDef,
 };
 
-export const WIDGET_ORDER: WidgetType[] = ['kpi', 'variance', 'status', 'line', 'area', 'bar', 'combo', 'waterfall', 'stacked', 'donut', 'treemap', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image'];
+export const WIDGET_ORDER: WidgetType[] = ['kpi', 'kpigroup', 'fintable', 'variance', 'bubble', 'status', 'line', 'area', 'bar', 'combo', 'waterfall', 'stacked', 'donut', 'treemap', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image'];
 
 export function getDefinition<T extends WidgetType>(type: T): WidgetDefinition<T> {
   return WIDGET_REGISTRY[type];
