@@ -24,16 +24,16 @@ export function Landing() {
     <Page current="/">
       <section className="ld-hero" aria-labelledby="hero-title">
         <h1 id="hero-title">
-          <span>위젯을 골라</span> <span>만드는 <mark>대시보드</mark></span>
+          <span>위젯을 골라</span> <span>만드는 대시보드</span>
         </h1>
         <div className="ld-hero-text">
           <p className="ld-lede">KPI, 추이 그래프, 보고 표, 할 일 같은 위젯을 넣으면 화면에 맞게 자동으로 배치됩니다. 엑셀·CSV를 연결하고 PNG·PDF·PPTX로 내보낼 수 있습니다.</p>
           <div className="ld-cta">
             <a className="ld-btn primary large" href="/app" data-testid="hero-start">
-              편집기 열기
+              바로 만들기
             </a>
             <a className="ld-btn ghost large" href="/templates">
-              템플릿 보기
+              템플릿 둘러보기
             </a>
           </div>
           <p className="ld-note">가입 없이 브라우저에서 바로 씁니다. 파일과 데이터는 서버로 보내지 않습니다.</p>
@@ -75,7 +75,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="case-title">
         <div className="ld-head">
           <h2 id="case-title">업무별 템플릿</h2>
-          <p>재무 보고, 마케팅 성과, 프로젝트 점검처럼 업무에 맞춘 구성입니다. 템플릿을 고르면 내 프로젝트로 복사되어 바로 고칠 수 있습니다.</p>
+          <p>재무 보고는 숫자와 예산 대비가 먼저, 프로젝트 점검은 진척과 위험이 먼저입니다. 템플릿을 고르면 내 프로젝트로 복사되어 바로 고칠 수 있습니다.</p>
         </div>
         <UseCases />
       </section>
@@ -91,7 +91,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="cap-title">
         <div className="ld-head">
           <h2 id="cap-title">출력 비율별 배치</h2>
-          <p>발표용 16:9, 보고서 4:3, 정사각형, A4로 내보낼 수 있습니다. 편집한 배치는 그대로 두고 출력용 배치만 새로 계산합니다.</p>
+          <p>발표 화면, 보고서, 소셜 카드, 인쇄물. 편집한 배치는 그대로 두고 출력용 배치만 새로 만듭니다.</p>
         </div>
         <CaptureDemo />
       </section>
@@ -126,7 +126,7 @@ export function Landing() {
       <section className="ld-final" aria-labelledby="final-title">
         <h2 id="final-title">가입 없이 바로 시작할 수 있습니다</h2>
         <a className="ld-btn primary large" href="/app" data-testid="final-start">
-          편집기 열기
+          바로 만들기
         </a>
       </section>
     </Page>

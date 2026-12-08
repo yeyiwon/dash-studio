@@ -6,13 +6,16 @@ test('landing: live hero adds/removes real widgets and relayouts', async ({ page
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // 자동 재생을 끄고 직접 조작만 검사
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('위젯을 골라 만드는 대시보드');
   const stage = page.locator('.ld-stage [data-dashboard-root] [data-widget-id]');
-  // 위젯이 하나씩 늘어나며 다시 배치된다
   await expect(stage).toHaveCount(2);
-  await expect(stage).toHaveCount(3, { timeout: 4000 });
-  await expect(page.locator('.ld-stage-ctrl')).toHaveCount(0);
+  await page.click('[data-testid=hero-chip-todo]');
+  await expect(stage).toHaveCount(3);
+  await expect(page.getByTestId('hero-status')).toContainText('위젯 3개');
+  await page.click('[data-testid=hero-chip-rev]');
+  await expect(stage).toHaveCount(2);
   await expect(page.locator('[data-testid=plan-design-pack-soon]')).toBeVisible();
   // 유료 요금제에는 결제 버튼이 없다
   await expect(page.locator('[data-testid=plan-studio-pro] a, [data-testid=plan-studio-pro] button')).toHaveCount(0);

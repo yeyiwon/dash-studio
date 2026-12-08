@@ -130,7 +130,7 @@ export function SiteNav({ current }: { current?: string }) {
         ))}
       </nav>
       <a className="ld-btn primary small" href="/app" data-testid="nav-start">
-        편집기 열기
+        바로 만들기
       </a>
     </header>
   );
