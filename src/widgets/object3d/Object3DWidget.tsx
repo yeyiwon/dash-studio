@@ -46,7 +46,12 @@ export function Object3DWidget({ widget, width, height, theme }: WidgetRenderPro
     c.dataset.rendered = '0';
     (async () => {
       const eng = await import('./engine');
-      if (!eng.supported()) return live && setState('nogl');
+      if (!eng.supported()) {
+        // WebGL이 없으면 안내 문구를 보여 주고, 출력이 기다리지 않도록 '그려짐'으로 표시한다
+        c.dataset.rendered = '1';
+        c.dataset.nogl = '1';
+        return live && setState('nogl');
+      }
       const pr = Math.max(exportScale ?? 1, typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1);
       await eng.renderObject({ ...d, accent, dark }, cw, ch, pr, (src, w, h) => {
         if (!live) return;
