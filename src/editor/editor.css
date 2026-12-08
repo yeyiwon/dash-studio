@@ -1020,3 +1020,19 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-zone.left span, .ds-zone.right span { writing-mode: vertical-rl; padding: 12px 5px; }
 /* 아래 띠의 이름표는 추가 메뉴(화면 아래 가운데)에 가리지 않도록 오른쪽에 둔다 */
 .ds-zone.bottom { justify-items: end; padding-right: 8%; }
+
+/* ── 위젯 추가 패널 (편집 영역 왼쪽) ── */
+.ds-addpanel { position: absolute; left: 12px; top: 12px; bottom: 84px; width: 288px; z-index: 7; display: flex; flex-direction: column; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.07); overflow: hidden; }
+.ds-addpanel header { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 12px 10px 8px 14px; row-gap: 2px; }
+.ds-addpanel header b { font-size: 14px; color: var(--ink-1); }
+.ds-addpanel header span { grid-row: 2; font-size: 11.5px; color: var(--ink-3); }
+.ds-addpanel header button { grid-row: 1 / span 2; grid-column: 2; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; font-size: 18px; color: var(--ink-3); cursor: pointer; }
+.ds-addpanel header button:hover { background: #f1f3f7; color: var(--ink-1); }
+.ds-addpanel .ds-intent { width: auto; padding: 8px 10px 8px; border-top: 1px solid rgba(22, 25, 35, 0.06); }
+.ds-addpanel .ds-intent button { height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: #f3f5f9; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.ds-addpanel .ds-intent button[aria-checked=true] { background: var(--ink-1); color: #fff; }
+.ds-addpanel .ds-dock-add { width: auto; max-height: none; flex: 1; overflow: auto; grid-template-columns: 1fr 1fr; align-content: start; }
+.ds-addpanel .ds-dock-add button { display: grid; justify-items: start; align-content: center; gap: 1px; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-1); text-align: left; cursor: pointer; }
+.ds-addpanel .ds-dock-add button:hover:not(:disabled), .ds-addpanel .ds-dock-add button:focus-visible { background: #eef3fb; outline: none; }
+.ds-addpanel .ds-dock-add button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ds-addpanel .ds-intent > div { gap: 3px; }

@@ -5,7 +5,7 @@ const NO_SOURCES: DataSource[] = [];
 import { useProjectStore } from '@/project-store/store';
 import { AGGREGATES, BINDABLE, MULTI_Y, crowdedness, groupRows, sourceFromWidget } from '@/data-engine';
 import { Field } from './fields';
-import { recommendVisuals } from '@/data-engine/recommend';
+import { recommendVisuals, unitFor, unitReadable } from '@/data-engine/recommend';
 import { WIDGET_REGISTRY } from '@/widgets/registry';
 
 /** 연결되면 소스에서 계산되어 직접 입력을 숨기는 필드 */
@@ -41,7 +41,11 @@ export function BindingPanel({ widget, width }: { widget: WidgetInstance; width:
     const s = sources.find((x) => x.id === sourceId)!;
     const text = s.columns.find((c) => c.type === 'text' || c.type === 'date');
     const nums = s.columns.filter((c) => c.type !== 'text' && c.type !== 'date');
-    setBinding(widget.id, { sourceId, x: text?.key ?? null, y: (nums.length ? nums : s.columns).slice(0, multi ? 3 : widget.type === 'variance' ? 2 : 1).map((c) => c.key), agg: 'sum' });
+    const nb: DataBinding = { sourceId, x: text?.key ?? null, y: (nums.length ? nums : s.columns).slice(0, multi ? 3 : widget.type === 'variance' ? 2 : 1).map((c) => c.key), agg: 'sum' };
+    setBinding(widget.id, nb, key('connect'));
+    // 지금 단위로는 값이 거의 0으로 보일 때만(예: 158원 → 0.0억) 값 크기에 맞는 단위로 — 같은 실행 취소 단위
+    const unit = unitFor(s, nb);
+    if (!unitReadable(s, nb, widget.style.currencyUnit) && unit !== widget.style.currencyUnit) useProjectStore.getState().updateWidget(widget.id, { style: { ...widget.style, currencyUnit: unit } }, key('connect'));
   };
 
   const crowd = b && src ? crowdedness(widget, sources, width) : null;

@@ -15,7 +15,7 @@ import { getDefinition } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import type { LayoutItem } from '@/shared-types';
 import { LAYOUT_LABEL } from './Toolbar';
-import { FloatingDock, HistoryCapsule } from './Dock';
+import { ADD_PANEL_W, AddPanel, FloatingDock, HistoryCapsule } from './Dock';
 import { DRAG_MIME, pushRecent } from './WidgetLibrary';
 
 const QUICK: { type: WidgetType; variant?: string; label: string; icon: string }[] = [
@@ -27,15 +27,16 @@ const QUICK: { type: WidgetType; variant?: string; label: string; icon: string }
 ];
 
 /** 컨테이너 크기에 맞춘 비율. 편집기 레이아웃과 독립적으로 원래 크기를 그린 뒤 축소한다. */
-export function useFitScale(ref: React.RefObject<HTMLElement | null>, w: number, h: number, pad: number | { x: number; y: number }) {
+export function useFitScale(ref: React.RefObject<HTMLElement | null>, w: number, h: number, pad: number | { x: number; y: number; left?: number }) {
   const px = typeof pad === 'number' ? pad : pad.x;
   const py = typeof pad === 'number' ? pad : pad.y;
+  const left = typeof pad === 'number' ? 0 : (pad.left ?? 0);
   const [fit, setFit] = useState(0.4);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      const cw = el.clientWidth - px * 2;
+      const cw = el.clientWidth - px * 2 - left;
       const ch = el.clientHeight - py * 2;
       setFit(Math.max(0.1, Math.min(cw / w, ch / h)));
     };
@@ -43,7 +44,7 @@ export function useFitScale(ref: React.RefObject<HTMLElement | null>, w: number,
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref, w, h, px, py]);
+  }, [ref, w, h, px, py, left]);
   return fit;
 }
 
@@ -112,7 +113,10 @@ export function CanvasView() {
   const { width: W, height: H } = view.output;
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const fit = useFitScale(scrollRef, theme.canvas.width, theme.canvas.height, { x: 28, y: 66 });
+  const addOpen = useProjectStore((s) => s.addOpen);
+  // 추가 패널이 열리면 캔버스를 패널 오른쪽 공간에 맞춘다(패널이 캔버스를 가리지 않게)
+  const panelInset = addOpen ? ADD_PANEL_W + 16 : 0;
+  const fit = useFitScale(scrollRef, theme.canvas.width, theme.canvas.height, { x: 28, y: 66, left: panelInset });
   const scale = zoom === 'fit' ? fit : zoom;
   const overflow = view.layout.overflow;
   const names = overflow.map((id) => project.widgets.find((w) => w.id === id)?.title ?? id);
@@ -326,7 +330,7 @@ export function CanvasView() {
         onDrop={onDrop}
         data-testid="canvas-scroll"
       >
-        <div className="ds-scroll-inner" onPointerDown={(e) => e.target === e.currentTarget && select(null)}>
+        <div className="ds-scroll-inner" style={panelInset ? { paddingLeft: 28 + panelInset } : undefined} onPointerDown={(e) => e.target === e.currentTarget && select(null)}>
           <div className="ds-sheet" ref={sheetRef} style={{ width: W * scale, height: H * scale }} data-testid="canvas-sheet" data-output={`${W}x${H}`}>
             <div
               className="ds-sheet-scale"
@@ -464,6 +468,7 @@ export function CanvasView() {
       </div>
       {menu ? <ContextMenu at={menu} onClose={() => setMenu(null)} onRename={(id) => setEditTitle(id)} /> : null}
       <HistoryCapsule />
+      <AddPanel />
       <FloatingDock scale={scale} onZoom={stepZoom} onFit={() => setZoom('fit')} />
       <div className="ds-narrow-note">좁은 화면에서는 미리보기와 캡처만 지원합니다</div>
     </main>

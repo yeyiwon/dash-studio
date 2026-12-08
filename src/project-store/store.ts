@@ -1,13 +1,14 @@
 // Project Store — 프로젝트 상태 + 실행 취소/다시 실행.
 // 선택·패널·확대율 같은 편집기 UI 상태는 히스토리에 넣지 않는다.
 import { create } from 'zustand';
-import type { DataBinding, DataSource, CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
+import type { CurrencyUnit, DataBinding, DataSource, CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
 import { placeNew, removeLocal, swapLocal, fitsRect, type EditContext } from '@/layout-engine';
 import { editArea, editLayout } from '@/canvas';
 import { currentStyle } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
 import { BINDABLE, MULTI_Y, boundWidget } from '@/data-engine';
+import { unitReadable } from '@/data-engine/recommend';
 import { presetLayout, type PresetId } from '@/layout-engine/presets';
 import { placeWithIntent, recommendLayouts, smartLayout, type Intent, type RecommendationId } from '@/layout-engine/intelligent';
 import type { CollectionId, DashboardStyle } from '@/shared-types';
@@ -93,6 +94,8 @@ interface StoreState extends UiState {
   removeSource(id: string): void;
   /** 위젯 연결 설정/해제. 해제하면 마지막 연결 값을 위젯 데이터로 보존한다 */
   setBinding(widgetId: string, binding: DataBinding | null, coalesceKey?: string): void;
+  /** 데이터 표에서 제안받은 위젯들을 한 번에 추가한다. 모두 넣을 공간이 없으면 하나도 넣지 않고 넣을 수 있는 개수를 돌려준다 */
+  addFromData(items: { type: WidgetType; title: string; binding: DataBinding; currencyUnit?: CurrencyUnit }[]): { ok: boolean; fits: number };
   /** 레이아웃 틀 적용. 위젯을 추가하지 않고, 고정·크기 고정이 있으면 적용하지 않는다. 적용 여부를 돌려준다 */
   applyLayoutPreset(id: PresetId): boolean;
   /** 테마 적용. overwrite면 개별 디자인을 지운다(디자인 고정 위젯 제외) */
@@ -157,6 +160,10 @@ function withLayoutKeep(p: Project): Project | null {
 }
 
 const ctxOf = (p: Project): EditContext => ({ widgets: p.widgets, layout: p.layout, mode: p.layoutMode, area: editArea(p) });
+
+/** 배치 결과가 지금보다 위젯을 더 많이 빼게 되면 적용하지 않는다(위젯을 임의로 숨기지 않는다) */
+const dropsWidgets = (cur: Project, next: Project) => next.layout.overflow.length > cur.layout.overflow.length;
+export const KEEP_ALL_MESSAGE = '이 배치로는 지금 위젯을 모두 넣을 수 없어 적용하지 않았습니다. 위젯을 줄이거나 캔버스를 키워 주세요.';
 
 export const FULL_MESSAGE = '대시보드 공간이 가득 찼습니다. 기존 위젯을 제거하거나 캔버스 크기를 변경해 주세요.';
 
@@ -397,7 +404,9 @@ export const useProjectStore = create<StoreState>((set, get) => {
       // 여러 배치 후보를 만들어 평가하고, 기존 방식보다 뚜렷하게 나을 때만 다른 후보를 고른다
       const freed = project.widgets.map((w) => ({ ...w, placement: { ...placementOf(w), span: null } }));
       const r = smartLayout(freed, project.layoutMode, editArea(project), { prev: project.layout });
-      commit({ ...project, widgets: r.widgets, layout: r.layout, layoutPreset: null });
+      const next = { ...project, widgets: r.widgets, layout: r.layout, layoutPreset: null };
+      if (dropsWidgets(project, next)) return get().notify(KEEP_ALL_MESSAGE);
+      commit(next);
     },
 
     loadProject(next) {
@@ -440,12 +449,16 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const { project } = get();
       if (project.layoutMode === mode && project.layout.mode === mode) return;
       const next = { ...project, layoutMode: mode };
-      commit({ ...next, layout: editLayout(next, { prev: project.layout }) });
+      const laid = { ...next, layout: editLayout(next, { prev: project.layout }) };
+      if (dropsWidgets(project, laid)) return get().notify(KEEP_ALL_MESSAGE);
+      commit(laid);
     },
 
     relayout() {
       const { project } = get();
-      commit(withLayout(project));
+      const next = withLayout(project);
+      if (dropsWidgets(project, next)) return get().notify(KEEP_ALL_MESSAGE);
+      commit(next);
     },
 
     setProjectName(name) {
@@ -499,6 +512,37 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const { project } = get();
       const widgets = project.widgets.map((w) => (w.binding?.sourceId === id ? ({ ...boundWidget(w, project.dataSources), binding: null } as WidgetInstance) : w));
       commit({ ...project, widgets, dataSources: (project.dataSources ?? []).filter((s) => s.id !== id) });
+    },
+
+    addFromData(items) {
+      const { project } = get();
+      let cur = project;
+      let fits = 0;
+      // 대시보드가 이미 쓰는 통화 단위가 있고 그 단위로 읽을 수 있으면 그대로 쓴다(단위가 섞이지 않게)
+      const units = project.widgets.map((w) => w.style.currencyUnit).filter(Boolean);
+      const common = units.length ? units.sort((a, b) => units.filter((u) => u === b).length - units.filter((u) => u === a).length)[0] : null;
+      const srcOf = (b: DataBinding) => project.dataSources?.find((s) => s.id === b.sourceId);
+      for (const it of items) {
+        const src = srcOf(it.binding);
+        const unit = common && src && unitReadable(src, it.binding, common) ? common : it.currencyUnit;
+        const base = newWidget(cur, it.type, unit ? { style: { currencyUnit: unit } } : {});
+        const widget = boundWidget({ ...base, title: it.title, binding: it.binding } as WidgetInstance, cur.dataSources);
+        const placed = placeWithIntent(ctxOf(cur), widget, { kind: 'auto' });
+        if (!placed) break;
+        cur = { ...cur, widgets: placed.widgets, layout: placed.layout };
+        fits++;
+      }
+      if (fits < items.length) return { ok: false, fits };
+      // 빈 캔버스였다면 차례로 끼워 넣은 결과 대신 지능형 배치로 전체를 한 번 고른다(첫 위젯이 화면을 독차지하지 않게)
+      if (!project.widgets.length && cur.widgets.length > 1) {
+        const r = smartLayout(cur.widgets, cur.layoutMode, editArea(cur));
+        if (!r.layout.overflow.length) cur = { ...cur, widgets: r.widgets, layout: r.layout };
+      }
+      // 한 번의 실행 취소 단위
+      commit(cur);
+      const added = cur.widgets.filter((w) => !project.widgets.some((x) => x.id === w.id)).map((w) => w.id);
+      set({ selectedId: added[0] ?? null, selectedIds: added.slice(0, 1) });
+      return { ok: true, fits };
     },
 
     setBinding(widgetId, binding, coalesceKey) {

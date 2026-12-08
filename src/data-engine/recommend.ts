@@ -1,6 +1,6 @@
 // Visual Intelligence — 데이터의 구조를 보고 맞는 시각화를 추천한다 (유료 AI 없이 규칙으로).
 // 추천은 이유와 함께 제시만 하고, 바꾸는 것은 사용자가 고른다. 데이터가 부족하면 추천하지 않으며 값을 지어내지 않는다.
-import type { DataBinding, DataColumn, DataSource, WidgetType } from '@/shared-types';
+import type { CurrencyUnit, DataBinding, DataColumn, DataSource, WidgetType } from '@/shared-types';
 import { BINDABLE } from './index';
 
 export interface VisualRec {
@@ -76,4 +76,136 @@ export function recommendVisuals(src: DataSource, b?: DataBinding | null): { rec
   if (p.rows > 12 || src.columns.length >= 4) add('table', 0.62, '정확한 수치를 그대로 읽어야 할 때 — 표');
   else add('table', 0.4, '정확한 수치를 그대로');
   return { recs: out.filter((r) => BINDABLE.includes(r.type)).sort((a, b) => b.score - a.score) };
+}
+
+// ── 데이터 → 위젯 구성 제안 ─────────────────────────────────────────
+// 표 하나를 보고 '핵심 수치 + 대표 그래프 + (목표가 있으면) 목표 대비' 구성을 제안한다.
+// 연결(binding)까지 정해서 돌려주므로, 추가하면 위젯 값은 모두 이 표에서 계산된다 — 값을 지어내지 않는다.
+
+export interface WidgetSuggestion {
+  type: WidgetType;
+  title: string;
+  /** 값 크기에 맞는 통화 단위 (120원을 0.0억으로 보이지 않게) */
+  currencyUnit: CurrencyUnit;
+  reason: string;
+  binding: DataBinding;
+  /** 처음부터 선택해 둘 제안 */
+  selected: boolean;
+}
+
+/** 추천에서 고를 수 있는 종류(사용자가 바꿀 수 있는 목록) */
+export function suggestionTypes(src: DataSource): WidgetType[] {
+  const { recs } = recommendVisuals(src);
+  const types = recs.map((r) => r.type);
+  for (const t of ['kpi', 'bar', 'line', 'table'] as WidgetType[]) if (!types.includes(t)) types.push(t);
+  return types;
+}
+
+/** 이 종류의 위젯을 이 표에 연결하는 기본 방법 */
+export function bindingFor(src: DataSource, type: WidgetType): DataBinding {
+  const p = profile(src);
+  const actual = p.ys.find((c) => c !== p.target) ?? p.ys[0];
+  const others = p.ys.filter((c) => c !== p.target && c !== actual);
+  const x = p.x?.key ?? null;
+  const ys = (...cs: (DataColumn | null | undefined)[]) => cs.filter((c): c is DataColumn => !!c).map((c) => c.key);
+  switch (type) {
+    case 'kpi':
+      // 시간 순서면 마지막 값과 직전 값을, 항목 데이터면 전체 합계를 보여 준다
+      return { sourceId: src.id, x: p.temporal ? x : null, y: ys(actual), agg: 'sum' };
+    case 'variance':
+    case 'progress':
+      return { sourceId: src.id, x: type === 'variance' ? x : null, y: ys(actual, p.target), agg: 'sum' };
+    case 'gauge': {
+      const ti = p.target ? src.columns.indexOf(p.target) : -1;
+      const tv = ti >= 0 ? src.rows.map((r) => r[ti]).filter((v): v is number => typeof v === 'number') : [];
+      return { sourceId: src.id, x: null, y: ys(actual), agg: 'avg', target: tv.length ? tv.reduce((a, b) => a + b, 0) / tv.length : null };
+    }
+    case 'combo':
+      return { sourceId: src.id, x, y: ys(actual, others[0] ?? p.target), agg: 'sum' };
+    case 'line':
+    case 'stacked':
+    case 'heatmap':
+      return { sourceId: src.id, x, y: ys(actual, ...others.slice(0, 2), type === 'line' ? p.target : null), agg: 'sum' };
+    case 'table':
+      return { sourceId: src.id, x, y: ys(...p.ys), agg: 'sum' };
+    default:
+      return { sourceId: src.id, x, y: ys(actual), agg: 'sum' };
+  }
+}
+
+function titleFor(src: DataSource, type: WidgetType): string {
+  const p = profile(src);
+  const a = (p.ys.find((c) => c !== p.target) ?? p.ys[0])?.name ?? src.name;
+  switch (type) {
+    case 'kpi':
+      return p.temporal ? a : `${a} 합계`;
+    case 'line':
+    case 'area':
+      return `${a} 추이`;
+    case 'variance':
+    case 'progress':
+    case 'gauge':
+      return `${a} 목표 대비`;
+    case 'donut':
+    case 'treemap':
+      return `${a} 구성`;
+    case 'table':
+      return src.name;
+    case 'waterfall':
+      return `${a} 증감`;
+    default:
+      return p.x ? `${p.x.name}별 ${a}` : a;
+  }
+}
+
+/**
+ * 연결한 값의 크기에 맞는 통화 단위. 가장 큰 값이 두 자리 이상 숫자로 읽히는 가장 큰 단위를 고른다
+ * (12억 → 억, 5,000만 → 백만, 30만 → 천, 그보다 작으면 원).
+ */
+function maxAbs(src: DataSource, b: DataBinding) {
+  const idx = b.y.map((k) => src.columns.findIndex((c) => c.key === k)).filter((i) => i >= 0);
+  let max = 0;
+  for (const r of src.rows) for (const i of idx) if (typeof r[i] === 'number') max = Math.max(max, Math.abs(r[i] as number));
+  return max;
+}
+const DIV: Record<CurrencyUnit, number> = { won: 1, thousand: 1e3, million: 1e6, hundredMillion: 1e8 };
+
+export function unitFor(src: DataSource, b: DataBinding): CurrencyUnit {
+  const max = maxAbs(src, b);
+  return max >= 1e9 ? 'hundredMillion' : max >= 1e7 ? 'million' : max >= 1e5 ? 'thousand' : 'won';
+}
+
+/**
+ * 지금 단위를 그대로 쓸 수 있는가 — 가장 큰 값이 그 단위로 0.0x처럼 거의 0으로 보이면 쓸 수 없다.
+ * 대시보드가 이미 쓰는 단위를 되도록 지키기 위해(단위가 섞이지 않게) 꼭 필요할 때만 바꾼다.
+ */
+export function unitReadable(src: DataSource, b: DataBinding, unit: CurrencyUnit): boolean {
+  const max = maxAbs(src, b);
+  return !max || max / DIV[unit] >= 0.05;
+}
+
+export function suggestionFor(src: DataSource, type: WidgetType, reason?: string): Omit<WidgetSuggestion, 'selected'> {
+  const binding = bindingFor(src, type);
+  return { type, title: titleFor(src, type), reason: reason ?? recommendVisuals(src).recs.find((r) => r.type === type)?.reason ?? '', binding, currencyUnit: unitFor(src, binding) };
+}
+
+export function suggestWidgets(src: DataSource): { items: WidgetSuggestion[]; reason?: string } {
+  const { recs, reason } = recommendVisuals(src);
+  if (!recs.length) return { items: [], reason };
+  const p = profile(src);
+  const out: WidgetSuggestion[] = [];
+  const push = (type: WidgetType, selected: boolean, why?: string) => {
+    if (out.some((o) => o.type === type)) return;
+    out.push({ ...suggestionFor(src, type, why), selected });
+  };
+  // 1) 핵심 수치
+  if (p.x && p.rows > 1) push('kpi', true, p.temporal ? '마지막 값과 직전 대비 증감' : '전체 합계를 핵심 수치로');
+  // 2) 대표 그래프 1~2개 (점수 순)
+  const charts = recs.filter((r) => r.type !== 'kpi' && r.type !== 'table').slice(0, 4);
+  charts.forEach((r, i) => push(r.type, i === 0 || (i === 1 && r.score >= 0.85 && r.type !== charts[0].type), r.reason));
+  // 3) 표는 선택 사항
+  push('table', false);
+  // 단일 값 데이터면 kpi가 첫 추천
+  if (!p.x || p.rows <= 1) push('kpi', true);
+  return { items: out };
 }

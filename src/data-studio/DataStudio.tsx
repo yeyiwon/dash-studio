@@ -5,6 +5,8 @@ import type { Cell, ColumnType, DataSource } from '@/shared-types';
 import { useProjectStore } from '@/project-store/store';
 import { COLUMN_TYPES, cellIssue, checkTable, emptySource, parseCell, parseDelimited, retypeColumn, sourceIssues } from '@/data-engine';
 import { ImportPanel, readFile } from './ImportPanel';
+import { suggestWidgets, suggestionFor, suggestionTypes, type WidgetSuggestion } from '@/data-engine/recommend';
+import { WIDGET_REGISTRY } from '@/widgets/registry';
 import { IconClose } from '@/editor/icons';
 import './data-studio.css';
 
@@ -187,6 +189,7 @@ function SourceEditor({
   const gridRef = useRef<HTMLDivElement>(null);
   const [issueAt, setIssueAt] = useState(0);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [suggest, setSuggest] = useState(false);
   const cols = source.columns;
 
   const setCell = (r: number, c: number, raw: string) => {
@@ -257,10 +260,13 @@ function SourceEditor({
               ))}
             </span>
           ) : (
-            <span className="dx-links">아직 연결된 위젯이 없습니다 — 위젯 설정 ‘데이터 연결’에서 고르세요</span>
+            <span className="dx-links">아직 연결된 위젯이 없습니다 — ‘위젯으로 만들기’로 바로 추가할 수 있습니다</span>
           )}
         </div>
         <div className="dx-head-actions">
+          <button className={`ds-btn${suggest ? ' on' : ' primary'}`} onClick={() => setSuggest(!suggest)} aria-expanded={suggest} data-testid="suggest-widgets">
+            위젯으로 만들기
+          </button>
           <button className="ds-btn" onClick={onReplaceFile} data-testid="replace-file">
             파일로 교체
           </button>
@@ -278,6 +284,7 @@ function SourceEditor({
           )}
         </div>
       </header>
+      {suggest ? <WidgetSuggest source={source} onDone={() => setSuggest(false)} /> : null}
 
       <div className={`dx-issues ${issues.invalid ? 'bad' : issues.missing ? 'miss' : 'ok'}`} data-testid="source-issues" role={issues.invalid ? 'alert' : 'status'}>
         {issues.invalid || issues.missing ? (
@@ -417,3 +424,62 @@ function CellInput({
   );
 }
 
+
+/**
+ * 데이터 → 위젯 구성 제안. 데이터 구조(시간 순서·항목 비교·비율·목표 대비·증감)를 보고 고른 위젯을
+ * 이유와 함께 보여 주고, 사용자가 종류를 바꾸거나 빼고 넣을 수 있다. 추가하면 모두 이 표에 연결된다.
+ * 공간이 모자라면 하나도 넣지 않고 몇 개까지 들어가는지 알려 준다.
+ */
+function WidgetSuggest({ source, onDone }: { source: DataSource; onDone: () => void }) {
+  const init = useMemo(() => suggestWidgets(source), [source]);
+  const types = useMemo(() => suggestionTypes(source), [source]);
+  const [items, setItems] = useState<WidgetSuggestion[]>(init.items);
+  const [msg, setMsg] = useState<string | null>(null);
+  const chosen = items.filter((i) => i.selected);
+  const change = (k: number, patch: Partial<WidgetSuggestion>) => setItems(items.map((it, i) => (i === k ? { ...it, ...patch } : it)));
+  const add = () => {
+    const st = useProjectStore.getState();
+    const r = st.addFromData(chosen.map(({ type, title, binding, currencyUnit }) => ({ type, title, binding, currencyUnit })));
+    if (!r.ok) {
+      setMsg(r.fits ? `캔버스에 ${chosen.length}개를 모두 넣을 공간이 없습니다. ${r.fits}개까지 들어갑니다 — 선택을 줄이거나 기존 위젯을 정리해 주세요.` : '캔버스에 더 넣을 공간이 없습니다. 기존 위젯을 정리하거나 캔버스 크기를 키워 주세요.');
+      return;
+    }
+    st.notify(`${chosen.length}개 위젯을 추가하고 이 데이터에 연결했습니다.`);
+    onDone();
+    st.closeDataStudio();
+  };
+  return (
+    <section className="dx-suggest" data-testid="widget-suggest" aria-label="데이터로 만들 위젯">
+      {init.reason ? <p className="dx-suggest-empty">{init.reason}</p> : null}
+      <ul>
+        {items.map((it, k) => (
+          <li key={k} className={it.selected ? 'on' : undefined} data-testid={`suggest-${k}`}>
+            <input type="checkbox" checked={it.selected} onChange={(e) => change(k, { selected: e.target.checked })} aria-label={`${it.title} 추가`} data-testid={`suggest-check-${k}`} />
+            <select value={it.type} onChange={(e) => change(k, { ...suggestionFor(source, e.target.value as WidgetSuggestion['type']), selected: true })} aria-label="위젯 종류" data-testid={`suggest-type-${k}`}>
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {WIDGET_REGISTRY[t].label}
+                </option>
+              ))}
+            </select>
+            <div>
+              <b>{it.title}</b>
+              {it.reason ? <span>{it.reason}</span> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {msg ? (
+        <p className="dx-suggest-warn" role="alert" data-testid="suggest-warn">
+          {msg}
+        </p>
+      ) : null}
+      <footer>
+        <span>추가한 위젯은 자동으로 빈 자리에 배치되고, 표를 고치면 함께 바뀝니다.</span>
+        <button className="ds-btn primary" disabled={!chosen.length} onClick={add} data-testid="suggest-add">
+          {chosen.length}개 추가
+        </button>
+      </footer>
+    </section>
+  );
+}

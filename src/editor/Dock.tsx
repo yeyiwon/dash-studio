@@ -212,22 +212,16 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
   const mode = useProjectStore((s) => s.project.layoutMode);
   const collection = useProjectStore((s) => s.project.dashboard.style?.collection ?? 'pearl');
   const st = useProjectStore.getState();
-  const [menu, setMenu] = useState<null | 'add' | 'design'>(null);
+  const [menu, setMenu] = useState<null | 'design'>(null);
   const ref = useOutside(menu !== null, () => setMenu(null));
-  useEffect(() => {
-    useProjectStore.getState().setAddOpen(menu === 'add');
-    return () => useProjectStore.getState().setAddOpen(false);
-  }, [menu]);
+  const addOpen = useProjectStore((s) => s.addOpen);
   const cap = useCapacity();
   useEffect(() => {
-    // 우클릭 메뉴의 '옆에 추가' 등에서 추가 메뉴를 연다
-    const open = () => setMenu('add');
+    // 우클릭 메뉴의 '옆에 추가' 등에서 추가 패널을 연다
+    const open = () => useProjectStore.getState().setAddOpen(true);
     window.addEventListener('ds:open-add', open);
     return () => window.removeEventListener('ds:open-add', open);
   }, []);
-  useEffect(() => {
-    if (menu !== 'add') useProjectStore.getState().previewAdd(null);
-  }, [menu]);
 
   return (
     <motion.div className="ds-dock" ref={ref} role="toolbar" aria-label="편집 도구" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
@@ -251,9 +245,9 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
       <div className="grp rel">
         <motion.button
           whileTap={press}
-          className={`add${menu === 'add' ? ' on' : ''}${cap.any ? '' : ' full'}`}
-          onClick={() => (cap.any ? setMenu(menu === 'add' ? null : 'add') : st.notify(FULL_MESSAGE))}
-          aria-expanded={menu === 'add'}
+          className={`add${addOpen ? ' on' : ''}${cap.any ? '' : ' full'}`}
+          onClick={() => (cap.any || addOpen ? (setMenu(null), st.setAddOpen(!addOpen)) : st.notify(FULL_MESSAGE))}
+          aria-expanded={addOpen}
           aria-disabled={!cap.any}
           title={cap.any ? '위젯 추가' : FULL_MESSAGE}
           data-testid="dock-add"
@@ -262,31 +256,6 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
           <Icon d={I.plus} />
           <span>{cap.any ? '위젯' : '공간 부족'}</span>
         </motion.button>
-        <Pop open={menu === 'add'} testId="dock-add-menu">
-          <PlaceIntentBar />
-          <div className="ds-dock-add" onMouseLeave={() => useProjectStore.getState().previewAdd(null)}>
-            {WIDGET_ORDER.map((t) => (
-              <button
-                key={t}
-                disabled={!cap.can[t]}
-                title={cap.can[t] ? undefined : '이 위젯이 들어갈 공간이 없습니다'}
-                onMouseEnter={() => useProjectStore.getState().previewAdd(t)}
-                onFocus={() => useProjectStore.getState().previewAdd(t)}
-                onClick={(e) => {
-                  setMenu(null);
-                  useProjectStore.getState().previewAdd(null);
-                  // 바로 추가(한 번). 디자인을 먼저 고르고 싶으면 Shift+클릭 또는 왼쪽 갤러리
-                  if (e.shiftKey) window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
-                  else useProjectStore.getState().addWidget(t);
-                }}
-                data-testid={`dock-add-${t}`}
-              >
-                <b>{WIDGET_REGISTRY[t].label}</b>
-                <span>{WIDGET_REGISTRY[t].category}</span>
-              </button>
-            ))}
-          </div>
-        </Pop>
       </div>
       <div className="grp" role="group" aria-label="자동 배치">
         <div className="seg">
@@ -301,7 +270,7 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
         </motion.button>
       </div>
       <div className="grp rel">
-        <motion.button whileTap={press} className={menu === 'design' ? 'on' : undefined} onClick={() => setMenu(menu === 'design' ? null : 'design')} aria-expanded={menu === 'design'} title="캔버스 기본 디자인" aria-label="디자인" data-testid="dock-design">
+        <motion.button whileTap={press} className={menu === 'design' ? 'on' : undefined} onClick={() => (st.setAddOpen(false), setMenu(menu === 'design' ? null : 'design'))} aria-expanded={menu === 'design'} title="캔버스 기본 디자인" aria-label="디자인" data-testid="dock-design">
           <Icon d={I.design} />
         </motion.button>
         <Pop open={menu === 'design'} testId="dock-design-menu">
@@ -348,5 +317,57 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
         </motion.button>
       </div>
     </motion.div>
+  );
+}
+
+/**
+ * 위젯 추가 패널 — 편집 영역 왼쪽에 붙는다. 열려 있는 동안 캔버스는 패널 오른쪽 공간에 맞춰 줄어들어
+ * 캔버스 위 '넣을 위치' 영역을 가리지 않는다.
+ */
+export const ADD_PANEL_W = 288;
+
+export function AddPanel() {
+  const open = useProjectStore((s) => s.addOpen);
+  const cap = useCapacity();
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && useProjectStore.getState().setAddOpen(false);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open]);
+  if (!open) return null;
+  const st = useProjectStore.getState();
+  return (
+    <aside className="ds-addpanel" data-place-zone="" data-testid="dock-add-menu" aria-label="위젯 추가">
+      <header>
+        <b>위젯 추가</b>
+        <span>캔버스에서 넣을 위치를 고를 수 있습니다</span>
+        <button className="ds-icon" onClick={() => st.setAddOpen(false)} aria-label="닫기" data-testid="add-close">
+          ×
+        </button>
+      </header>
+      <PlaceIntentBar />
+      <div className="ds-dock-add" onMouseLeave={() => st.previewAdd(null)}>
+        {WIDGET_ORDER.map((t) => (
+          <button
+            key={t}
+            disabled={!cap.can[t]}
+            title={cap.can[t] ? undefined : '이 위젯이 들어갈 공간이 없습니다'}
+            onMouseEnter={() => st.previewAdd(t)}
+            onFocus={() => st.previewAdd(t)}
+            onClick={(e) => {
+              st.setAddOpen(false);
+              // 바로 추가(한 번). 디자인을 먼저 고르고 싶으면 Shift+클릭 또는 왼쪽 갤러리
+              if (e.shiftKey) window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
+              else st.addWidget(t);
+            }}
+            data-testid={`dock-add-${t}`}
+          >
+            <b>{WIDGET_REGISTRY[t].label}</b>
+            <span>{WIDGET_REGISTRY[t].category}</span>
+          </button>
+        ))}
+      </div>
+    </aside>
   );
 }
