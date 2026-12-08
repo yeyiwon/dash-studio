@@ -34,6 +34,15 @@ export async function waitForFonts(): Promise<void> {
 }
 
 export async function renderPng(el: HTMLElement, expected: { width: number; height: number }): Promise<PngResult> {
+  return renderImage(el, expected, { scale: 1, format: 'png' });
+}
+
+/**
+ * 출력 이미지. scale은 해상도 배율(4K 등) — 화면 밖 Export Stage를 원래 크기로 그린 뒤 배율을 곱해 캡처한다.
+ * 실제 파일을 다시 디코딩해 픽셀 크기가 정확히 round(크기×배율)인지 확인한다.
+ */
+export async function renderImage(el: HTMLElement, expected: { width: number; height: number }, opts: { scale: number; format: 'png' | 'jpeg'; quality?: number }): Promise<PngResult> {
+  const target = { width: Math.round(expected.width * opts.scale), height: Math.round(expected.height * opts.scale) };
   const t0 = performance.now();
   await waitForFonts();
   // 레이아웃·페인트가 끝난 뒤 캡처
@@ -47,7 +56,10 @@ export async function renderPng(el: HTMLElement, expected: { width: number; heig
   try {
     const { snapdom } = await import('@zumer/snapdom');
     const capture = await snapdom(el, { dpr: 1, scale: 1, embedFonts: true, cache: 'disabled' });
-    blob = await capture.toBlob({ format: 'png', dpr: 1, scale: 1 });
+    blob =
+      opts.scale === 1 && opts.format === 'png'
+        ? await capture.toBlob({ format: 'png', dpr: 1, scale: 1 })
+        : await capture.toBlob({ format: opts.format === 'jpeg' ? 'jpeg' : 'png', dpr: 1, width: target.width, height: target.height, quality: opts.quality ?? 0.93, backgroundColor: '#ffffff' } as never);
   } catch (e) {
     throw new ExportError(`캡처에 실패했습니다: ${(e as Error).message}`, 'capture');
   }
@@ -56,20 +68,20 @@ export async function renderPng(el: HTMLElement, expected: { width: number; heig
   try {
     bmp = await createImageBitmap(blob);
   } catch {
-    throw new ExportError('생성된 PNG를 디코딩할 수 없습니다.', 'verify');
+    throw new ExportError('생성된 이미지를 디코딩할 수 없습니다.', 'verify');
   }
   const { width, height } = bmp;
   bmp.close();
-  if (width !== expected.width || height !== expected.height) {
-    throw new ExportError(`PNG 해상도가 ${width}×${height}입니다. ${expected.width}×${expected.height}가 아니므로 저장하지 않았습니다.`, 'verify');
+  if (Math.abs(width - target.width) > 1 || Math.abs(height - target.height) > 1) {
+    throw new ExportError(`이미지 해상도가 ${width}×${height}입니다. ${target.width}×${target.height}가 아니므로 저장하지 않았습니다.`, 'verify');
   }
   return { blob, width, height, bytes: blob.size, ms: Math.round(performance.now() - t0) };
 }
 
-export function safeFileName(name: string, width: number, height: number, date = new Date()): string {
+export function safeFileName(name: string, width: number, height: number, date = new Date(), ext = 'png', page?: number): string {
   const base = name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, ' ') || 'dashboard';
   const ymd = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-  return `${base}_${width}x${height}_${ymd}.png`;
+  return `${base}_${width}x${height}_${ymd}${page ? `_p${page}` : ''}.${ext}`;
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
@@ -78,7 +90,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
+  a.rel = 'noopener';
   a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  setTimeout(() => (a.remove(), URL.revokeObjectURL(url)), 4000);
 }

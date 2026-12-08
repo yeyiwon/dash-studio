@@ -81,3 +81,26 @@ export function formatTick(value: number, kind: ValueKind, unit: CurrencyUnit, c
   }
   return formatShort(value, kind, unit, countSuffix);
 }
+
+/** 비교 기준 라벨 */
+export const BASIS_LABEL = { mom: '전월', yoy: '전년 동기', prev: '이전 기간', target: '목표', budget: '예산' } as const;
+export type Basis = keyof typeof BASIS_LABEL;
+
+/**
+ * 증감: 퍼센트 지표는 퍼센트포인트(%p) 차이, 그 밖에는 증감률(%).
+ * 이전 값이 없거나 0이면(증감률 정의 불가) null.
+ */
+export function deltaOf(value: number, previous: number | null, kind: ValueKind): { amount: number; unit: '%' | '%p' } | null {
+  if (previous === null || !Number.isFinite(previous) || !Number.isFinite(value)) return null;
+  if (kind === 'percent') return { amount: value - previous, unit: '%p' };
+  const pc = percentChange(value, previous);
+  return pc === null ? null : { amount: pc, unit: '%' };
+}
+
+/** 좋은 변화인가: 증가가 좋은 지표/감소가 좋은 지표. 변화 0은 중립 */
+export function judge(amount: number, polarity: 'up-good' | 'down-good'): 'good' | 'bad' | 'flat' {
+  if (Math.abs(amount) < 0.05) return 'flat';
+  return (amount > 0) === (polarity === 'up-good') ? 'good' : 'bad';
+}
+
+export const fmtDelta = (d: { amount: number; unit: string }) => `${Math.abs(d.amount).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${d.unit}`;

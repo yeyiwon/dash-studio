@@ -313,3 +313,58 @@ export function ImageField({ value, onChange, testId }: { value: string; onChang
     </div>
   );
 }
+
+// ── 실적 vs 계획 항목 ──
+type VItem = { label: string; actual: number | null; plan: number | null };
+export function VarianceEditor({ items, divisor, planLabel, onChange, testId }: { items: VItem[]; divisor: number; planLabel: string; onChange: (next: VItem[], key: string) => void; testId?: string }) {
+  const set = (i: number, p: Partial<VItem>, k: string) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)), `${k}-${i}`);
+  return (
+    <div className="ds-series" data-testid={testId}>
+      <div className="row vhead">
+        <span>항목</span>
+        <span>실적</span>
+        <span>{planLabel || '계획'}</span>
+        <span />
+      </div>
+      {items.map((it, i) => (
+        <div className="row variance" key={i}>
+          <input className="ds-input" aria-label={`${i + 1}번 항목 이름`} value={it.label} onChange={(e) => set(i, { label: e.target.value }, 'label')} />
+          <NumberInput value={it.actual} divisor={divisor} nullable label={`${it.label} 실적`} testId={testId ? `${testId}-actual-${i}` : undefined} onCommit={(n) => set(i, { actual: n }, 'actual')} />
+          <NumberInput value={it.plan} divisor={divisor} nullable label={`${it.label} ${planLabel}`} testId={testId ? `${testId}-plan-${i}` : undefined} onCommit={(n) => set(i, { plan: n }, 'plan')} />
+          <button className="ds-icon" aria-label={`${it.label} 삭제`} onClick={() => onChange(items.filter((_, j) => j !== i), 'remove')}>
+            <IconTrash width={14} height={14} />
+          </button>
+        </div>
+      ))}
+      <button className="ds-btn" style={{ height: 28, justifySelf: 'start' }} onClick={() => onChange([...items, { label: '새 항목', actual: null, plan: null }], 'add')}>
+        <IconPlus width={14} height={14} /> 항목 추가
+      </button>
+    </div>
+  );
+}
+
+// ── 인사이트 · 리스크 ──
+type IItem = { level: 'good' | 'info' | 'warn' | 'risk'; text: string };
+export function InsightEditor({ items, onChange, testId }: { items: IItem[]; onChange: (next: IItem[], key: string) => void; testId?: string }) {
+  return (
+    <div className="ds-series" data-testid={testId}>
+      {items.map((it, i) => (
+        <div className="row insight" key={i}>
+          <select className="ds-input" aria-label={`${i + 1}번 상태`} value={it.level} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, level: e.target.value as IItem['level'] } : x)), `level-${i}`)}>
+            <option value="good">긍정</option>
+            <option value="info">참고</option>
+            <option value="warn">주의</option>
+            <option value="risk">위험</option>
+          </select>
+          <textarea className="ds-input" rows={2} aria-label={`${i + 1}번 내용`} value={it.text} onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)), `text-${i}`)} />
+          <button className="ds-icon" aria-label={`${i + 1}번 삭제`} onClick={() => onChange(items.filter((_, j) => j !== i), 'remove')}>
+            <IconTrash width={14} height={14} />
+          </button>
+        </div>
+      ))}
+      <button className="ds-btn" style={{ height: 28, justifySelf: 'start' }} onClick={() => onChange([...items, { level: 'info', text: '' }], 'add')}>
+        <IconPlus width={14} height={14} /> 내용 추가
+      </button>
+    </div>
+  );
+}

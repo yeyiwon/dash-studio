@@ -3,85 +3,120 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Project } from '@/shared-types';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
-import { resolveView, type RenderView } from '@/canvas';
-import { ExportError, downloadBlob, renderPng, safeFileName, type PngResult } from './index';
+import { exportScale, resolvePages, resolveView, type RenderView } from '@/canvas';
+import { ExportError, downloadBlob, renderImage, safeFileName, type PngResult } from './index';
+import { buildPdf, type PdfPage } from './pdf';
 
+export interface ExportResult extends PngResult {
+  format: 'png' | 'jpeg' | 'pdf';
+  pages: number;
+}
 export type ExportStatus =
   | { state: 'idle' }
-  | { state: 'working' }
-  | { state: 'done'; result: PngResult; fileName: string }
+  | { state: 'working'; page?: number; total?: number }
+  | { state: 'done'; result: ExportResult; fileName: string }
   | { state: 'error'; message: string; stage: string };
 
 /**
- * PNG 내보내기. 요청 시 화면 밖에 1920×1080 Export Stage를 마운트하고,
- * 같은 DashboardRenderer(mode="export")를 캡처한 뒤 해상도를 검증하고 다운로드한다.
+ * 내보내기. 쪽마다 화면 밖 Export Stage에 원래 크기로 같은 DashboardRenderer(mode="export")를 그려 캡처한다.
+ * PNG·JPG는 쪽마다 파일, PDF는 한 파일. 실제 파일을 디코딩해 해상도를 확인한 뒤에만 저장한다.
  */
 export function usePngExport(project: Project) {
   const [status, setStatus] = useState<ExportStatus>({ state: 'idle' });
-  const [stageOn, setStageOn] = useState(false);
+  const [stage, setStage] = useState<{ view: RenderView; page: { index: number; total: number } | null } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const projectRef = useRef(project);
   projectRef.current = project;
-  const pending = useRef<{ download: boolean } | null>(null);
-  const viewRef = useRef<RenderView | null>(null);
+  const busy = useRef(false);
+  const mounted = useRef<(() => void) | null>(null);
 
-  /** target: 'edit' = 편집 캔버스 그대로, 'capture' = Capture Mode에서 고른 출력 비율 */
-  const start = useCallback((opts: { download: boolean; target?: 'edit' | 'capture' } = { download: true }) => {
-    if (pending.current) return;
-    const view = resolveView(projectRef.current, opts.target ?? 'edit');
-    if (view.layout.overflow.length) {
+  // 스테이지가 그려지면 기다리던 쪽에 알린다
+  useEffect(() => {
+    if (stage && mounted.current) {
+      const f = mounted.current;
+      mounted.current = null;
+      f();
+    }
+  }, [stage]);
+
+  const mount = (s: NonNullable<typeof stage>) =>
+    new Promise<HTMLElement>((resolve, reject) => {
+      mounted.current = () => {
+        const el = stageRef.current?.querySelector<HTMLElement>('[data-dashboard-root]');
+        if (el) resolve(el);
+        else reject(new ExportError('Export Stage가 마운트되지 않았습니다.', 'render'));
+      };
+      setStage(s);
+    });
+
+  /** target: 'edit' = 편집 캔버스 그대로(PNG), 'capture' = Capture·Export Studio 설정(비율·해상도·형식·쪽) */
+  const start = useCallback(async (opts: { download: boolean; target?: 'edit' | 'capture' } = { download: true }) => {
+    if (busy.current) return;
+    const p = projectRef.current;
+    const target = opts.target ?? 'edit';
+    const pages = target === 'edit' ? { views: [resolveView(p, 'edit')], overflow: resolveView(p, 'edit').layout.overflow, splitPossible: 0 } : resolvePages(p);
+    if (pages.overflow.length) {
       setStatus({
         state: 'error',
         stage: 'layout',
-        message: `출력 영역에 들어가지 않는 위젯이 ${view.layout.overflow.length}개 있어 내보내지 않았습니다. 위젯을 삭제하거나 밀집 배치·다른 비율을 사용하세요.`,
+        message: `출력 영역에 들어가지 않는 위젯이 ${pages.overflow.length}개 있어 내보내지 않았습니다. ${pages.splitPossible ? '쪽 나누기를 승인하거나 ' : ''}다른 비율을 고르세요.`,
       });
       return;
     }
-    viewRef.current = view;
-    pending.current = opts;
-    setStatus({ state: 'working' });
-    setStageOn(true);
+    const format = target === 'edit' ? 'png' : (p.capture.format ?? 'png');
+    const scale = target === 'edit' ? 1 : exportScale(p.capture, pages.views[0].output);
+    const total = pages.views.length;
+    busy.current = true;
+    setStatus({ state: 'working', page: 1, total });
+    try {
+      const shots: PngResult[] = [];
+      for (let i = 0; i < total; i++) {
+        setStatus({ state: 'working', page: i + 1, total });
+        const el = await mount({ view: pages.views[i], page: total > 1 ? { index: i + 1, total } : null });
+        shots.push(await renderImage(el, pages.views[i].output, { scale, format: format === 'png' ? 'png' : 'jpeg', quality: format === 'pdf' ? 0.95 : 0.93 }));
+      }
+      const first = shots[0];
+      let fileName: string;
+      let blob: Blob;
+      if (format === 'pdf') {
+        const pdfPages: PdfPage[] = await Promise.all(shots.map(async (s) => ({ jpeg: new Uint8Array(await s.blob.arrayBuffer()), width: s.width, height: s.height })));
+        blob = buildPdf(pdfPages, { a4: p.capture.ratio === 'a4-landscape' || p.capture.ratio === 'a4-portrait', title: p.name });
+        fileName = safeFileName(p.name, first.width, first.height, new Date(), 'pdf');
+        if (opts.download) downloadBlob(blob, fileName);
+      } else {
+        const ext = format === 'png' ? 'png' : 'jpg';
+        fileName = safeFileName(p.name, first.width, first.height, new Date(), ext, total > 1 ? 1 : undefined);
+        blob = first.blob;
+        if (opts.download) shots.forEach((s, i) => downloadBlob(s.blob, safeFileName(p.name, s.width, s.height, new Date(), ext, total > 1 ? i + 1 : undefined)));
+      }
+      const result: ExportResult = { ...first, blob, bytes: blob.size, format, pages: total, ms: shots.reduce((a, s) => a + s.ms, 0) };
+      (window as unknown as { __lastExport?: unknown }).__lastExport = { width: first.width, height: first.height, bytes: blob.size, ms: result.ms, fileName, format, pages: total };
+      setStatus({ state: 'done', result, fileName });
+    } catch (e) {
+      const err = e instanceof ExportError ? e : new ExportError((e as Error).message, 'capture');
+      console.error('[export]', err);
+      setStatus({ state: 'error', message: err.message, stage: err.stage });
+    } finally {
+      busy.current = false;
+      setStage(null);
+    }
   }, []);
 
-  useEffect(() => {
-    if (!stageOn || !pending.current) return;
-    const opts = pending.current;
-    const el = stageRef.current?.querySelector<HTMLElement>('[data-dashboard-root]');
-    const view = viewRef.current!;
-    (async () => {
-      try {
-        if (!el) throw new ExportError('Export Stage가 마운트되지 않았습니다.', 'render');
-        const result = await renderPng(el, view.output);
-        const fileName = safeFileName(projectRef.current.name, result.width, result.height);
-        if (opts.download) downloadBlob(result.blob, fileName);
-        (window as unknown as { __lastExport?: unknown }).__lastExport = { width: result.width, height: result.height, bytes: result.bytes, ms: result.ms, fileName };
-        setStatus({ state: 'done', result, fileName });
-      } catch (e) {
-        const err = e instanceof ExportError ? e : new ExportError((e as Error).message, 'capture');
-        console.error('[export]', err);
-        setStatus({ state: 'error', message: err.message, stage: err.stage });
-      } finally {
-        pending.current = null;
-        setStageOn(false);
-      }
-    })();
-  }, [stageOn]);
-
-  const stage =
-    stageOn && typeof document !== 'undefined'
+  const stageEl =
+    stage && typeof document !== 'undefined'
       ? createPortal(
           <div
             ref={stageRef}
             aria-hidden
             data-export-stage=""
-            style={{ position: 'fixed', left: -30000, top: 0, width: viewRef.current!.output.width, height: viewRef.current!.output.height, overflow: 'hidden', pointerEvents: 'none' }}
+            style={{ position: 'fixed', left: -30000, top: 0, width: stage.view.output.width, height: stage.view.output.height, overflow: 'hidden', pointerEvents: 'none' }}
           >
-            <DashboardRenderer project={projectRef.current} view={viewRef.current!} mode="export" />
+            <DashboardRenderer project={projectRef.current} view={stage.view} mode="export" page={stage.page} />
           </div>,
           document.body,
         )
       : null;
 
   const dismiss = useCallback(() => setStatus({ state: 'idle' }), []);
-  return { status, start, dismiss, stage };
+  return { status, start, dismiss, stage: stageEl };
 }

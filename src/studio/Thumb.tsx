@@ -1,4 +1,5 @@
 'use client';
+import './studio.css';
 // 실제 대시보드 상태를 그대로 축소해 그린 썸네일 (이미지를 따로 저장하지 않아 항상 최신)
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from '@/shared-types';

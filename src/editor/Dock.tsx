@@ -251,6 +251,10 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
         </motion.button>
         <Pop open={menu === 'design'} testId="dock-design-menu">
           <div className="ds-dock-design">
+            <button className="ds-dock-studio" onClick={() => (setMenu(null), window.dispatchEvent(new CustomEvent('ds:open-design')))} data-testid="open-design-studio">
+              <b>레이아웃 틀 · 테마 · 밀도</b>
+              <span>지금 대시보드로 미리 보고 고르기</span>
+            </button>
             <b>캔버스 기본 컬렉션</b>
             <p>디자인을 따로 고르지 않은 위젯에 적용됩니다</p>
             {COLLECTIONS.map((c) => (

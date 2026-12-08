@@ -7,7 +7,7 @@ import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format'
 import { BACKGROUNDS, DEFAULT_STYLE, EDIT_CANVASES, NUMBER_WEIGHT, STYLE_PRESETS, pearlReport } from '@/theme-engine';
 import { ACCENTS, COLLECTIONS, MATERIALS } from '@/design-system';
 import type { DashboardStyle } from '@/shared-types';
-import { ChecklistEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
+import { ChecklistEditor, InsightEditor, VarianceEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
 import { IconPanelRight, IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
@@ -82,6 +82,10 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
 
       <div className="ds-section">
         <h3>디자인</h3>
+        <label className="ds-check">
+          <span>디자인 고정 (전체 테마를 바꿔도 유지)</span>
+          <input type="checkbox" checked={!!widget.style.locked} onChange={() => updateWidget(widget.id, { style: { ...widget.style, locked: !widget.style.locked } })} data-testid="insp-style-lock" />
+        </label>
         <Field label="컬렉션" hint="데이터·배치는 그대로">
           <div className="ds-collections">
             {[{ id: 'auto' as const, label: '캔버스 기본' }, ...COLLECTIONS].map((c) => (
@@ -163,7 +167,7 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
           if (f.kind === 'select')
             return (
               <Field key={f.key} label={f.label}>
-                <select className="ds-input" value={String(v)} onChange={(e) => updateWidgetData(widget.id, { [f.key]: e.target.value })} data-testid={`field-${f.key}`}>
+                <select className="ds-input" value={String(v ?? f.options![0].value)} onChange={(e) => updateWidgetData(widget.id, { [f.key]: e.target.value })} data-testid={`field-${f.key}`}>
                   {f.options!.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -211,6 +215,18 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
                   testId="field-table"
                   onChange={(next, k) => updateWidgetData(widget.id, next, key(`table:${k}`))}
                 />
+              </Field>
+            );
+          if (f.kind === 'variance')
+            return (
+              <Field key={f.key} label={f.label} hint={unitHint}>
+                <VarianceEditor items={v as never} divisor={div} planLabel={String(data.planLabel ?? '')} testId="field-variance" onChange={(next, k) => updateWidgetData(widget.id, { items: next }, key(`v:${k}`))} />
+              </Field>
+            );
+          if (f.kind === 'insights')
+            return (
+              <Field key={f.key} label={f.label}>
+                <InsightEditor items={v as never} testId="field-insights" onChange={(next, k) => updateWidgetData(widget.id, { items: next }, key(`i:${k}`))} />
               </Field>
             );
           if (f.kind === 'checklist')
@@ -278,7 +294,7 @@ function DashboardInspector() {
         <Field label="보고 기간">
           <input className="ds-input" value={d.period} onChange={(e) => updateDashboard({ period: e.target.value }, 'dash-period')} data-testid="dash-period" />
         </Field>
-        <Field label="머리말">
+        <Field label="작성 부서 · 머리말">
           <input className="ds-input" value={d.subtitle} onChange={(e) => updateDashboard({ subtitle: e.target.value }, 'dash-subtitle')} />
         </Field>
         <label className="ds-toggle">
@@ -286,6 +302,7 @@ function DashboardInspector() {
           <input type="checkbox" checked={d.showDemoBadge} onChange={(e) => updateDashboard({ showDemoBadge: e.target.checked })} />
         </label>
       </div>
+      <ReportSection />
       <StyleSection />
       <div className="ds-section">
         <h3>출력</h3>
@@ -411,6 +428,49 @@ function StyleSection() {
           ))}
         </div>
       </Field>
+    </div>
+  );
+}
+
+/** 보고서 정보 — 모두 선택 사항. 비운 항목은 대시보드에 나타나지 않는다 */
+function ReportSection() {
+  const r = useProjectStore((s) => s.project.dashboard.report) ?? {};
+  const { updateDashboard } = useProjectStore.getState();
+  const set = (patch: Partial<NonNullable<typeof r>>, k?: string) => updateDashboard({ report: { ...useProjectStore.getState().project.dashboard.report, ...patch } }, k ? `report:${k}` : undefined);
+  const text = (k: 'company' | 'writtenAt' | 'asOf' | 'unitNote' | 'source' | 'note', label: string, ph: string) => (
+    <Field key={k} label={label}>
+      <input className="ds-input" value={r[k] ?? ''} placeholder={ph} onChange={(e) => set({ [k]: e.target.value }, k)} data-testid={`report-${k}`} />
+    </Field>
+  );
+  return (
+    <div className="ds-section">
+      <h3>보고서 정보</h3>
+      <p className="ds-hint">모두 선택 사항입니다. 비워 두면 표시하지 않습니다.</p>
+      {text('company', '회사명', '예: 주식회사 대시')}
+      <Field label="회사 로고" hint="이 브라우저 안에서만 처리">
+        <ImageField value={r.logo ?? ''} onChange={(src) => set({ logo: src })} testId="report-logo" />
+      </Field>
+      {text('writtenAt', '작성일', '예: 2026.12.08')}
+      {text('asOf', '데이터 기준일', '예: 2026.11.30')}
+      {text('unitNote', '통화·표시 단위', '예: 단위 억원, VAT 별도')}
+      {text('source', '데이터 출처', '예: ERP 월마감 자료')}
+      {text('note', '주석', '예: 잠정치, 12월 확정 예정')}
+      <Field label="기밀 표시">
+        <select className="ds-input" value={r.confidential ?? ''} onChange={(e) => set({ confidential: e.target.value as never })} data-testid="report-confidential">
+          <option value="">표시 안 함</option>
+          <option value="사내 한정">사내 한정</option>
+          <option value="대외비">대외비</option>
+          <option value="기밀">기밀</option>
+        </select>
+      </Field>
+      <label className="ds-check">
+        <span>페이지 번호</span>
+        <input type="checkbox" checked={!!r.pageNumbers} onChange={(e) => set({ pageNumbers: e.target.checked })} data-testid="report-pages" />
+      </label>
+      <label className="ds-check">
+        <span>DASH STUDIO 표기 숨기기</span>
+        <input type="checkbox" checked={!!r.hideBrand} onChange={(e) => set({ hideBrand: e.target.checked })} data-testid="report-hide-brand" />
+      </label>
     </div>
   );
 }

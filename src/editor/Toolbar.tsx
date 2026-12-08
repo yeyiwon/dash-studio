@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import { TEMPLATES } from '@/project-store/templates';
 import type { LayoutMode } from '@/shared-types';
-import { IconCapture, IconDownload, LogoMark } from './icons';
+import { IconCapture, IconDownload, IconPalette, IconPlay, IconTable, LogoMark } from './icons';
 import { useWorkspace, createFrom } from '@/persistence/workspace';
 import { download, listTemplates, makeBackup, safeName, saveTemplate, uid, type TemplateRecord } from '@/persistence';
 
@@ -34,18 +34,23 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
       />
       <SaveStatus />
       <span className="spacer" />
-      <button className="ds-btn" onClick={() => useProjectStore.getState().openDataStudio()} data-testid="open-data-studio">
-        데이터
-      </button>
-      <span className="ds-divider hide-narrow" />
-      <div className="group">
-        <button className="ds-btn" onClick={() => setCaptureMode(true)} data-testid="enter-capture">
-          <IconCapture /> 캡처 모드
+      <div className="group tools" role="toolbar" aria-label="작업 공간">
+        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().openDataStudio()} data-testid="open-data-studio" title="Data Studio — 표 편집·엑셀/CSV 가져오기">
+          <IconTable /> <span className="hide-narrow">데이터</span>
         </button>
-        <button className="ds-btn primary" onClick={onExport} disabled={exporting} data-testid="export-png">
-          <IconDownload /> {exporting ? '출력 중…' : 'PNG 내보내기'}
+        <button className="ds-btn ghost" onClick={() => window.dispatchEvent(new CustomEvent('ds:open-design'))} data-testid="open-design" title="레이아웃 틀 · 테마 · 밀도">
+          <IconPalette /> <span className="hide-narrow">디자인</span>
+        </button>
+        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().setWorkspaceMode(true)} data-testid="enter-workspace" title="Workspace — 편집 도구 없이 업무 화면으로 사용">
+          <IconPlay /> <span className="hide-narrow">Workspace</span>
+        </button>
+        <button className="ds-btn ghost" onClick={() => setCaptureMode(true)} data-testid="enter-capture" title="캡처 · 내보내기 — 비율·해상도·PNG/JPG/PDF">
+          <IconCapture /> <span className="hide-narrow">캡처·내보내기</span>
         </button>
       </div>
+      <button className="ds-btn primary" onClick={onExport} disabled={exporting} data-testid="export-png" title="편집 화면 그대로 PNG로 바로 저장">
+        <IconDownload /> {exporting ? '출력 중…' : 'PNG'}
+      </button>
     </header>
   );
 }
@@ -94,7 +99,7 @@ function NewMenu() {
   }, [open]);
   return (
     <div className="ds-new hide-narrow" ref={ref}>
-      <button className="ds-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="new-menu">
+      <button className="ds-btn ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="new-menu">
         새로 만들기
       </button>
       {open ? (
@@ -133,7 +138,7 @@ function ProjectMenu() {
   const p = () => useProjectStore.getState().project;
   return (
     <div className="ds-new hide-narrow" ref={ref}>
-      <button className="ds-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="project-menu">
+      <button className="ds-btn ghost" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="project-menu">
         프로젝트
       </button>
       {open ? (

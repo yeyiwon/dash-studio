@@ -5,6 +5,8 @@ export const SCHEMA_VERSION = 1 as const;
 
 export type WidgetType =
   | 'kpi'
+  | 'variance'
+  | 'insight'
   | 'area'
   | 'bar'
   | 'donut'
@@ -72,6 +74,8 @@ export interface KpiData {
   previous: number | null;
   /** 증가가 좋은 지표인가(매출) 나쁜 지표인가(비용). */
   polarity: 'up-good' | 'down-good';
+  /** 비교 기준. 기본 전월 */
+  basis?: 'mom' | 'yoy' | 'prev' | 'target' | 'budget';
   /** sparkline variant용 최근 추이. 마지막 값은 value와 같아야 한다. */
   series: SeriesPoint[];
   countSuffix?: string;
@@ -146,7 +150,22 @@ export interface ImageData {
   caption: string;
 }
 
+/** 실적 vs 계획(목표·예산·전월·전년). 범용 비교 구조 */
+export interface VarianceData {
+  kind: ValueKind;
+  /** 계획 쪽 이름: 목표·예산·전월·전년 등 */
+  planLabel: string;
+  polarity: 'up-good' | 'down-good';
+  items: { label: string; actual: number | null; plan: number | null }[];
+  countSuffix?: string;
+}
+export interface InsightData {
+  items: { level: 'good' | 'info' | 'warn' | 'risk'; text: string }[];
+}
+
 export interface WidgetDataMap {
+  variance: VarianceData;
+  insight: InsightData;
   kpi: KpiData;
   area: SeriesData;
   bar: SeriesData;
@@ -174,6 +193,8 @@ export interface WidgetStyle {
   material?: MaterialId;
   /** 금액 위젯의 표시 단위 */
   currencyUnit: CurrencyUnit;
+  /** 디자인 고정: 전체 테마를 바꿔도 이 위젯의 디자인은 유지 */
+  locked?: boolean;
 }
 
 // ── 데이터 소스와 위젯 연결 ────────────────────────────────
@@ -258,6 +279,12 @@ export type CaptureRatioId = 'canvas' | '16:9' | '4:3' | '1:1' | '4:5' | 'a4-lan
 export interface CaptureSettings {
   ratio: CaptureRatioId;
   custom: { width: number; height: number };
+  /** 출력 해상도: 기본(비율 기준 크기) · 4K(긴 변 3840) · 인쇄(긴 변 3508 = A4 300DPI) · 사용자(긴 변 px) */
+  resolution?: 'base' | '4k' | 'print' | 'custom';
+  customLong?: number;
+  format?: 'png' | 'jpeg' | 'pdf';
+  /** 한 화면에 들어가지 않을 때 여러 쪽으로 나누기 (사용자가 승인한 경우에만) */
+  split?: boolean;
 }
 
 // ── 프로젝트 ────────────────────────────────────────────────
@@ -287,6 +314,22 @@ export interface DashboardMeta {
   showDemoBadge: boolean;
   themeId: 'pearl-report';
   style?: DashboardStyle;
+  /** 보고서 정보 (모두 선택 사항, 비우면 표시하지 않음). 제목=title, 기간=period, 작성 부서=subtitle */
+  report?: ReportInfo;
+}
+
+export interface ReportInfo {
+  company?: string;
+  /** 회사 로고 data URL (브라우저 안에서만 처리) */
+  logo?: string;
+  writtenAt?: string;
+  asOf?: string;
+  unitNote?: string;
+  source?: string;
+  note?: string;
+  confidential?: '' | '대외비' | '사내 한정' | '기밀';
+  pageNumbers?: boolean;
+  hideBrand?: boolean;
 }
 
 export interface Project {
@@ -298,6 +341,8 @@ export interface Project {
   widgets: WidgetInstance[];
   layout: LayoutResult;
   capture: CaptureSettings;
+  /** 마지막으로 적용한 레이아웃 틀 (표시용) */
+  layoutPreset?: 'executive' | 'financial' | 'editorial' | 'bento' | null;
   /** 이 프로젝트의 데이터 소스. 여러 위젯이 공유한다 */
   dataSources?: DataSource[];
   updatedAt?: number;

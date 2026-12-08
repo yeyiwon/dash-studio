@@ -11,7 +11,7 @@ import { resolveTheme, type DashboardTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { boundWidget } from '@/data-engine';
 
-export type RenderMode = 'edit' | 'capture' | 'export';
+export type RenderMode = 'edit' | 'workspace' | 'capture' | 'export';
 
 
 /**
@@ -43,6 +43,7 @@ const spring = { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 } as con
 
 function Header({ project, theme }: { project: Project; theme: DashboardTheme }) {
   const d = project.dashboard;
+  const r = d.report ?? {};
   const s = theme.space;
   return (
     <div
@@ -58,12 +59,22 @@ function Header({ project, theme }: { project: Project; theme: DashboardTheme })
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 600, color: theme.color.muted, marginBottom: 10, letterSpacing: '0.01em' }}>{d.subtitle}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 600, color: theme.color.muted, marginBottom: 10, letterSpacing: '0.01em', minHeight: 18 }}>
+          {r.logo ? <img src={r.logo} alt="" style={{ height: 22, maxWidth: 120, objectFit: 'contain' }} /> : null}
+          {r.company ? <span style={{ color: theme.color.inkSoft, fontWeight: 700 }}>{r.company}</span> : null}
+          {r.company && d.subtitle ? <span style={{ width: 1, height: 12, background: theme.color.hairline }} /> : null}
+          <span>{d.subtitle}</span>
+        </div>
         <div style={{ fontSize: 44, lineHeight: 1.05, fontWeight: 700, color: theme.color.ink, letterSpacing: '-0.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {d.title}
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none', paddingBottom: 4 }}>
+        {r.confidential ? (
+          <span style={{ fontSize: 13, fontWeight: 700, color: theme.color.negative, border: `1.5px solid ${theme.color.negative}`, padding: '4px 9px', borderRadius: 4 }} data-confidential="">
+            {r.confidential}
+          </span>
+        ) : null}
         {d.showDemoBadge ? (
           <span
             style={{
@@ -91,11 +102,22 @@ export interface DashboardRendererProps {
   view: RenderView;
   mode: RenderMode;
   onSelect?: (id: string | null) => void;
+  /** 여러 쪽 출력의 쪽 번호 */
+  page?: { index: number; total: number } | null;
   /** 드래그 중 들어 올린 위젯: 원래 칸에서 (dx, dy)만큼 포인터를 따라간다 (편집 모드 전용) */
   lift?: { id: string; dx: number; dy: number } | null;
 }
 
-export function DashboardRenderer({ project, view, mode, onSelect, lift }: DashboardRendererProps) {
+export function DashboardRenderer({ project, view, mode, onSelect, lift, page }: DashboardRendererProps) {
+  const rep = project.dashboard.report ?? {};
+  const footLeft = [
+    project.dashboard.showDemoBadge ? 'Demo Data · 실제 회사 자료가 아닌 예시 데이터입니다' : '',
+    rep.source ? `출처 ${rep.source}` : '',
+    rep.asOf ? `데이터 기준일 ${rep.asOf}` : '',
+    rep.unitNote ? rep.unitNote : '',
+    rep.note ?? '',
+  ].filter(Boolean);
+  const footRight = [rep.writtenAt ? `작성일 ${rep.writtenAt}` : '', rep.pageNumbers ? `${page?.index ?? 1} / ${page?.total ?? 1}` : '', rep.hideBrand ? '' : 'DASH STUDIO'].filter(Boolean);
   const theme = resolveTheme(project.dashboard);
   const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
@@ -131,7 +153,13 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift }: Dashb
             'data-widget-id': w.id,
             'data-widget-type': w.type,
             onPointerDown: mode === 'edit' ? (e: React.PointerEvent) => (e.stopPropagation(), onSelect?.(w.id)) : undefined,
-            style: { position: 'absolute' as const, cursor: mode === 'edit' ? 'pointer' : undefined },
+            // Workspace: 눌러서 상세 보기 (키보드로도)
+            onClick: mode === 'workspace' ? () => onSelect?.(w.id) : undefined,
+            onKeyDown: mode === 'workspace' ? (e: React.KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect?.(w.id)) : undefined,
+            tabIndex: mode === 'workspace' ? 0 : undefined,
+            role: mode === 'workspace' ? 'button' : undefined,
+            'aria-label': mode === 'workspace' ? `${w.title} 상세 보기` : undefined,
+            style: { position: 'absolute' as const, cursor: mode === 'edit' || mode === 'workspace' ? 'pointer' : undefined },
           };
           const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={bound.indexOf(w)} />;
           // 추가: 제자리에서 살짝 커지며 나타남 / 이동·크기 변경: 스프링 / 삭제: 줄어들며 사라짐
@@ -176,12 +204,19 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift }: Dashb
           bottom: 18,
           display: 'flex',
           justifyContent: 'space-between',
+          gap: 24,
           fontSize: 12.5,
           color: theme.color.muted,
         }}
       >
-        <span>{project.dashboard.showDemoBadge ? 'Demo Data · 실제 회사 자료가 아닌 예시 데이터입니다' : ''}</span>
-        <span style={{ letterSpacing: '0.06em', fontWeight: 600 }}>DASH STUDIO</span>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} data-report-foot="">{footLeft.join('  ·  ')}</span>
+        <span style={{ display: 'flex', gap: 16, flex: 'none', fontVariantNumeric: 'tabular-nums' }}>
+          {footRight.map((t) => (
+            <span key={t} style={t === 'DASH STUDIO' ? { letterSpacing: '0.06em', fontWeight: 600 } : undefined} data-page={/\d+ \/ \d+/.test(t) || undefined}>
+              {t}
+            </span>
+          ))}
+        </span>
       </div>
     </div>
   );

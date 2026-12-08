@@ -21,7 +21,7 @@ export const AGGREGATES: { id: Aggregate; label: string }[] = [
 ];
 
 /** 데이터를 연결할 수 있는 위젯. 시계·메모·이미지·체크리스트 등은 각자의 데이터 구조를 유지한다 */
-export const BINDABLE: WidgetType[] = ['kpi', 'area', 'bar', 'line', 'stacked', 'heatmap', 'donut', 'gauge', 'progress', 'table'];
+export const BINDABLE: WidgetType[] = ['variance', 'kpi', 'area', 'bar', 'line', 'stacked', 'heatmap', 'donut', 'gauge', 'progress', 'table'];
 /** 여러 값 열(계열)을 쓰는 위젯 */
 export const MULTI_Y: WidgetType[] = ['line', 'stacked', 'heatmap', 'table'];
 
@@ -299,6 +299,8 @@ export function resolveData(w: WidgetInstance, sources: DataSource[] | undefined
     case 'stacked':
     case 'heatmap':
       return { ...base, kind, columns: g.labels.map(shortLabel), rows: g.yColumns.map((c, k) => ({ label: c.name, values: g.series[k].map(r) })) };
+    case 'variance':
+      return { ...base, kind, items: g.labels.map((l, i) => ({ label: shortLabel(l), actual: r(g.series[0][i]), plan: g.series[1] ? r(g.series[1][i]) : null })) };
     case 'gauge': {
       const v = g.series[0].reduce((a, x) => a + x, 0) / (g.labels.length || 1);
       const pct = b.target ? (v / b.target) * 100 : v;
@@ -345,6 +347,11 @@ export function sourceFromWidget(w: WidgetInstance): DataSource | null {
   const d = w.data as unknown as Record<string, unknown>;
   const kind = (d.kind as ValueKind) ?? 'count';
   const t: ColumnType = kind === 'currency' ? 'currency' : kind === 'percent' ? 'percent' : 'number';
+  if (w.type === 'variance' && Array.isArray(d.items)) {
+    const items = d.items as { label: string; actual: number | null; plan: number | null }[];
+    const pl = String(d.planLabel || '계획');
+    return { id: newId('ds'), name: `${w.title} 데이터`, columns: [{ key: '항목', name: '항목', type: 'text' }, { key: '실적', name: '실적', type: t }, { key: pl, name: pl, type: t }], rows: items.map((i) => [i.label, i.actual, i.plan]), updatedAt: Date.now() };
+  }
   const series = (d.series ?? d.segments) as SeriesPoint[] | undefined;
   if (Array.isArray(series) && series.length) {
     return { id: newId('ds'), name: `${w.title} 데이터`, columns: [{ key: '항목', name: '항목', type: 'text' }, { key: '값', name: '값', type: t }], rows: series.map((p) => [p.label, p.value]), updatedAt: Date.now() };

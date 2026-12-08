@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-const base = (p: SVGProps<SVGSVGElement>) => ({ width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, ...p });
+const base = (p: SVGProps<SVGSVGElement>) => ({ width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, ...p });
 
 export const IconUndo = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M5.5 4L2.5 7l3 3" /><path d="M2.5 7h7a4 4 0 010 8h-2" transform="translate(0 -2)" /></svg>
@@ -40,6 +40,15 @@ export const IconArrowLeft = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** DASH STUDIO 마크: 데이터(막대) → 디자인(원) */
+export const IconTable = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M2.5 6.5h11M6.5 6.5V13" /></svg>
+);
+export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="2" y="3" width="12" height="8.5" rx="1.5" /><path d="M5.5 14h5M8 11.5V14" /></svg>
+);
+export const IconPalette = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="2.5" y="2.5" width="4.5" height="6" rx="1" /><rect x="9" y="2.5" width="4.5" height="3.5" rx="1" /><rect x="9" y="8" width="4.5" height="5.5" rx="1" /><rect x="2.5" y="10.5" width="4.5" height="3" rx="1" /></svg>
+);
 export function LogoMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 22 22" aria-label="DASH STUDIO">

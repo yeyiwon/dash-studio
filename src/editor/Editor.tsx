@@ -9,6 +9,8 @@ import { Inspector } from './Inspector';
 import { CaptureMode } from './CaptureMode';
 import { IconClose } from './icons';
 import { DataStudio } from '@/data-studio/DataStudio';
+import { DesignStudio } from './DesignStudio';
+import { WorkspaceMode } from './WorkspaceMode';
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
@@ -18,6 +20,13 @@ export function Editor() {
   const inspOpen = useProjectStore((s) => s.inspectorOpen);
   const capture = useProjectStore((s) => s.captureMode);
   const dataOpen = useProjectStore((s) => s.dataStudio.open);
+  const workspace = useProjectStore((s) => s.workspaceMode);
+  const [designOpen, setDesignOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setDesignOpen(true);
+    window.addEventListener('ds:open-design', on);
+    return () => window.removeEventListener('ds:open-design', on);
+  }, []);
   const { status, start, dismiss, stage } = usePngExport(project);
   const exporting = status.state === 'working';
   const notice = useProjectStore((s) => s.notice);
@@ -33,7 +42,7 @@ export function Editor() {
     const onKey = (e: KeyboardEvent) => {
       const s = useProjectStore.getState();
       const mod = e.metaKey || e.ctrlKey;
-      if (s.dataStudio.open) return; // 데이터 스튜디오가 자체 단축키를 쓴다
+      if (s.dataStudio.open || s.workspaceMode) return; // 데이터 스튜디오·워크스페이스는 자체 단축키를 쓴다
       if (e.key === 'Escape') {
         if (s.captureMode) s.setCaptureMode(false);
         else s.select(null);
@@ -81,14 +90,16 @@ export function Editor() {
       <CanvasView />
       <Inspector />
       {capture ? <CaptureMode onExport={() => start({ download: true, target: "capture" })} exporting={exporting} /> : null}
+      {workspace ? <WorkspaceMode /> : null}
       {dataOpen ? <DataStudio /> : null}
+      {designOpen ? <DesignStudio onClose={() => setDesignOpen(false)} /> : null}
       {stage}
       {status.state === 'done' || status.state === 'error' ? (
         <div className={`ds-toast ${status.state === 'error' ? 'error' : ''}`} role={status.state === 'error' ? 'alert' : 'status'} data-testid={`export-${status.state}`}>
           <span>
             {status.state === 'done'
-              ? `${status.fileName} 저장 · ${status.result.width}×${status.result.height}px 확인됨 · ${(status.result.bytes / 1024).toFixed(0)}KB`
-              : `PNG 출력 실패 — ${status.message}`}
+              ? `${status.fileName} 저장 · ${status.result.width}×${status.result.height}px 확인됨${status.result.pages > 1 ? ` · ${status.result.pages}쪽` : ''} · ${(status.result.bytes / 1024).toFixed(0)}KB`
+              : `출력 실패 — ${status.message}`}
           </span>
           <button className="ds-icon" onClick={dismiss} aria-label="닫기">
             <IconClose />

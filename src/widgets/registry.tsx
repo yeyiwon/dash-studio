@@ -9,10 +9,11 @@ import { BarWidget } from './bar';
 import { DonutWidget } from './donut';
 import { GaugeWidget } from './gauge';
 import { ProgressWidget } from './progress';
+import { InsightWidget, VarianceWidget } from './report';
 import { HeatmapWidget, LineWidget, StackedWidget } from './matrix';
 import { CalendarWidget, ChecklistWidget, ClockWidget, ImageWidget, TableWidget, TextWidget, TimelineWidget } from './content';
 
-export type FieldKind = 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
+export type FieldKind = 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
 
 export type WidgetCategory = '지표' | '차트' | '진행' | '생산성' | '시간' | '콘텐츠';
 export const WIDGET_CATEGORIES: WidgetCategory[] = ['지표', '차트', '진행', '생산성', '시간', '콘텐츠'];
@@ -52,7 +53,7 @@ const kpi: WidgetDefinition<'kpi'> = {
   type: 'kpi',
   label: 'KPI Metric',
   category: '지표',
-  description: '핵심 숫자와 전월 대비 증감',
+  description: '핵심 숫자와 비교 기준 대비 증감',
   keywords: ['kpi', '지표', '숫자', '매출', 'metric'],
   variants: [
     { id: 'editorial', label: '에디토리얼' },
@@ -66,7 +67,19 @@ const kpi: WidgetDefinition<'kpi'> = {
   fields: [
     { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS },
     { key: 'value', label: '현재 값', kind: 'number', hint: '원 단위 원본 값' },
-    { key: 'previous', label: '전월 값', kind: 'nullableNumber', hint: '비우면 증감 숨김' },
+    { key: 'previous', label: '비교 값', kind: 'nullableNumber', hint: '비우면 증감 숨김' },
+    {
+      key: 'basis',
+      label: '비교 기준',
+      kind: 'select',
+      options: [
+        { value: 'mom', label: '전월 대비' },
+        { value: 'yoy', label: '전년 동기 대비' },
+        { value: 'prev', label: '이전 기간 대비' },
+        { value: 'target', label: '목표 대비' },
+        { value: 'budget', label: '예산 대비' },
+      ],
+    },
     {
       key: 'polarity',
       label: '증가의 의미',
@@ -333,6 +346,80 @@ const heatmapDef: WidgetDefinition<'heatmap'> = {
   Component: HeatmapWidget,
 };
 
+const varianceDef: WidgetDefinition<'variance'> = {
+  type: 'variance',
+  label: 'Actual vs Plan',
+  category: '지표',
+  description: '실적과 목표·예산·전기 비교, 차이·달성률·상태',
+  keywords: ['variance', '실적', '목표', '예산', '달성률', '차이', 'budget', 'target', '비교', '요약표', '재무'],
+  variants: [
+    { id: 'bullet', label: '목표 막대' },
+    { id: 'table', label: '요약표' },
+    { id: 'diverging', label: '차이율 막대' },
+  ],
+  layout: LAYOUT_META.variance,
+  usesCurrency: true,
+  fields: [
+    { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS },
+    { key: 'planLabel', label: '비교 대상 이름', kind: 'text', hint: '목표 · 예산 · 전월 · 전년' },
+    {
+      key: 'polarity',
+      label: '좋은 방향',
+      kind: 'select',
+      options: [
+        { value: 'up-good', label: '실적이 높을수록 좋음 (매출·목표)' },
+        { value: 'down-good', label: '실적이 낮을수록 좋음 (비용·예산)' },
+      ],
+    },
+    { key: 'items', label: '항목 · 실적 · 비교 값', kind: 'variance' },
+  ],
+  create: () => ({
+    title: '부문별 목표 대비 실적',
+    variant: 'bullet',
+    data: {
+      kind: 'currency',
+      planLabel: '목표',
+      polarity: 'up-good',
+      items: [
+        { label: '국내 영업', actual: 1_280_000_000, plan: 1_200_000_000 },
+        { label: '해외 영업', actual: 860_000_000, plan: 900_000_000 },
+        { label: '온라인', actual: 540_000_000, plan: 650_000_000 },
+        { label: '파트너', actual: 310_000_000, plan: 300_000_000 },
+      ],
+    },
+    style: { color: 'ice', currencyUnit: 'hundredMillion' },
+  }),
+  Component: VarianceWidget,
+};
+
+const insightDef: WidgetDefinition<'insight'> = {
+  type: 'insight',
+  label: 'Key Insights',
+  category: '콘텐츠',
+  description: '핵심 인사이트와 리스크를 상태와 함께',
+  keywords: ['insight', '인사이트', '리스크', 'risk', 'alert', '경고', '요약', '코멘트'],
+  variants: [
+    { id: 'list', label: '목록' },
+    { id: 'cards', label: '카드' },
+  ],
+  layout: LAYOUT_META.insight,
+  usesCurrency: false,
+  fields: [{ key: 'items', label: '내용 (직접 작성)', kind: 'insights' }],
+  create: () => ({
+    title: '핵심 인사이트',
+    variant: 'list',
+    data: {
+      items: [
+        { level: 'good', text: '국내 영업이 목표를 6.7% 초과 달성했습니다.' },
+        { level: 'warn', text: '해외 영업은 목표 대비 4.4% 부족합니다.' },
+        { level: 'risk', text: '온라인 채널이 2개월 연속 목표에 미달했습니다.' },
+      ],
+    },
+    style: S('graphite'),
+  }),
+  Component: InsightWidget,
+};
+
 const tableDef: WidgetDefinition<'table'> = {
   type: 'table',
   label: 'Table',
@@ -560,6 +647,8 @@ export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   stacked: stackedDef,
   heatmap: heatmapDef,
   table: tableDef,
+  variance: varianceDef,
+  insight: insightDef,
   checklist: checklistDef,
   text: textDef,
   clock: clockDef,
@@ -568,7 +657,7 @@ export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   image: imageDef,
 };
 
-export const WIDGET_ORDER: WidgetType[] = ['kpi', 'line', 'area', 'bar', 'stacked', 'donut', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'image'];
+export const WIDGET_ORDER: WidgetType[] = ['kpi', 'variance', 'line', 'area', 'bar', 'stacked', 'donut', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image'];
 
 export function getDefinition<T extends WidgetType>(type: T): WidgetDefinition<T> {
   return WIDGET_REGISTRY[type];

@@ -2,75 +2,147 @@
 import { useMemo, useRef } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
-import { CAPTURE_RATIOS, CUSTOM_LIMITS, resolveView } from '@/canvas';
+import { CAPTURE_RATIOS, CUSTOM_LIMITS, RESOLUTIONS, exportScale, resolvePages } from '@/canvas';
 import { useFitScale } from './CanvasView';
 import { IconArrowLeft, IconDownload } from './icons';
 
+const FORMATS = [
+  { id: 'png', label: 'PNG', hint: '화면·발표용 무손실' },
+  { id: 'jpeg', label: 'JPG', hint: '가벼운 공유용' },
+  { id: 'pdf', label: 'PDF', hint: '보고서 제출·인쇄' },
+] as const;
+
 /**
- * 편집 UI 없이 결과물만 보여준다. 하단 바는 결과물 바깥에 있고 PNG에 포함되지 않는다(출력은 별도 Export Stage).
- * 출력 비율을 바꾸면 그 비율에 맞춰 자동으로 다시 배치한다. 편집 화면의 배치는 그대로 보존된다.
+ * Capture & Export Studio — 편집 UI 없이 결과물만 보여주고 비율·해상도·형식을 고른다.
+ * 출력 비율을 바꾸면 출력용 배치를 따로 만든다(편집 배치는 그대로). 들어가지 않으면 잘라내지 않고,
+ * 다른 비율이나 쪽 나누기를 제안한다 — 쪽 나누기는 사용자가 누를 때만 적용된다.
  */
 export function CaptureMode({ onExport, exporting }: { onExport: () => void; exporting: boolean }) {
   const project = useProjectStore((s) => s.project);
   const setCapture = useProjectStore((s) => s.setCapture);
-  const view = useMemo(() => resolveView(project, 'capture'), [project]);
+  const pages = useMemo(() => resolvePages(project), [project]);
+  const view = pages.views[0];
   const ref = useRef<HTMLDivElement>(null);
   const { width: W, height: H } = view.output;
-  const scale = useFitScale(ref, W, H, 32);
-  const overflow = view.layout.overflow;
-  const ratio = project.capture.ratio;
+  const n = pages.views.length;
+  const scale = useFitScale(ref, n > 1 ? W * Math.min(n, 2) + 24 : W, H, 32);
+  const overflow = pages.overflow;
+  const c = project.capture;
+  const ratio = c.ratio;
+  const format = c.format ?? 'png';
+  const k = exportScale(c, view.output);
+  const px = `${Math.round(W * k)} × ${Math.round(H * k)}`;
 
   return (
-    <div className="ds-capture" role="dialog" aria-label="캡처 모드" data-testid="capture-mode">
+    <div className="ds-capture" role="dialog" aria-label="캡처 · 내보내기" data-testid="capture-mode">
       <div className="frame" ref={ref}>
-        <div className="ds-sheet" style={{ width: W * scale, height: H * scale }} data-testid="capture-sheet" data-output={`${W}x${H}`}>
-          <div className="ds-sheet-scale" style={{ width: W, height: H, transform: `scale(${scale})` }}>
-            <DashboardRenderer project={project} view={view} mode="capture" />
-          </div>
+        <div className={`pages${n > 1 ? ' multi' : ''}`}>
+          {pages.views.map((v, i) => (
+            <figure key={i} className="page">
+              <div className="ds-sheet" style={{ width: W * scale, height: H * scale }} data-testid={i === 0 ? 'capture-sheet' : `capture-sheet-${i + 1}`} data-output={`${W}x${H}`}>
+                <div className="ds-sheet-scale" style={{ width: W, height: H, transform: `scale(${scale})` }}>
+                  <DashboardRenderer project={project} view={v} mode="capture" page={n > 1 ? { index: i + 1, total: n } : null} />
+                </div>
+              </div>
+              {n > 1 ? (
+                <figcaption>
+                  {i + 1} / {n}쪽
+                </figcaption>
+              ) : null}
+            </figure>
+          ))}
         </div>
       </div>
       <div className="bar">
-        <button className="ds-btn" onClick={() => useProjectStore.getState().setCaptureMode(false)} data-testid="exit-capture">
-          <IconArrowLeft /> 편집으로 돌아가기 <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>Esc</span>
+        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().setCaptureMode(false)} data-testid="exit-capture" title="편집으로 돌아가기 (Esc)">
+          <IconArrowLeft /> 편집
         </button>
-        <div className="ratios" role="radiogroup" aria-label="출력 비율">
-          {CAPTURE_RATIOS.map((r) => (
-            <button
-              key={r.id}
-              role="radio"
-              aria-checked={ratio === r.id}
-              className={ratio === r.id ? 'on' : undefined}
-              onClick={() => setCapture({ ratio: r.id })}
-              data-testid={`ratio-${r.id}`}
-            >
-              {r.label}
-            </button>
-          ))}
-          {ratio === 'custom' ? (
-            <span className="custom">
-              {(['width', 'height'] as const).map((k) => (
+        <div className="opt">
+          <span>비율</span>
+          <div className="ratios" role="radiogroup" aria-label="출력 비율">
+            {CAPTURE_RATIOS.map((r) => (
+              <button key={r.id} role="radio" aria-checked={ratio === r.id} className={ratio === r.id ? 'on' : undefined} onClick={() => setCapture({ ratio: r.id, split: false })} data-testid={`ratio-${r.id}`}>
+                {r.id === 'canvas' ? '편집 화면' : r.label}
+              </button>
+            ))}
+            {ratio === 'custom' ? (
+              <span className="custom">
+                {(['width', 'height'] as const).map((key) => (
+                  <input
+                    key={key}
+                    type="number"
+                    min={CUSTOM_LIMITS.min}
+                    max={CUSTOM_LIMITS.max}
+                    step={10}
+                    aria-label={key === 'width' ? '가로(px)' : '세로(px)'}
+                    defaultValue={c.custom[key]}
+                    onBlur={(e) => setCapture({ custom: { ...c.custom, [key]: Number(e.target.value) } })}
+                    onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                    data-testid={`custom-${key}`}
+                  />
+                ))}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <div className="opt">
+          <span>해상도</span>
+          <div className="ratios" role="radiogroup" aria-label="출력 해상도">
+            {RESOLUTIONS.map((r) => (
+              <button key={r.id} role="radio" title={r.hint} aria-checked={(c.resolution ?? 'base') === r.id} className={(c.resolution ?? 'base') === r.id ? 'on' : undefined} onClick={() => setCapture({ resolution: r.id })} data-testid={`res-${r.id}`}>
+                {r.label}
+              </button>
+            ))}
+            {c.resolution === 'custom' ? (
+              <span className="custom">
                 <input
-                  key={k}
                   type="number"
-                  min={CUSTOM_LIMITS.min}
-                  max={CUSTOM_LIMITS.max}
+                  min={800}
+                  max={8000}
                   step={10}
-                  aria-label={k === 'width' ? '가로(px)' : '세로(px)'}
-                  defaultValue={project.capture.custom[k]}
-                  onBlur={(e) => setCapture({ custom: { ...project.capture.custom, [k]: Number(e.target.value) } })}
+                  aria-label="긴 변(px)"
+                  defaultValue={c.customLong ?? 3840}
+                  onBlur={(e) => setCapture({ customLong: Math.min(8000, Math.max(800, Number(e.target.value) || 3840)) })}
                   onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                  data-testid={`custom-${k}`}
+                  data-testid="res-custom-long"
                 />
-              ))}
-            </span>
-          ) : null}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <div className="opt">
+          <span>형식</span>
+          <div className="ratios" role="radiogroup" aria-label="파일 형식">
+            {FORMATS.map((f) => (
+              <button key={f.id} role="radio" title={f.hint} aria-checked={format === f.id} className={format === f.id ? 'on' : undefined} onClick={() => setCapture({ format: f.id })} data-testid={`fmt-${f.id}`}>
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
         <span className="spec" data-testid="capture-spec">
-          {W} × {H} px · PNG{view.layout.usedFallback ? ' · 압축 밀도' : ''}
-          {overflow.length ? <b style={{ color: 'var(--danger)' }}> · {overflow.length}개 위젯이 이 비율에 들어가지 않음</b> : null}
+          {px} px · {format === 'jpeg' ? 'JPG' : format.toUpperCase()}
+          {n > 1 ? ` · ${n}쪽` : ''}
+          {view.layout.usedFallback ? ' · 압축 밀도' : ''}
         </span>
+        {overflow.length ? (
+          <span className="warn" role="alert" data-testid="capture-overflow">
+            {overflow.length}개 위젯이 이 비율에 들어가지 않습니다 — 다른 비율을 고르거나
+            {pages.splitPossible ? (
+              <button onClick={() => setCapture({ split: true })} data-testid="capture-split">
+                {pages.splitPossible}쪽으로 나누기
+              </button>
+            ) : (
+              ' 위젯을 줄이세요'
+            )}
+          </span>
+        ) : c.split && n > 1 ? (
+          <button className="ds-btn ghost" onClick={() => setCapture({ split: false })} data-testid="capture-unsplit">
+            쪽 나누기 해제
+          </button>
+        ) : null}
         <button className="ds-btn primary" onClick={onExport} disabled={exporting || overflow.length > 0} data-testid="capture-download">
-          <IconDownload /> {exporting ? '출력 중…' : 'PNG 다운로드'}
+          <IconDownload /> {exporting ? '출력 중…' : `${format === 'jpeg' ? 'JPG' : format.toUpperCase()} 다운로드`}
         </button>
       </div>
     </div>

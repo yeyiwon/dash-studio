@@ -7,7 +7,7 @@ import { AGGREGATES, BINDABLE, MULTI_Y, crowdedness, groupRows, sourceFromWidget
 import { Field } from './fields';
 
 /** 연결되면 소스에서 계산되어 직접 입력을 숨기는 필드 */
-export const BOUND_FIELDS = new Set(['value', 'previous', 'series', 'segments', 'matrix', 'table', 'kind', 'percent', 'current']);
+export const BOUND_FIELDS = new Set(['items', 'value', 'previous', 'series', 'segments', 'matrix', 'table', 'kind', 'percent', 'current']);
 
 const OPS: { id: DataFilter['op']; label: string }[] = [
   { id: 'eq', label: '같음' },
@@ -34,12 +34,12 @@ export function BindingPanel({ widget, width }: { widget: WidgetInstance; width:
       const s = sourceFromWidget(widget);
       if (!s) return openDataStudio();
       upsertSource(s);
-      return setBinding(widget.id, { sourceId: s.id, x: s.columns[0].key, y: s.columns.slice(1, multi ? undefined : 2).map((c) => c.key), agg: 'sum' });
+      return setBinding(widget.id, { sourceId: s.id, x: s.columns[0].key, y: s.columns.slice(1, multi || widget.type === 'variance' ? undefined : 2).map((c) => c.key), agg: 'sum' });
     }
     const s = sources.find((x) => x.id === sourceId)!;
     const text = s.columns.find((c) => c.type === 'text' || c.type === 'date');
     const nums = s.columns.filter((c) => c.type !== 'text' && c.type !== 'date');
-    setBinding(widget.id, { sourceId, x: text?.key ?? null, y: (nums.length ? nums : s.columns).slice(0, multi ? 3 : 1).map((c) => c.key), agg: 'sum' });
+    setBinding(widget.id, { sourceId, x: text?.key ?? null, y: (nums.length ? nums : s.columns).slice(0, multi ? 3 : widget.type === 'variance' ? 2 : 1).map((c) => c.key), agg: 'sum' });
   };
 
   const crowd = b && src ? crowdedness(widget, sources, width) : null;
@@ -77,8 +77,21 @@ export function BindingPanel({ widget, width }: { widget: WidgetInstance; width:
               ))}
             </select>
           </Field>
-          <Field label={multi ? '값 (여러 개 = 계열)' : '값'}>
-            {multi ? (
+          <Field label={widget.type === 'variance' ? '실적 · 비교 값 열' : multi ? '값 (여러 개 = 계열)' : '값'}>
+            {widget.type === 'variance' ? (
+              <div className="ds-bind-grid">
+                {[0, 1].map((k) => (
+                  <select key={k} className="ds-input" aria-label={k ? '비교 값 열' : '실적 열'} value={b.y[k] ?? ''} onChange={(e) => set({ y: k ? [b.y[0], e.target.value] : [e.target.value, ...b.y.slice(1)] })} data-testid={`bind-v${k}`}>
+                    <option value="">{k ? '비교 값 없음' : '선택'}</option>
+                    {src.columns.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+              </div>
+            ) : multi ? (
               <div className="ds-bind-checks">
                 {src.columns
                   .filter((c) => c.key !== b.x)

@@ -33,6 +33,8 @@ export const LAYOUT_META: Record<WidgetType, LayoutMeta> = {
   line: { comfort: { w: 440, h: 270 }, floor: { w: 320, h: 220 }, aspect: [1.5, 3.6], weight: 2.5, priority: 24, family: 1 },
   stacked: { comfort: { w: 400, h: 280 }, floor: { w: 300, h: 230 }, aspect: [1, 2.8], weight: 2.3, priority: 21, family: 1 },
   heatmap: { comfort: { w: 420, h: 260 }, floor: { w: 320, h: 210 }, aspect: [1.2, 3.2], weight: 2.2, priority: 19, family: 1 },
+  variance: { comfort: { w: 460, h: 280 }, floor: { w: 340, h: 200 }, aspect: [1, 3.4], weight: 2.2, priority: 18, family: 1 },
+  insight: { comfort: { w: 360, h: 240 }, floor: { w: 260, h: 180 }, aspect: [0.8, 3.2], weight: 1.5, priority: 12, family: 3 },
   table: { comfort: { w: 420, h: 260 }, floor: { w: 320, h: 200 }, aspect: [1, 3.2], weight: 2.2, priority: 17, family: 1 },
   checklist: { comfort: { w: 300, h: 260 }, floor: { w: 240, h: 200 }, aspect: [0.6, 1.8], weight: 1.4, priority: 14, family: 3 },
   text: { comfort: { w: 280, h: 180 }, floor: { w: 220, h: 140 }, aspect: [0.8, 3.5], weight: 1.1, priority: 8, family: 3 },

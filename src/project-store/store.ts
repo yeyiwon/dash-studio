@@ -8,6 +8,8 @@ import { DEFAULT_STYLE } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
 import { boundWidget } from '@/data-engine';
+import { presetLayout, type PresetId } from '@/layout-engine/presets';
+import type { CollectionId, DashboardStyle } from '@/shared-types';
 
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 700;
@@ -68,6 +70,10 @@ interface StoreState extends UiState {
   removeSource(id: string): void;
   /** 위젯 연결 설정/해제. 해제하면 마지막 연결 값을 위젯 데이터로 보존한다 */
   setBinding(widgetId: string, binding: DataBinding | null, coalesceKey?: string): void;
+  /** 레이아웃 틀 적용. 위젯을 추가하지 않고, 고정·크기 고정이 있으면 적용하지 않는다. 적용 여부를 돌려준다 */
+  applyLayoutPreset(id: PresetId): boolean;
+  /** 테마 적용. overwrite면 개별 디자인을 지운다(디자인 고정 위젯 제외) */
+  applyTheme(style: Partial<DashboardStyle> & { collection: CollectionId }, overwrite: boolean): boolean;
   /** 다른 프로젝트로 전환 (기록 초기화) */
   openProject(project: Project): void;
   /** 데이터 스튜디오 열기 (소스 id 지정 가능) */
@@ -83,6 +89,8 @@ interface StoreState extends UiState {
   toggleInspector(): void;
   setZoom(z: number | 'fit'): void;
   setCaptureMode(on: boolean): void;
+  workspaceMode: boolean;
+  setWorkspaceMode(on: boolean): void;
 }
 
 function nextWidgetId(widgets: WidgetInstance[]): string {
@@ -135,6 +143,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
     inspectorOpen: true,
     zoom: 'fit',
     captureMode: false,
+    workspaceMode: false,
     tool: 'select',
     notice: null,
     notify(text) {
@@ -285,7 +294,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
       // 고정·크기 고정은 유지하고, 나머지는 처음부터 최적화
       const widgets = autoOrder(project.widgets).map((w) => ({ ...w, placement: { ...placementOf(w), span: null } }));
       const next = { ...project, widgets };
-      commit({ ...next, layout: editLayout(next, { prev: project.layout }) });
+      commit({ ...next, layout: editLayout(next, { prev: project.layout }), layoutPreset: null });
     },
 
     loadProject(next) {
@@ -399,8 +408,48 @@ export const useProjectStore = create<StoreState>((set, get) => {
       commit({ ...project, widgets }, coalesceKey);
     },
 
+    applyLayoutPreset(id) {
+      const { project } = get();
+      const fixed = project.widgets.filter((w) => w.placement?.pin || w.placement?.lockSize);
+      if (fixed.length) {
+        get().notify(`위치·크기를 고정한 위젯 ${fixed.length}개가 있어 틀을 적용하지 않았습니다. 고정을 풀거나 자동 배치를 사용하세요.`);
+        return false;
+      }
+      const r = presetLayout(project.widgets, id, editArea(project), project.layoutMode);
+      if (!r.layout) {
+        get().notify(r.reason ?? '이 틀을 적용할 수 없습니다.');
+        return false;
+      }
+      const at = new Map(r.layout.items.map((i) => [i.widgetId, i]));
+      // 틀이 정한 크기를 희망 크기로 기록 → 이후 간격 변경·국소 편집에서도 모양이 유지된다
+      const widgets = project.widgets.map((w) => {
+        const it = at.get(w.id)!;
+        return { ...w, placement: { ...placementOf(w), span: { w: it.w, h: it.h } } } as WidgetInstance;
+      });
+      commit({ ...project, widgets, layout: r.layout, layoutPreset: id });
+      return true;
+    },
+
+    applyTheme(style, overwrite) {
+      const { project } = get();
+      const cur = { ...DEFAULT_STYLE, ...project.dashboard.style };
+      const nextStyle = { ...cur, ...style };
+      let next: Project = { ...project, dashboard: { ...project.dashboard, style: nextStyle } };
+      if (overwrite) next = { ...next, widgets: next.widgets.map((w) => (w.style.locked ? w : ({ ...w, style: { ...w.style, design: undefined, material: undefined } } as WidgetInstance))) };
+      if (nextStyle.gap !== cur.gap || (nextStyle.canvas ?? 'hd') !== (cur.canvas ?? 'hd')) {
+        const re = withLayoutKeep(next);
+        if (!re) {
+          get().notify('이 테마의 간격으로는 지금 위젯이 모두 들어가지 않아 적용하지 않았습니다.');
+          return false;
+        }
+        next = re;
+      }
+      commit(next);
+      return true;
+    },
+
     openProject(p) {
-      set({ project: p, past: [], future: [], lastCommit: null, selectedId: null, captureMode: false, dataStudio: { open: false, sourceId: null } });
+      set({ project: p, past: [], future: [], lastCommit: null, selectedId: null, captureMode: false, workspaceMode: false, dataStudio: { open: false, sourceId: null } });
     },
 
     dataStudio: { open: false, sourceId: null },
@@ -444,6 +493,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
     toggleLibrary: () => set((s) => ({ libraryOpen: !s.libraryOpen })),
     toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
     setZoom: (z) => set({ zoom: z }),
+    setWorkspaceMode: (on) => set({ workspaceMode: on, selectedId: null }),
     setCaptureMode: (on) => set({ captureMode: on, selectedId: on ? get().selectedId : get().selectedId }),
   };
 });

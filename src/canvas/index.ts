@@ -5,6 +5,7 @@ import type { DashboardTheme } from '@/theme-engine';
 import type { GridFrame, LayoutArea, LayoutOptions } from '@/layout-engine';
 import type { Project } from '@/shared-types';
 import { computeLayout } from '@/layout-engine';
+import { presetLayout } from '@/layout-engine/presets';
 import { resolveTheme } from '@/theme-engine';
 
 export interface CanvasSize {
@@ -90,6 +91,60 @@ export function resolveView(project: Project, target: 'edit' | 'capture'): Rende
   if (canvas.width === theme.canvas.width && canvas.height === theme.canvas.height && !grown) {
     return { canvas, layout: project.layout, output: outputSize(theme, canvas, project.layout) };
   }
-  const layout = computeLayout(project.widgets, project.layoutMode, contentArea(theme, canvas), { allowGrow: false });
+  const layout = outputLayout(project, project.widgets, contentArea(theme, canvas));
   return { canvas, layout, output: outputSize(theme, canvas, layout) };
 }
+
+/** 출력 비율용 배치: 레이아웃 틀을 쓰는 프로젝트면 같은 틀로, 아니면 자동 배치. 편집 배치는 건드리지 않는다 */
+function outputLayout(project: Project, widgets: Project['widgets'], area: LayoutArea): LayoutResult {
+  if (project.layoutPreset && !widgets.some((w) => w.placement?.pin)) {
+    const r = presetLayout(widgets, project.layoutPreset, area, project.layoutMode);
+    if (r.layout) return r.layout;
+  }
+  return computeLayout(widgets, project.layoutMode, area, { allowGrow: false });
+}
+
+export const MAX_PAGES = 8;
+
+/**
+ * 출력 쪽 목록. 한 쪽에 모두 들어가면 1쪽.
+ * 들어가지 않고 사용자가 '쪽 나누기'를 승인했으면 순서대로 채워 여러 쪽으로 나눈다 (위젯을 줄이거나 자르지 않는다).
+ */
+export function resolvePages(project: Project): { views: RenderView[]; overflow: string[]; splitPossible: number } {
+  const base = resolveView(project, 'capture');
+  if (!base.layout.overflow.length) return { views: [base], overflow: [], splitPossible: 0 };
+  const theme = resolveTheme(project.dashboard);
+  const canvas = base.canvas;
+  const area = contentArea(theme, canvas);
+  const pages: Project['widgets'][] = [[]];
+  for (const w of project.widgets) {
+    const cur = pages[pages.length - 1];
+    const tryL = outputLayout(project, [...cur, w], area);
+    if (!tryL.overflow.length) cur.push(w);
+    else {
+      const alone = outputLayout(project, [w], area);
+      if (alone.overflow.length) return { views: [base], overflow: base.layout.overflow, splitPossible: 0 }; // 한 쪽에도 안 들어가는 위젯
+      pages.push([w]);
+    }
+  }
+  if (pages.length > MAX_PAGES) return { views: [base], overflow: base.layout.overflow, splitPossible: 0 };
+  if (!project.capture.split) return { views: [base], overflow: base.layout.overflow, splitPossible: pages.length };
+  const views = pages.map((ws) => {
+    const layout = outputLayout(project, ws, area);
+    return { canvas, layout, output: outputSize(theme, canvas, layout) };
+  });
+  return { views, overflow: [], splitPossible: pages.length };
+}
+
+/** 출력 해상도 배율 (긴 변 기준) */
+export function exportScale(s: CaptureSettings, output: CanvasSize): number {
+  const long = Math.max(output.width, output.height);
+  const target = s.resolution === '4k' ? 3840 : s.resolution === 'print' ? 3508 : s.resolution === 'custom' ? Math.min(8000, Math.max(800, s.customLong ?? 3840)) : long;
+  return target / long;
+}
+export const RESOLUTIONS: { id: NonNullable<CaptureSettings['resolution']>; label: string; hint: string }[] = [
+  { id: 'base', label: '기본', hint: 'Full HD 기준' },
+  { id: '4k', label: '4K', hint: '긴 변 3840px' },
+  { id: 'print', label: '인쇄 300DPI', hint: 'A4 기준 긴 변 3508px' },
+  { id: 'custom', label: '사용자 지정', hint: '긴 변 px' },
+];

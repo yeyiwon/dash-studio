@@ -30,7 +30,7 @@ export function WidgetFrame({
   const titleEl =
     f.titleStyle === 'index' ? (
       // Swiss Editorial: 두꺼운 괘선 + 두 자리 번호 + 자간 넓힌 제목
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, fontSize: f.titleSize, fontWeight: f.titleWeight, color: f.titleColor, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, fontSize: f.titleSize, fontWeight: f.titleWeight, color: f.titleColor, letterSpacing: '0.01em' }}>
         <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800 }}>{String(f.index).padStart(2, '0')}</span>
         <span style={{ width: 18, height: 1.5, background: f.titleColor, alignSelf: 'center', flex: 'none' }} />
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>

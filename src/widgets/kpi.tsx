@@ -1,7 +1,7 @@
 import { area, line, curveMonotoneX } from 'd3-shape';
 import { scaleLinear } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
-import { formatFull, formatShort, formatValue, percentChange } from './format';
+import { BASIS_LABEL, deltaOf, fmtDelta, formatFull, formatShort, formatValue, judge } from './format';
 import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
 
 /**
@@ -14,9 +14,15 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
   const ramp = theme.palette[widget.style.color];
   const unit = widget.style.currencyUnit;
   const f = formatValue(d.value, d.kind, unit, d.countSuffix);
-  const change = percentChange(d.value, d.previous);
-  const good = change === null ? null : d.polarity === 'up-good' ? change >= 0 : change <= 0;
-  const deltaColor = good === null ? theme.color.muted : good ? theme.color.positive : theme.color.negative;
+  // 퍼센트 지표는 %p, 나머지는 증감률. 이전 값이 없거나 0이면 표시하지 않는다(임의로 만들지 않음)
+  const dl = deltaOf(d.value, d.previous, d.kind);
+  const change = dl ? dl.amount : null;
+  const verdict = dl ? judge(dl.amount, d.polarity) : null;
+  const good = verdict === null ? null : verdict !== 'bad';
+  const deltaColor = verdict === null || verdict === 'flat' ? theme.color.muted : verdict === 'good' ? theme.color.positive : theme.color.negative;
+  const basis = BASIS_LABEL[d.basis ?? 'mom'];
+  // 색만으로 판단하지 않도록 말로도 표시
+  const verdictWord = verdict === 'good' ? '개선' : verdict === 'bad' ? '악화' : '보합';
   const bodyW = width - PAD * 2;
   const bodyH = height - PAD * 2 - TITLE_H;
   const density = densityOf(width, height);
@@ -39,7 +45,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
             gap: 5,
             padding: '3px 9px',
             borderRadius: 7,
-            background: good ? 'rgba(31,157,122,0.1)' : 'rgba(217,83,79,0.1)',
+            background: verdict === 'flat' ? 'rgba(120,124,140,0.1)' : good ? 'rgba(31,157,122,0.1)' : 'rgba(217,83,79,0.1)',
             color: deltaColor,
             fontWeight: 600,
           }}
@@ -47,9 +53,10 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
             <path d={change >= 0 ? 'M5 1L9.5 8.5H0.5Z' : 'M5 9L0.5 1.5H9.5Z'} fill={deltaColor} />
           </svg>
-          {Math.abs(change).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+          {fmtDelta(dl!)}
+          {density !== 'compact' ? <span style={{ fontWeight: 500, fontSize: 13, marginLeft: 2 }}>{verdictWord}</span> : null}
         </span>
-        {density !== 'compact' ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>전월 {formatFull(d.previous!, d.kind, unit, d.countSuffix)}</span> : null}
+        {density !== 'compact' ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{basis} {formatFull(d.previous!, d.kind, unit, d.countSuffix)}</span> : null}
       </div>
     );
 
@@ -65,7 +72,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
             </svg>
             <span style={{ fontSize: size, fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking }}>
               {Math.abs(change).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-              <span style={{ fontSize: '0.45em', marginLeft: 3 }}>%</span>
+              <span style={{ fontSize: '0.45em', marginLeft: 3 }}>{dl!.unit}</span>
             </span>
           </div>
           <div style={{ display: 'flex', gap: 18, alignItems: 'baseline', fontSize: 15, color: theme.color.muted, flexWrap: 'wrap' }}>
@@ -73,7 +80,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
               이번 <b style={{ color: theme.color.ink, fontWeight: 650 }}>{formatShort(d.value, d.kind, unit, d.countSuffix)}</b>
             </span>
             <span>
-              이전 <b style={{ color: theme.color.inkSoft, fontWeight: 500 }}>{formatShort(d.previous!, d.kind, unit, d.countSuffix)}</b>
+              {basis} <b style={{ color: theme.color.inkSoft, fontWeight: 500 }}>{formatShort(d.previous!, d.kind, unit, d.countSuffix)}</b>
             </span>
           </div>
         </div>
@@ -87,7 +94,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
     const rowH = Math.max(14, Math.min(30, bodyH * 0.12));
     const rows: [string, number, boolean][] = [
       ['이번', d.value, true],
-      ['이전', d.previous, false],
+      [basis, d.previous, false],
     ];
     const cmpSize = Math.max(28, Math.min(bodyH * 0.34, fitByWidth, 96));
     return (

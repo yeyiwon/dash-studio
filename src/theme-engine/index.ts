@@ -187,3 +187,18 @@ export function resolveTheme(meta: Pick<DashboardMeta, 'themeId' | 'style'>): Da
     canvasDark: dark,
   };
 }
+
+/** 전체 테마: 캔버스 스타일 + 기본 컬렉션. 레이아웃 틀과 독립적으로 조합한다 */
+export const DESIGN_THEMES: { id: string; label: string; description: string; style: DashboardStyle }[] = [
+  { id: 'pearl', label: 'Pearl Intelligence', description: '진주광 표면, 가는 숫자 — 프리미엄 업무 공간', style: { background: 'aurora', radius: 28, gap: 24, numberStyle: 'light', collection: 'pearl' } },
+  { id: 'monochrome', label: 'Monochrome Precision', description: '흰 바탕, 괘선과 번호 — 흑백 인쇄에도 또렷', style: { background: 'white', radius: 2, gap: 16, numberStyle: 'bold', collection: 'swiss' } },
+  { id: 'editorial', label: 'Editorial Paper', description: '종이 질감, 굵은 숫자 — 공식 보고서', style: { background: 'paper', radius: 6, gap: 18, numberStyle: 'bold', collection: 'swiss' } },
+  { id: 'chromatic', label: 'Chromatic Bento', description: '강조색 면과 큰 숫자 — 성과 공유', style: { background: 'paper', radius: 32, gap: 20, numberStyle: 'bold', collection: 'chromatic' } },
+  { id: 'command', label: 'Command Center', description: '어두운 화면, 선명한 신호색 — 상황판', style: { background: 'night', radius: 20, gap: 18, numberStyle: 'light', collection: 'orbital' } },
+];
+
+export const DENSITIES: { id: string; label: string; gap: number; hint: string }[] = [
+  { id: 'airy', label: '여유', gap: 32, hint: '발표·인쇄' },
+  { id: 'standard', label: '표준', gap: 24, hint: '일반 보고' },
+  { id: 'dense', label: '밀집', gap: 14, hint: '많은 정보' },
+];
