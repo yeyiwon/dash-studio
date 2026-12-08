@@ -6,7 +6,7 @@ import { WIDGET_REGISTRY } from '@/widgets/registry';
 import { DEFAULT_STYLE } from '@/theme-engine';
 import { demoProject } from './demo';
 
-type Seed = { type: WidgetType; variant?: string; title?: string; importance?: 1 | 2 | 3; data?: Record<string, unknown>; color?: WidgetInstance['style']['color']; design?: CollectionId; material?: MaterialId; size?: 'auto' | 'small' | 'medium' | 'large' | 'wide' | 'tall' };
+type Seed = { unit?: WidgetInstance['style']['currencyUnit']; type: WidgetType; variant?: string; title?: string; importance?: 1 | 2 | 3; data?: Record<string, unknown>; color?: WidgetInstance['style']['color']; design?: CollectionId; material?: MaterialId; size?: 'auto' | 'small' | 'medium' | 'large' | 'wide' | 'tall' };
 
 function build(id: string, name: string, dashboard: Omit<DashboardMeta, 'themeId'>, seeds: Seed[], style: DashboardStyle = DEFAULT_STYLE): Project {
   const widgets = seeds.map((s, i) => {
@@ -19,7 +19,7 @@ function build(id: string, name: string, dashboard: Omit<DashboardMeta, 'themeId
       variant: s.variant ?? base.variant,
       title: s.title ?? base.title,
       data: { ...base.data, ...s.data },
-      style: { ...base.style, ...(s.color ? { color: s.color } : {}), ...(s.design ? { design: s.design } : {}), ...(s.material ? { material: s.material } : {}) },
+      style: { ...base.style, ...(s.unit ? { currencyUnit: s.unit } : {}), ...(s.color ? { color: s.color } : {}), ...(s.design ? { design: s.design } : {}), ...(s.material ? { material: s.material } : {}) },
       placement: { size: s.size ?? 'auto' },
     } as WidgetInstance;
   });
@@ -141,6 +141,60 @@ export const TEMPLATES: { id: string; label: string; description: string; group?
           ] as const
         ).map(([variant, design, color]) => ({ type: 'progress' as const, variant, design, color, title: { segradial: 'Segmented Radial', orbit: 'Orbital Rings', track: 'Capsule Track', big: 'Editorial Type', liquid: 'Liquid Fill', dots: 'Dot Matrix', semi: 'Radial Gauge', steps: 'Modular Blocks', minimal: 'Minimal Line' }[variant], data: { current: 72, target: 100, unitLabel: '' } })),
         { background: 'mist', radius: 26, gap: 20, numberStyle: 'semibold', collection: 'pearl' },
+      ),
+  },
+  {
+    id: 'chart-designs',
+    label: '곡선·막대 그래프 견본',
+    group: '디자인 비교',
+    description: '같은 월별 매출 데이터를 8가지 그래픽 구조로',
+    make: () => {
+      const months = ['6월', '7월', '8월', '9월', '10월', '11월'];
+      const vals = [1_190_000_000, 1_150_000_000, 1_210_000_000, 1_260_000_000, 1_200_000_000, 1_280_000_000];
+      const series = months.map((label, i) => ({ label, value: vals[i] }));
+      const prev = [1_050_000_000, 1_080_000_000, 1_100_000_000, 1_120_000_000, 1_150_000_000, 1_170_000_000];
+      const matrix = { columns: months, rows: [{ label: '올해', values: vals }, { label: '작년', values: prev }] };
+      const S = (type: 'area' | 'bar' | 'line', variant: string, title: string, design: CollectionId, color: WidgetInstance['style']['color'], data: Record<string, unknown>) => ({ type, variant, title, design, color, unit: 'hundredMillion' as const, data: { kind: 'currency', ...data } });
+      return build(
+        'chart-designs',
+        '그래프 디자인 견본',
+        { title: '같은 데이터, 여덟 가지 그래프', period: '월별 매출 · 2026', subtitle: 'CHART DESIGNS', showDemoBadge: true },
+        [
+          S('area', 'luminous', 'Luminous Spline', 'orbital', 'lime', { series }),
+          S('line', 'dual', 'Dual Comparison', 'pearl', 'ice', matrix),
+          S('area', 'precision', 'Precision Line', 'swiss', 'graphite', { series }),
+          S('line', 'layered', 'Layered Area', 'pearl', 'amethyst', matrix),
+          S('bar', 'highlight', 'Floating Highlight', 'chromatic', 'orange', { series }),
+          S('bar', 'dotbar', 'Dot Bar', 'pearl', 'teal', { series }),
+          S('bar', 'ranking', 'Ranking', 'swiss', 'ice', { series }),
+          S('area', 'spark', 'Minimal Sparkline', 'chromatic', 'yellow', { series }),
+        ],
+        { background: 'mist', radius: 26, gap: 20, numberStyle: 'semibold', collection: 'pearl' },
+      );
+    },
+  },
+  {
+    id: 'report-designs',
+    label: '원형·지표·보고 위젯 견본',
+    group: '디자인 비교',
+    description: '정밀 링 · 와플 · 방사 막대 · 목표 지표 · 워터폴 · 트리맵 · 콤보 · 상태',
+    make: () =>
+      build(
+        'report-designs',
+        '보고 위젯 견본',
+        { title: '보고 위젯 디자인', period: '2026년 11월', subtitle: 'REPORT WIDGETS', showDemoBadge: true },
+        [
+          { type: 'kpi', variant: 'target', title: 'Target Metric · 매출', design: 'pearl', color: 'ice', data: { basis: 'target', value: 1_280_000_000, previous: 1_200_000_000 }, unit: 'hundredMillion' },
+          { type: 'kpi', variant: 'stacked', title: 'Stacked Metric · 비용', design: 'swiss', color: 'graphite', data: { value: 920_000_000, previous: 960_000_000, polarity: 'down-good' }, unit: 'hundredMillion' },
+          { type: 'gauge', variant: 'precision', title: 'Precision Radial', design: 'chromatic', color: 'yellow', data: { percent: 88, caption: '예산 사용률' } },
+          { type: 'progress', variant: 'waffle', title: 'Waffle Progress', design: 'pearl', color: 'amethyst', data: { current: 78, target: 100, unitLabel: '%' } },
+          { type: 'waterfall', title: 'Waterfall', design: 'pearl', color: 'ice' },
+          { type: 'combo', title: 'Combo Chart', design: 'pearl', color: 'teal' },
+          { type: 'treemap', title: 'Treemap', design: 'pearl' },
+          { type: 'donut', variant: 'radial', title: 'Radial Bars', design: 'orbital', color: 'lime' },
+          { type: 'status', title: 'Status Summary', design: 'swiss', color: 'graphite' },
+        ],
+        { background: 'mist', radius: 24, gap: 18, numberStyle: 'semibold', collection: 'pearl' },
       ),
   },
 ];

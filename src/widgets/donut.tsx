@@ -29,7 +29,7 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
         <div key={i} style={{ display: 'grid', gridTemplateColumns: '10px 1fr auto auto', alignItems: 'center', columnGap: 10, fontSize }}>
           <span style={{ width: 10, height: 10, borderRadius: 3, background: colors[i % colors.length] }} />
           <span style={{ color: theme.color.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.label}</span>
-          <span style={{ color: theme.color.muted }}>{formatShort(s.value, d.kind, unit, d.countSuffix)}</span>
+          <span style={{ color: theme.color.muted, whiteSpace: 'nowrap' }}>{formatShort(s.value, d.kind, unit, d.countSuffix)}</span>
           <span style={{ color: theme.color.ink, fontWeight: 600, minWidth: 46, textAlign: 'right' }}>{pct(s.value)}%</span>
         </div>
       ))}
@@ -39,6 +39,47 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
   const pieGen = pie<SeriesPoint>().value((s) => s.value).sort(null);
 
   // 비율 막대: 하나의 100% 막대를 구성비대로 나눈다 (가로 길이 = 비율)
+  // ── radial: 항목마다 한 줄의 원호. 원호 각도 = 전체 대비 비율 × 360° (큰 항목이 바깥) ──
+  if (widget.variant === 'radial') {
+    const sorted = segs.map((sg, i) => ({ sg, i })).sort((a, b) => b.sg.value - a.sg.value);
+    const legendW = bodyW > bodyH * 1.25 ? Math.min(bodyW * 0.42, 260) : 0;
+    const size = Math.min(bodyW - legendW - (legendW ? 20 : 0), bodyH);
+    const cx = size / 2;
+    const cy = size / 2;
+    const n = sorted.length;
+    const outer = size / 2 - 2;
+    const inner = outer * 0.3;
+    const ringW = (outer - inner) / n;
+    const sw = ringW * 0.62;
+    const ring = (k: number) => outer - k * ringW - ringW / 2;
+    const q = (v: number) => Math.round(v * 100) / 100;
+    const arcD = (r: number, frac: number) => {
+      const a0 = -Math.PI / 2;
+      const a1 = a0 + Math.min(frac, 0.9999) * Math.PI * 2;
+      const large = frac > 0.5 ? 1 : 0;
+      return `M${q(cx + r * Math.cos(a0))} ${q(cy + r * Math.sin(a0))}A${q(r)} ${q(r)} 0 ${large} 1 ${q(cx + r * Math.cos(a1))} ${q(cy + r * Math.sin(a1))}`;
+    };
+    return (
+      <WidgetFrame theme={theme} title={widget.title} aside={aside}>
+        <div style={{ position: 'absolute', inset: '6px 0 0 0', display: 'flex', alignItems: 'center', gap: 20 }}>
+          <svg width={size} height={size} style={{ flex: 'none', ...tabular }}>
+            {sorted.map(({ sg, i }, k) => (
+              <g key={k}>
+                <circle cx={cx} cy={cy} r={ring(k)} fill="none" stroke={theme.color.track} strokeWidth={sw} />
+                <path d={arcD(ring(k), sg.value / total)} fill="none" stroke={colors[i % colors.length]} strokeWidth={sw} strokeLinecap={sw > 6 ? 'round' : 'butt'} />
+              </g>
+            ))}
+            <text x={cx} y={cy + 5} textAnchor="middle" fontSize={Math.max(12, inner * 0.42)} fontWeight={700} fill={theme.color.ink}>
+              {totalF.number}
+              {totalF.suffix}
+            </text>
+          </svg>
+          {legendW ? <div style={{ flex: 1, minWidth: 0 }}>{legend(1, 10, 14)}</div> : null}
+        </div>
+      </WidgetFrame>
+    );
+  }
+
   if (widget.variant === 'stackbar') {
     const barH = Math.max(18, Math.min(54, bodyH * 0.2));
     let acc = 0;

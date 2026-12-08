@@ -21,9 +21,9 @@ export const AGGREGATES: { id: Aggregate; label: string }[] = [
 ];
 
 /** 데이터를 연결할 수 있는 위젯. 시계·메모·이미지·체크리스트 등은 각자의 데이터 구조를 유지한다 */
-export const BINDABLE: WidgetType[] = ['variance', 'kpi', 'area', 'bar', 'line', 'stacked', 'heatmap', 'donut', 'gauge', 'progress', 'table'];
+export const BINDABLE: WidgetType[] = ['treemap', 'waterfall', 'combo', 'variance', 'kpi', 'area', 'bar', 'line', 'stacked', 'heatmap', 'donut', 'gauge', 'progress', 'table'];
 /** 여러 값 열(계열)을 쓰는 위젯 */
-export const MULTI_Y: WidgetType[] = ['line', 'stacked', 'heatmap', 'table'];
+export const MULTI_Y: WidgetType[] = ['combo', 'line', 'stacked', 'heatmap', 'table'];
 
 export const newId = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
 
@@ -290,6 +290,13 @@ export function resolveData(w: WidgetInstance, sources: DataSource[] | undefined
       const single = g.labels.length <= 1;
       return { ...base, kind, value: r(vals[vals.length - 1] ?? 0), previous: single ? null : r(vals[vals.length - 2]), series: single ? [] : pts() };
     }
+    case 'treemap':
+      return { ...base, kind, series: pts() };
+    case 'waterfall':
+      // 각 행 = 증감. 합계 항목은 편집기에서 추가한다 (연결 데이터에는 끝에 합계를 붙인다)
+      return { ...base, kind, items: [...pts().map((p) => ({ label: p.label, value: p.value })), { label: '합계', value: 0, total: true }] };
+    case 'combo':
+      return { ...base, kind, lineKind: kindOf(g.yColumns[1]), columns: g.labels.map(shortLabel), rows: g.yColumns.map((c, k) => ({ label: c.name, values: g.series[k].map(r) })) };
     case 'area':
     case 'bar':
       return { ...base, kind, series: pts() };

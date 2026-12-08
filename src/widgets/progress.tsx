@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { WidgetInstance } from '@/shared-types';
 import { PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
 
@@ -7,6 +8,7 @@ import { PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps }
  * 크기에 따라 compact는 핵심 값만, regular 이상은 남은 양·목표를 함께 보여준다.
  */
 export function ProgressWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'progress'>>) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const d = widget.data;
   const ramp = theme.palette[widget.style.color];
   const bodyW = width - PAD * 2;
@@ -196,6 +198,43 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
     );
   }
 
+  // ── Waffle: 10×10 정사각 칸 (1칸 = 1%), 마지막 칸은 남은 비율만큼 가로로 채운다 ──
+  if (widget.variant === 'waffle') {
+    const headH = density === 'compact' ? 0 : 58;
+    const side = bodyW > bodyH * 1.6 ? Math.min(bodyW * 0.5, bodyH) : Math.min(bodyW, bodyH - headH);
+    const gap = Math.max(2, side * 0.018);
+    const cell = (side - gap * 9) / 10;
+    const filled = shown * 100;
+    const wide = bodyW > bodyH * 1.6;
+    return (
+      <WidgetFrame theme={theme} title={widget.title}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: wide ? 'row-reverse' : 'column', justifyContent: wide ? 'space-between' : 'flex-end', alignItems: wide ? 'flex-end' : 'stretch', gap: 12 }}>
+          {headH ? (
+            <div style={{ display: 'grid', gap: 4, alignContent: 'end', ...tabular }}>
+              <span style={{ fontSize: Math.min(48, Math.max(28, bodyH * 0.2)), fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink, lineHeight: 1 }}>{pctText}</span>
+              <span style={{ fontSize: 14, color: theme.color.muted }}>
+                {fmt(d.current)} / {fmt(d.target)} {d.unitLabel} · {status}
+              </span>
+            </div>
+          ) : null}
+          <svg width={side} height={side} aria-label={`100칸 중 ${filled.toFixed(1)}칸`}>
+            {Array.from({ length: 100 }, (_, i) => {
+              const cx = (i % 10) * (cell + gap);
+              const cy = (9 - Math.floor(i / 10)) * (cell + gap);
+              const part = Math.min(1, Math.max(0, filled - i));
+              return (
+                <g key={i}>
+                  <rect x={cx} y={cy} width={cell} height={cell} rx={cell * 0.22} fill={theme.color.track} />
+                  {part > 0 ? <rect x={cx} y={cy} width={cell * part} height={cell} rx={cell * 0.22} fill={ramp.solid} opacity={0.55 + 0.45 * (Math.floor(i / 10) / 9)} /> : null}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </WidgetFrame>
+    );
+  }
+
   // ── Minimal Line: 가는 선 하나와 위치 표시, 숫자는 작게 ──
   if (widget.variant === 'minimal') {
     return column(
@@ -292,8 +331,8 @@ export function ProgressWidget({ widget, width, height, theme }: WidgetRenderPro
       }
       return `${p} L${cw} ${chh} L0 ${chh} Z`;
     };
-    const gid = `liq-${widget.id}`;
-    const cid = `liqc-${widget.id}`;
+    const gid = `liq${uid}`;
+    const cid = `liqc${uid}`;
     const tank = (
       <div style={{ position: 'relative', width: cw, height: chh, flex: 'none' }}>
         <svg width={cw} height={chh}>

@@ -129,3 +129,14 @@ interface WidgetDefinition<T> {
 - **Workspace Mode**: 같은 상태·렌더러. 위젯을 누르면 실제 값 표(연결 데이터 포함), 체크리스트·메모 수정, 일정 목록, 데이터 갱신(Data Studio), 전체 화면, 캡처로 이동.
 - **Capture & Export Studio**: 비율(편집 화면·16:9·4:3·1:1·4:5·A4 가로/세로·사용자) × 해상도(기본·4K·인쇄 300DPI·사용자 긴 변) × 형식(PNG·JPG·PDF). 출력 비율용 배치는 따로 계산(틀을 쓰는 프로젝트는 같은 틀). 들어가지 않으면 잘라내지 않고 다른 비율 또는 쪽 나누기 제안 — 사용자가 누를 때만 적용(최대 8쪽). PDF는 브라우저에서 직접 작성(쪽마다 JPEG 이미지, A4는 A4 용지 크기).
 - **보고서 정보**: 회사명·로고·작성일·데이터 기준일·단위·출처·주석·기밀 표시·페이지 번호·브랜드 숨기기. 모두 선택 사항, 비우면 표시 안 함.
+
+## Phase 05.1 — Graphic Design Refinement
+
+- **곡선·영역** (area): Luminous Spline(그라데이션 선·발광·최고점 말풍선·평균 기준선) · Precision Line(데이터 범위 축, 지점별 값·세로 기준선, 최고/최저) · Dot & Line · Minimal Sparkline(큰 숫자 + 최저/최고) + 기존. 선(line): Dual Comparison(주 계열 발광·영역·차이 띠, 비교 계열 점선) · Layered Area(겹친 그라데이션, 끝 값 라벨). 곡선은 monotone 보간만 사용(값 밖으로 튀지 않음). 영역을 칠하는 그래프는 0 기준, 선만 그리는 Precision·Dot은 축 라벨을 명시한 데이터 범위 축.
+- **막대**: Capsule Track · Floating Highlight(최고·최신 강조 + 평균선) · Segmented(맨 위 칸을 남은 높이만큼 → 전체 높이 = 값) · Dot Bar(점 1개 = 단위, 마지막 점 면적 = 나머지 비율) · Ranking(정렬·순위·비중) + 기존.
+- **원형·진행**: Precision Radial(100칸 = 1%, 남은 %p) · Waffle(10×10, 마지막 칸 부분 채움) · Radial Bars(원호 각도 = 비율×360°) + 기존 Segmented Arc·Orbital·Semi·Dot Matrix·Liquid·Modular.
+- **KPI**: Target Metric(비교 값 눈금·달성률) · Stacked Metric(비교·차이·증감 정렬, 높이에 맞춰 줄 생략) + 기존.
+- **새 위젯**: Waterfall(누적 계산, 합계 자동) · Treemap(squarified, 면적=비율) · Combo(막대 왼쪽 축 + 선 오른쪽 축, 범례에 축 표기) · Status Summary(정상·주의·위험·중지, 모양+글자). 위젯 유형 22종.
+- **디자인 선택**: 인스펙터의 ‘그래프 디자인’에서 같은 위젯·같은 데이터로 모든 Variant를 실제 렌더 미리보기.
+- **편집 도구**: 맥락 도구막대를 한 그룹으로 정리(버튼 36px, 아이콘 18px·선 1.6, 삭제는 구분선 뒤 같은 크기·빨간 아이콘, 실제 폭을 재서 캔버스 경계 안으로 보정, 터치 42px). 뒤로가기는 작은 꺾쇠(36px), 실행 취소/다시 실행은 감기는 화살표로 구분. Capture 하단: 복귀 · 출력 비율/해상도/파일 형식 · 사양/다운로드 세 영역, 좁은 화면에서 두 줄 + 가로 스크롤.
+- SVG gradient id는 렌더마다 고유(useId) — 미리보기와 캔버스가 같은 문서에 있어도 서로 간섭하지 않음.

@@ -6,11 +6,17 @@ import { TEMPLATES } from '@/project-store/templates';
 import { editArea } from '@/canvas';
 
 describe('layout presets', () => {
+  // 견본 템플릿(한 종류 위젯만 모은 것)은 틀이 거절할 수 있다 — 그때는 이유가 있어야 한다
+  const samples = new Set(TEMPLATES.filter((t) => t.id === 'chart-designs').map((t) => t.make().name));
   const projects = TEMPLATES.filter((t) => t.id !== 'blank').map((t) => t.make());
+  it('every template fits its own canvas without overflow', () => {
+    for (const p of projects) expect(p.layout.overflow, p.name).toEqual([]);
+  });
   for (const p of [demoProject(), ...projects]) {
     for (const pr of LAYOUT_PRESETS) {
       it(`${p.name} × ${pr.label}: every widget placed once, no overlap, nothing added`, () => {
         const r = presetLayout(p.widgets, pr.id, editArea(p), p.layoutMode);
+        if (samples.has(p.name) && !r.layout) return expect(r.reason).toBeTruthy();
         expect(r.layout, r.reason).not.toBeNull();
         if (!r.layout) return;
         expect(r.layout.items.map((i) => i.widgetId).sort()).toEqual(p.widgets.map((w) => w.id).sort());

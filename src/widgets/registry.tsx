@@ -10,10 +10,11 @@ import { DonutWidget } from './donut';
 import { GaugeWidget } from './gauge';
 import { ProgressWidget } from './progress';
 import { InsightWidget, VarianceWidget } from './report';
+import { ComboWidget, StatusWidget, TreemapWidget, WaterfallWidget } from './business';
 import { HeatmapWidget, LineWidget, StackedWidget } from './matrix';
 import { CalendarWidget, ChecklistWidget, ClockWidget, ImageWidget, TableWidget, TextWidget, TimelineWidget } from './content';
 
-export type FieldKind = 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
+export type FieldKind = 'waterfall' | 'status' | 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
 
 export type WidgetCategory = '지표' | '차트' | '진행' | '생산성' | '시간' | '콘텐츠';
 export const WIDGET_CATEGORIES: WidgetCategory[] = ['지표', '차트', '진행', '생산성', '시간', '콘텐츠'];
@@ -59,7 +60,9 @@ const kpi: WidgetDefinition<'kpi'> = {
     { id: 'editorial', label: '에디토리얼' },
     { id: 'large', label: '큰 숫자' },
     { id: 'sparkline', label: '추이선' },
-    { id: 'comparison', label: '비교' },
+    { id: 'comparison', label: 'Comparison' },
+    { id: 'target', label: 'Target Metric' },
+    { id: 'stacked', label: 'Stacked Metric' },
     { id: 'delta', label: '증감 강조' },
   ],
   layout: LAYOUT_META.kpi,
@@ -114,6 +117,10 @@ const area: WidgetDefinition<'area'> = {
   keywords: ['area', '영역', '추이', '시계열', '라인'],
   variants: [
     { id: 'smooth', label: '부드러운 곡선' },
+    { id: 'luminous', label: 'Luminous Spline' },
+    { id: 'precision', label: 'Precision Line' },
+    { id: 'dotline', label: 'Dot & Line' },
+    { id: 'spark', label: 'Minimal Sparkline' },
     { id: 'linear', label: '직선 · 포인트' },
   ],
   layout: LAYOUT_META.area,
@@ -139,11 +146,14 @@ const bar: WidgetDefinition<'bar'> = {
   keywords: ['bar', '막대', '비교', 'column'],
   variants: [
     { id: 'vertical', label: '세로 막대' },
-    { id: 'pill', label: '캡슐' },
-    { id: 'segmented', label: '분절' },
-    { id: 'minimal', label: '미니멀' },
-    { id: 'lollipop', label: '롤리팝' },
+    { id: 'pill', label: 'Capsule Track' },
+    { id: 'highlight', label: 'Floating Highlight' },
+    { id: 'segmented', label: 'Segmented' },
+    { id: 'dotbar', label: 'Dot Bar' },
+    { id: 'ranking', label: 'Ranking' },
     { id: 'horizontal', label: '가로 막대' },
+    { id: 'lollipop', label: '롤리팝' },
+    { id: 'minimal', label: '미니멀' },
   ],
   layout: LAYOUT_META.bar,
   usesCurrency: true,
@@ -168,6 +178,7 @@ const donut: WidgetDefinition<'donut'> = {
   keywords: ['donut', '도넛', '비율', '구성', 'pie', '파이'],
   variants: [
     { id: 'ring', label: '클래식' },
+    { id: 'radial', label: 'Radial Bars' },
     { id: 'segmented', label: '분절' },
     { id: 'multi', label: '다중 링' },
     { id: 'stackbar', label: '비율 막대' },
@@ -202,7 +213,8 @@ const gauge: WidgetDefinition<'gauge'> = {
   description: '진행률을 분절형 게이지로',
   keywords: ['gauge', '게이지', '사용률', '진행률', '퍼센트'],
   variants: [
-    { id: 'arc', label: '원호' },
+    { id: 'arc', label: 'Segmented Arc' },
+    { id: 'precision', label: 'Precision Radial' },
     { id: 'blocks', label: '블록' },
     { id: 'semi', label: '반원 계기판' },
   ],
@@ -229,6 +241,7 @@ const progress: WidgetDefinition<'progress'> = {
     { id: 'big', label: 'Editorial Type' },
     { id: 'liquid', label: 'Liquid Fill' },
     { id: 'dots', label: 'Dot Matrix' },
+    { id: 'waffle', label: 'Waffle' },
     { id: 'semi', label: 'Radial Gauge' },
     { id: 'steps', label: 'Modular Blocks' },
     { id: 'minimal', label: 'Minimal Line' },
@@ -256,6 +269,8 @@ const lineDef: WidgetDefinition<'line'> = {
   keywords: ['line', '선', '추이', '비교', '트렌드'],
   variants: [
     { id: 'smooth', label: '곡선' },
+    { id: 'dual', label: 'Dual Comparison' },
+    { id: 'layered', label: 'Layered Area' },
     { id: 'linear', label: '각진 선' },
     { id: 'area', label: '영역' },
     { id: 'dot', label: '점' },
@@ -418,6 +433,151 @@ const insightDef: WidgetDefinition<'insight'> = {
     style: S('graphite'),
   }),
   Component: InsightWidget,
+};
+
+const waterfallDef: WidgetDefinition<'waterfall'> = {
+  type: 'waterfall',
+  label: 'Waterfall',
+  category: '차트',
+  description: '출발값에서 증감 요인을 거쳐 결과까지 (손익 다리)',
+  keywords: ['waterfall', '워터폴', '폭포', '손익', '증감 요인', 'bridge', '브리지'],
+  variants: [
+    { id: 'classic', label: 'Classic Bridge' },
+    { id: 'slim', label: 'Slim Capsule' },
+  ],
+  layout: LAYOUT_META.waterfall,
+  usesCurrency: true,
+  fields: [
+    { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS },
+    {
+      key: 'polarity',
+      label: '증가의 의미',
+      kind: 'select',
+      options: [
+        { value: 'up-good', label: '증가가 좋음 (매출·이익)' },
+        { value: 'down-good', label: '감소가 좋음 (비용)' },
+      ],
+    },
+    { key: 'items', label: '항목 · 증감 (합계는 자동 계산)', kind: 'waterfall' },
+  ],
+  create: () => ({
+    title: '매출에서 순이익까지',
+    variant: 'classic',
+    data: {
+      kind: 'currency',
+      polarity: 'up-good',
+      items: [
+        { label: '총매출', value: 1_280_000_000 },
+        { label: '반품', value: -96_000_000 },
+        { label: '매출원가', value: -540_000_000 },
+        { label: '매출총이익', value: 0, total: true },
+        { label: '판관비', value: -380_000_000 },
+        { label: '기타수익', value: 42_000_000 },
+        { label: '영업이익', value: 0, total: true },
+      ],
+    },
+    style: { color: 'ice', currencyUnit: 'hundredMillion' },
+  }),
+  Component: WaterfallWidget,
+};
+
+const treemapDef: WidgetDefinition<'treemap'> = {
+  type: 'treemap',
+  label: 'Treemap',
+  category: '차트',
+  description: '항목별 비중을 면적으로',
+  keywords: ['treemap', '트리맵', '비중', '구성', '점유율', 'share'],
+  variants: [
+    { id: 'blocks', label: 'Rounded Blocks' },
+    { id: 'mosaic', label: 'Mosaic' },
+    { id: 'mono', label: 'Monotone' },
+  ],
+  layout: LAYOUT_META.treemap,
+  usesCurrency: true,
+  fields: [
+    { key: 'kind', label: '값 형식', kind: 'select', options: KIND_OPTIONS },
+    { key: 'series', label: '항목', kind: 'series' },
+  ],
+  create: () => ({
+    title: '채널별 매출 비중',
+    variant: 'blocks',
+    data: {
+      kind: 'currency',
+      series: [
+        { label: '자사몰', value: 420_000_000 },
+        { label: '오픈마켓', value: 310_000_000 },
+        { label: '오프라인', value: 260_000_000 },
+        { label: '제휴', value: 120_000_000 },
+        { label: 'B2B', value: 90_000_000 },
+        { label: '기타', value: 40_000_000 },
+      ],
+    },
+    style: { color: 'ice', currencyUnit: 'hundredMillion' },
+  }),
+  Component: TreemapWidget,
+};
+
+const comboDef: WidgetDefinition<'combo'> = {
+  type: 'combo',
+  label: 'Combo Chart',
+  category: '차트',
+  description: '막대(왼쪽 축)와 선(오른쪽 축)을 함께 — 매출과 이익률 등',
+  keywords: ['combo', '콤보', '막대 선', '이중 축', 'dual axis', '이익률'],
+  variants: [
+    { id: 'smooth', label: 'Bar + Spline' },
+    { id: 'linear', label: 'Bar + Line' },
+  ],
+  layout: LAYOUT_META.combo,
+  usesCurrency: true,
+  fields: [
+    { key: 'kind', label: '막대 값 형식', kind: 'select', options: KIND_OPTIONS },
+    { key: 'lineKind', label: '선 값 형식', kind: 'select', options: KIND_OPTIONS },
+    { key: 'matrix', label: '1행 막대 · 2행 선', kind: 'matrix' },
+  ],
+  create: () => ({
+    title: '매출과 영업이익률',
+    variant: 'smooth',
+    data: {
+      kind: 'currency',
+      lineKind: 'percent',
+      columns: ['6월', '7월', '8월', '9월', '10월', '11월'],
+      rows: [
+        { label: '매출', values: [1_190_000_000, 1_150_000_000, 1_210_000_000, 1_260_000_000, 1_200_000_000, 1_280_000_000] },
+        { label: '영업이익률', values: [18.2, 16.9, 19.4, 21.0, 19.8, 22.4] },
+      ],
+    },
+    style: { color: 'ice', currencyUnit: 'hundredMillion' },
+  }),
+  Component: ComboWidget,
+};
+
+const statusDef: WidgetDefinition<'status'> = {
+  type: 'status',
+  label: 'Status Summary',
+  category: '지표',
+  description: '여러 항목의 정상·주의·위험 상태를 한눈에',
+  keywords: ['status', '상태', '현황', 'alert', '알림', '경고', '모니터링', 'health'],
+  variants: [
+    { id: 'grid', label: 'Status Tiles' },
+    { id: 'list', label: 'Alert List' },
+  ],
+  layout: LAYOUT_META.status,
+  usesCurrency: false,
+  fields: [{ key: 'items', label: '항목 (직접 입력)', kind: 'status' }],
+  create: () => ({
+    title: '운영 현황',
+    variant: 'grid',
+    data: {
+      items: [
+        { label: '현금 잔고', status: 'ok', value: '42.6억', note: '3개월 운영 가능' },
+        { label: '매출채권', status: 'warn', value: '18.4억', note: '90일 초과 2.1억' },
+        { label: '재고 회전', status: 'ok', value: '6.2회', note: '목표 6회' },
+        { label: '예산 집행', status: 'risk', value: '104%', note: '마케팅 초과' },
+      ],
+    },
+    style: S('graphite'),
+  }),
+  Component: StatusWidget,
 };
 
 const tableDef: WidgetDefinition<'table'> = {
@@ -647,6 +807,10 @@ export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   stacked: stackedDef,
   heatmap: heatmapDef,
   table: tableDef,
+  waterfall: waterfallDef,
+  treemap: treemapDef,
+  combo: comboDef,
+  status: statusDef,
   variance: varianceDef,
   insight: insightDef,
   checklist: checklistDef,
@@ -657,7 +821,7 @@ export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   image: imageDef,
 };
 
-export const WIDGET_ORDER: WidgetType[] = ['kpi', 'variance', 'line', 'area', 'bar', 'stacked', 'donut', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image'];
+export const WIDGET_ORDER: WidgetType[] = ['kpi', 'variance', 'status', 'line', 'area', 'bar', 'combo', 'waterfall', 'stacked', 'donut', 'treemap', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image'];
 
 export function getDefinition<T extends WidgetType>(type: T): WidgetDefinition<T> {
   return WIDGET_REGISTRY[type];

@@ -393,7 +393,7 @@ test('갤러리: 디자인과 크기를 미리 보고 추가한다', async ({ pa
   await page.click('[data-testid=gallery-add]');
   await expect(page.locator('[data-testid=gallery]')).toHaveCount(0);
   await expect(canvasWidgets(page)).toHaveCount(8);
-  await expect(page.locator('[data-testid=variant-ring]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-testid=variant-ring]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-testid=size-large]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-testid=ctx-size-large]')).toHaveAttribute('aria-checked', 'true');
   // 링 디자인이 실제로 그려진다 (원 2개: 트랙 + 진행)

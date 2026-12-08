@@ -10,8 +10,9 @@ import { boundWidget, groupRows } from '@/data-engine';
 import { getDefinition } from '@/widgets/registry';
 import { BASIS_LABEL, deltaOf, fmtDelta, formatFull } from '@/widgets/format';
 import { statusWord, varianceRows } from '@/widgets/report';
+import { waterfallBars } from '@/widgets/business';
 import { useFitScale } from './CanvasView';
-import { IconArrowLeft, IconClose } from './icons';
+import { IconChevronLeft, IconClose } from './icons';
 
 const NO_SOURCES: DataSource[] = [];
 
@@ -47,8 +48,8 @@ export function WorkspaceMode() {
   return (
     <div className="ds-work" role="dialog" aria-label="Workspace" data-testid="workspace-mode">
       <header className="ds-work-bar">
-        <button className="ds-btn ghost" onClick={() => st.setWorkspaceMode(false)} data-testid="exit-workspace" title="편집으로 돌아가기 (Esc)">
-          <IconArrowLeft /> 편집
+        <button className="ds-back" onClick={() => st.setWorkspaceMode(false)} data-testid="exit-workspace" title="편집으로 돌아가기 (Esc)">
+          <IconChevronLeft /> <span>편집</span>
         </button>
         <b className="title">{project.dashboard.title || project.name}</b>
         <span className="meta">{now.toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>
@@ -219,6 +220,21 @@ export function detailTable(w: WidgetInstance, fmt: (v: unknown) => string): { c
       ];
       return { columns: ['항목', '값'], rows: [...rows, ...((d.series as { label: string; value: number }[]) ?? []).map((p) => [p.label, fmt(p.value)])] };
     }
+    case 'treemap': {
+      const ss = d.series as { label: string; value: number }[];
+      const total = ss.reduce((a, s) => a + Math.max(0, s.value), 0);
+      return { columns: ['항목', '값', '비중'], rows: ss.map((s) => [s.label, fmt(s.value), total && s.value > 0 ? `${((s.value / total) * 100).toFixed(1)}%` : '—']) };
+    }
+    case 'waterfall':
+      return { columns: ['항목', '증감', '누적'], rows: waterfallBars(d.items as never).map((b) => [b.label, b.kind === 'total' ? '합계' : `${b.delta >= 0 ? '+' : '−'}${fmt(Math.abs(b.delta))}`, fmt(b.to)]) };
+    case 'combo': {
+      const cols = d.columns as string[];
+      const rs = d.rows as { label: string; values: number[] }[];
+      const lk = (d.lineKind as 'count') ?? 'count';
+      return { columns: ['', ...rs.map((r) => r.label)], rows: cols.map((c, i) => [c, fmt(rs[0]?.values[i]), rs[1] ? formatFull(rs[1].values[i], lk, w.style.currencyUnit) : '']) };
+    }
+    case 'status':
+      return { columns: ['항목', '값', '상태'], rows: (d.items as { label: string; value: string; status: string }[]).map((i) => [i.label, i.value, ({ ok: '정상', warn: '주의', risk: '위험', off: '중지' } as Record<string, string>)[i.status]]) };
     case 'area':
     case 'bar':
       return { columns: ['항목', '값'], rows: (d.series as { label: string; value: number }[]).map((p) => [p.label, fmt(p.value)]) };

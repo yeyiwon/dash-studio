@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import { TEMPLATES } from '@/project-store/templates';
 import type { LayoutMode } from '@/shared-types';
-import { IconCapture, IconDownload, IconPalette, IconPlay, IconTable, LogoMark } from './icons';
+import { IconChevronLeft, IconCapture, IconDownload, IconPalette, IconPlay, IconTable, LogoMark } from './icons';
 import { useWorkspace, createFrom } from '@/persistence/workspace';
 import { download, listTemplates, makeBackup, safeName, saveTemplate, uid, type TemplateRecord } from '@/persistence';
 
@@ -15,13 +15,13 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
 
   return (
     <header className="ds-top">
-      <button className="ds-brand" onClick={() => useWorkspace.getState().goStudio()} title="My Studio — 내 프로젝트" data-testid="go-studio">
-        <LogoMark />
-        <div style={{ display: 'grid', lineHeight: 1.15, textAlign: 'left' }}>
-          <b>DASH STUDIO</b>
-          <small className="hide-narrow">My Studio로</small>
-        </div>
+      <button className="ds-back icon" onClick={() => useWorkspace.getState().goStudio()} title="My Studio로 돌아가기" aria-label="My Studio로 돌아가기" data-testid="go-studio">
+        <IconChevronLeft />
       </button>
+      <div className="ds-brand">
+        <LogoMark />
+        <b className="hide-narrow">DASH STUDIO</b>
+      </div>
       <NewMenu />
       <ProjectMenu />
       <span className="ds-divider hide-narrow" />

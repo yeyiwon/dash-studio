@@ -56,6 +56,58 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
     );
   }
 
+  // precision: 정밀 눈금 링 — 100칸 눈금(1칸 = 1%), 경계 눈금은 남은 비율만큼만 길게. 10단위 큰 눈금과 숫자
+  if (widget.variant === 'precision') {
+    const N = 100;
+    const sweep = Math.PI * 1.5;
+    const start = Math.PI * 0.75;
+    const capH = 24;
+    const r1 = Math.max(40, Math.min(bodyW / 2 - 20, (bodyH - capH) / 1.72));
+    const cx = bodyW / 2;
+    const cy = r1 + 16;
+    const len = Math.max(12, r1 * 0.2);
+    const filled = (pct / 100) * N;
+    const q = (n: number) => Math.round(n * 100) / 100;
+    return (
+      <WidgetFrame theme={theme} title={widget.title}>
+        <svg width={bodyW} height={bodyH} style={{ position: 'absolute', left: 0, top: 0, ...tabular }}>
+          {Array.from({ length: N + 1 }, (_, i) => {
+            const a = start + (i / N) * sweep;
+            const major = i % 10 === 0;
+            const on = i < filled;
+            const part = clamp(filled - i, 0, 1);
+            const l = major ? len * 1.25 : len;
+            const r0 = r1 - (on ? l : l * 0.55);
+            return (
+              <g key={i}>
+                <line
+                  x1={q(cx + Math.cos(a) * r1)}
+                  y1={q(cy + Math.sin(a) * r1)}
+                  x2={q(cx + Math.cos(a) * r0)}
+                  y2={q(cy + Math.sin(a) * r0)}
+                  stroke={on ? ramp.solid : theme.color.track}
+                  strokeOpacity={on ? 0.35 + 0.65 * Math.max(part, i / N) : 1}
+                  strokeWidth={major ? 2.4 : 1.6}
+                  strokeLinecap="round"
+                />
+                {major && i % 50 === 0 ? (
+                  <text x={q(cx + Math.cos(a) * (r1 + 12))} y={q(cy + Math.sin(a) * (r1 + 12) + 4)} textAnchor="middle" fontSize={11.5} fill={theme.color.muted}>
+                    {i}
+                  </text>
+                ) : null}
+              </g>
+            );
+          })}
+        </svg>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: cy - r1 * 0.32, textAlign: 'center', ...tabular }}>
+          <div style={{ fontSize: Math.max(26, r1 * 0.46), fontWeight: Math.max(600, theme.numberWeight), letterSpacing: '-0.04em', color: theme.color.ink, lineHeight: 1 }}>{label}</div>
+          <div style={{ fontSize: 14, color: over ? theme.color.negative : theme.color.muted, marginTop: 8, fontWeight: over ? 600 : 400 }}>{over ? '100% 초과' : `남은 ${(100 - pct).toFixed(1)}%p`}</div>
+        </div>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, textAlign: 'center', fontSize: 14, color: theme.color.muted }}>{d.caption}</div>
+      </WidgetFrame>
+    );
+  }
+
   // semi: 반원형 계기판 — 눈금 + 바늘
   if (widget.variant === 'semi') {
     const capH = 40;

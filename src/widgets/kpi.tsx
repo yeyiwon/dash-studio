@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { area, line, curveMonotoneX } from 'd3-shape';
 import { scaleLinear } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
@@ -10,6 +11,7 @@ import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRe
  *  expanded: 숫자 위, 아래에 추이 그래프(에디토리얼=막대, 추이선=영역)와 기간 라벨
  */
 export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'kpi'>>) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const d = widget.data;
   const ramp = theme.palette[widget.style.color];
   const unit = widget.style.currencyUnit;
@@ -124,6 +126,79 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
     );
   }
 
+  const bigNum = (size: number) => (
+    <span style={{ fontSize: size, fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink, lineHeight: 1, whiteSpace: 'nowrap' }}>
+      {f.prefix ? <span style={{ fontSize: '0.42em', color: theme.color.muted, marginRight: 4 }}>{f.prefix}</span> : null}
+      {f.number}
+      {f.suffix ? <span style={{ fontSize: '0.4em', marginLeft: 2 }}>{f.suffix}</span> : null}
+    </span>
+  );
+
+  // Target Metric: 비교 값(목표·예산·전기) 대비 달성 정도. 막대 끝 눈금 = 비교 값, 넘으면 넘친 만큼 표시
+  if (widget.variant === 'target' && d.previous !== null && Number.isFinite(d.previous) && d.previous > 0 && d.value >= 0) {
+    const rate = (d.value / d.previous) * 100;
+    const scaleMax = Math.max(d.value, d.previous);
+    const tx = (d.previous / scaleMax) * 100;
+    const fw = (d.value / scaleMax) * 100;
+    const barH = Math.max(12, Math.min(22, bodyH * 0.1));
+    return (
+      <WidgetFrame theme={theme} title={widget.title} aside={`${basis} 대비`}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...tabular }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+            {bigNum(Math.max(30, Math.min(bodyH * 0.36, fitByWidth * 0.85, 110)))}
+            <span style={{ fontSize: Math.max(18, Math.min(30, bodyH * 0.13)), fontWeight: 700, color: deltaColor }}>{rate.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}%</span>
+          </div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ position: 'relative', height: barH + 10 }}>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: 5, height: barH, borderRadius: barH / 2, background: theme.color.track }} />
+              <div style={{ position: 'absolute', left: 0, top: 5, width: `${fw}%`, height: barH, borderRadius: barH / 2, background: verdict === 'bad' ? theme.color.negative : ramp.solid }} />
+              <div style={{ position: 'absolute', left: `calc(${tx}% - 1.5px)`, top: 0, width: 3, height: barH + 10, borderRadius: 2, background: theme.color.ink }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: theme.color.muted }}>
+              <span>
+                {basis} <b style={{ color: theme.color.inkSoft, fontWeight: 600 }}>{formatShort(d.previous, d.kind, unit, d.countSuffix)}</b>
+              </span>
+              <span style={{ color: deltaColor, fontWeight: 600 }}>
+                {d.value >= d.previous ? '+' : '−'}
+                {formatShort(Math.abs(d.value - d.previous), d.kind, unit, d.countSuffix)} {verdictWord}
+              </span>
+            </div>
+          </div>
+        </div>
+      </WidgetFrame>
+    );
+  }
+
+  // Stacked Metric: 큰 숫자 아래로 비교 값·차이·증감을 같은 열에 정렬
+  if (widget.variant === 'stacked' && dl) {
+    const diff = d.value - d.previous!;
+    const rows: [string, string, string?][] = [
+      [basis, formatFull(d.previous!, d.kind, unit, d.countSuffix)],
+      ['차이', `${diff >= 0 ? '+' : '−'}${formatFull(Math.abs(diff), d.kind, unit, d.countSuffix)}`, deltaColor],
+      ['증감', `${dl.amount >= 0 ? '+' : '−'}${fmtDelta(dl)} ${verdictWord}`, deltaColor],
+    ];
+    // 줄이 들어갈 만큼만 보여준다 (잘리지 않게): 높이가 작으면 차이 → 비교 값 순으로 생략
+    const rowH = 33;
+    const numMax = Math.max(30, Math.min(fitByWidth, 120));
+    const fitRows = Math.max(1, Math.min(3, Math.floor((bodyH - Math.min(numMax, 44) - 8) / rowH)));
+    const shownRows = fitRows >= 3 ? rows : fitRows === 2 ? [rows[0], rows[2]] : [rows[2]];
+    return (
+      <WidgetFrame theme={theme} title={widget.title}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...tabular }}>
+          {bigNum(Math.max(30, Math.min(bodyH - shownRows.length * rowH - 8, numMax)))}
+          <div style={{ display: 'grid' }}>
+            {shownRows.map(([k, v, c]) => (
+              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '7px 0', borderTop: `1px solid ${theme.color.hairline}`, fontSize: 14.5 }}>
+                <span style={{ color: theme.color.muted }}>{k}</span>
+                <span style={{ color: c ?? theme.color.inkSoft, fontWeight: 600, whiteSpace: 'nowrap' }}>{v}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </WidgetFrame>
+    );
+  }
+
   let chartEl = null;
   if (chart) {
     const vals = d.series.map((p) => p.value);
@@ -163,7 +238,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
       const ys = scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([ch - 6, 8]);
       const path = line<number>().x((_, i) => xs(i)).y((v) => ys(v)).curve(curveMonotoneX)(vals) ?? '';
       const fill = density === 'expanded' ? area<number>().x((_, i) => xs(i)).y0(ch).y1((v) => ys(v)).curve(curveMonotoneX)(vals) ?? '' : '';
-      const gid = `kpi-g-${widget.id}`;
+      const gid = `kpig${uid}`;
       chartEl = (
         <svg width={bodyW} height={chartH} style={{ position: 'absolute', left: 0, bottom: 0 }} aria-hidden>
           <defs>

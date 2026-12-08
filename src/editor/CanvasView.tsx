@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
@@ -10,7 +10,6 @@ import { resolveTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import type { LayoutItem } from '@/shared-types';
-import { IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
 import { FloatingDock, HistoryCapsule } from './Dock';
 import { DRAG_MIME, pushRecent } from './WidgetLibrary';
@@ -325,7 +324,7 @@ export function CanvasView() {
                     const r = rectOf(it);
                     return (
                       <div key={it.widgetId} className="ds-pin-mark" style={{ left: r.left + r.width - 34, top: r.top + 10, transform: `scale(${Math.min(inv, 2.4)})` }} title="고정됨">
-                        <PinIcon />
+                        <PinIcon size={13} />
                       </div>
                     );
                   })}
@@ -358,10 +357,10 @@ export function CanvasView() {
   );
 }
 
-function PinIcon() {
+function PinIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-      <path d="M4 1.5h4l-.6 3.2L9.5 7H2.5l2.1-2.3L4 1.5zM6 7v3.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 18 18" aria-hidden>
+      <path d="M6.5 2.8h5l-.8 4.3 2.8 3H4.5l2.8-3-.8-4.3zM9 10.1v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -401,8 +400,18 @@ function SelectionFrame({
 }) {
   const st = useProjectStore.getState();
   const pad = 6;
-  const barH = 46 * inv; // 화면 기준 46px
-  const barW = 560 * inv;
+  const barH = 52 * inv; // 화면 기준 높이
+  // 실제 도구막대 폭을 재서 캔버스 가장자리 밖으로 나가지 않게 보정
+  const barRef = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState(560);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setMeasured(el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const barW = Math.min(measured * inv, canvasW - 16 * inv);
   const place = r.top > barH + 24 * inv ? 'above' : r.top + r.height + barH + 24 * inv < 99999 && r.height < 1080 - r.top - barH - 30 * inv ? 'below' : 'inside';
   const cx = Math.min(Math.max(r.left + r.width / 2, barW / 2 + 8 * inv), canvasW - barW / 2 - 8 * inv);
   const top = place === 'above' ? r.top - 14 * inv : place === 'below' ? r.top + r.height + 14 * inv : r.top + 12 * inv;
@@ -433,6 +442,7 @@ function SelectionFrame({
       </motion.div>
       <motion.div
         key={widgetId}
+        ref={barRef}
         className="ds-ctx"
         data-testid="context-toolbar"
         data-place={place}
@@ -465,6 +475,7 @@ function SelectionFrame({
           {manual ? <span className="manual">직접 조절</span> : null}
         </div>
         <span className="sep" />
+        <div className="tools" role="group" aria-label="위젯 도구">
         {btn('pin', pinned ? '위치 고정 해제' : '위치 고정', () => st.togglePin(widgetId), <PinIcon />, pinned)}
         {btn('lock-size', sizeLocked ? '크기 고정 해제' : '크기 고정 (자동 배치에서도 크기 유지)', () => st.setPlacement(widgetId, { lockSize: !sizeLocked }), <CtxIcon d="M3.5 6.5v-3h3M11.5 3.5h3v3M14.5 11.5v3h-3M6.5 14.5h-3v-3M7 9h4" />, sizeLocked)}
         {btn('duplicate', '복제 (⌘D)', () => st.duplicateWidget(widgetId), <CtxIcon d="M6.5 6.5h7v7h-7zM4.5 11.5h-1v-8h8v1" />)}
@@ -478,7 +489,11 @@ function SelectionFrame({
           },
           <CtxIcon d="M3.5 4.5h11M3.5 9h11M3.5 13.5h7M12.5 12l2 2" />,
         )}
-        {btn('delete', '삭제 (Delete)', () => st.removeWidget(widgetId), <IconTrash width={15} height={15} />)}
+        </div>
+        <span className="sep" />
+        <motion.button whileTap={{ scale: 0.9 }} className="danger" title="삭제 (Delete)" aria-label="삭제 (Delete)" onClick={() => st.removeWidget(widgetId)} data-testid="ctx-delete">
+          <CtxIcon d="M3.5 5h11M7.2 5V3.6h3.6V5M5 5l.7 9.4h6.6L13 5M7.6 7.6v4.4M10.4 7.6v4.4" />
+        </motion.button>
       </motion.div>
     </>
   );
@@ -486,7 +501,7 @@ function SelectionFrame({
 
 function CtxIcon({ d }: { d: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
   );

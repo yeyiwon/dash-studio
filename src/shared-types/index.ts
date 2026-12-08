@@ -5,6 +5,10 @@ export const SCHEMA_VERSION = 1 as const;
 
 export type WidgetType =
   | 'kpi'
+  | 'waterfall'
+  | 'treemap'
+  | 'combo'
+  | 'status'
   | 'variance'
   | 'insight'
   | 'area'
@@ -163,7 +167,32 @@ export interface InsightData {
   items: { level: 'good' | 'info' | 'warn' | 'risk'; text: string }[];
 }
 
+export interface WaterfallData {
+  kind: ValueKind;
+  /** 증가가 좋은가 (매출 다리) / 감소가 좋은가 (비용 다리) */
+  polarity?: 'up-good' | 'down-good';
+  /** total=true 항목은 그때까지의 합계를 그린다 (value는 쓰지 않음) */
+  items: { label: string; value: number; total?: boolean }[];
+  countSuffix?: string;
+}
+export interface TreemapData {
+  kind: ValueKind;
+  series: SeriesPoint[];
+  countSuffix?: string;
+}
+/** 1행 = 막대(왼쪽 축), 2행 = 선(오른쪽 축) */
+export interface ComboData extends MatrixData {
+  lineKind?: ValueKind;
+}
+export interface StatusData {
+  items: { label: string; status: 'ok' | 'warn' | 'risk' | 'off'; value: string; note: string }[];
+}
+
 export interface WidgetDataMap {
+  waterfall: WaterfallData;
+  treemap: TreemapData;
+  combo: ComboData;
+  status: StatusData;
   variance: VarianceData;
   insight: InsightData;
   kpi: KpiData;

@@ -4,7 +4,7 @@ import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
 import { CAPTURE_RATIOS, CUSTOM_LIMITS, RESOLUTIONS, exportScale, resolvePages } from '@/canvas';
 import { useFitScale } from './CanvasView';
-import { IconArrowLeft, IconDownload } from './icons';
+import { IconChevronLeft, IconDownload } from './icons';
 
 const FORMATS = [
   { id: 'png', label: 'PNG', hint: '화면·발표용 무손실' },
@@ -54,11 +54,12 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
         </div>
       </div>
       <div className="bar">
-        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().setCaptureMode(false)} data-testid="exit-capture" title="편집으로 돌아가기 (Esc)">
-          <IconArrowLeft /> 편집
+        <button className="ds-back" onClick={() => useProjectStore.getState().setCaptureMode(false)} data-testid="exit-capture" title="편집으로 돌아가기 (Esc)">
+          <IconChevronLeft /> <span>편집</span>
         </button>
+        <div className="groups">
         <div className="opt">
-          <span>비율</span>
+          <span>출력 비율</span>
           <div className="ratios" role="radiogroup" aria-label="출력 비율">
             {CAPTURE_RATIOS.map((r) => (
               <button key={r.id} role="radio" aria-checked={ratio === r.id} className={ratio === r.id ? 'on' : undefined} onClick={() => setCapture({ ratio: r.id, split: false })} data-testid={`ratio-${r.id}`}>
@@ -111,7 +112,7 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
           </div>
         </div>
         <div className="opt">
-          <span>형식</span>
+          <span>파일 형식</span>
           <div className="ratios" role="radiogroup" aria-label="파일 형식">
             {FORMATS.map((f) => (
               <button key={f.id} role="radio" title={f.hint} aria-checked={format === f.id} className={format === f.id ? 'on' : undefined} onClick={() => setCapture({ format: f.id })} data-testid={`fmt-${f.id}`}>
@@ -120,6 +121,8 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
             ))}
           </div>
         </div>
+        </div>
+        <div className="act">
         <span className="spec" data-testid="capture-spec">
           {px} px · {format === 'jpeg' ? 'JPG' : format.toUpperCase()}
           {n > 1 ? ` · ${n}쪽` : ''}
@@ -144,6 +147,7 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
         <button className="ds-btn primary" onClick={onExport} disabled={exporting || overflow.length > 0} data-testid="capture-download">
           <IconDownload /> {exporting ? '출력 중…' : `${format === 'jpeg' ? 'JPG' : format.toUpperCase()} 다운로드`}
         </button>
+        </div>
       </div>
     </div>
   );

@@ -38,6 +38,10 @@ export const IconDownload = (p: SVGProps<SVGSVGElement>) => (
 export const IconArrowLeft = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M13 8H3M7 4L3 8l4 4" /></svg>
 );
+/** 뒤로가기: 작고 대칭인 꺾쇠 (실행 취소 화살표와 구분) */
+export const IconChevronLeft = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M9.75 3.5L5.25 8l4.5 4.5" /></svg>
+);
 
 /** DASH STUDIO 마크: 데이터(막대) → 디자인(원) */
 export const IconTable = (p: SVGProps<SVGSVGElement>) => (

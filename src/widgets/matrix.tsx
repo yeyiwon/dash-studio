@@ -1,9 +1,11 @@
 // 숫자 표(MatrixData)를 쓰는 차트: 선 그래프 · 누적/비교 막대 · 히트맵
+import { useId } from 'react';
 import { area as areaShape, line, curveMonotoneX, curveLinear, curveStepAfter } from 'd3-shape';
 import { scaleBand, scalePoint } from 'd3-scale';
 import type { MatrixData, WidgetInstance } from '@/shared-types';
 import type { DashboardTheme } from '@/theme-engine';
 import { formatShort, formatTick, unitLabel } from './format';
+import { Callout, GlowPath, axisWidth, onColor } from './chartkit';
 import { gridLine, barRadius, EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
 
 /** 계열 색: 위젯 기본 색을 첫 계열로, 나머지는 테마의 범주형 색 */
@@ -31,6 +33,7 @@ function Legend({ names, colors, theme }: { names: string[]; colors: string[]; t
 
 // ── 선 그래프: 여러 계열 비교. compact에서는 범례·축 생략 ──
 export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'line'>>) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const d = widget.data;
   const unit = widget.style.currencyUnit;
   const density = densityOf(width, height);
@@ -47,14 +50,96 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
   const legendH = density === 'compact' || d.rows.length < 2 ? 0 : 26;
   const bodyH = height - PAD * 2 - TITLE_H - 8 - legendH;
   const all = d.rows.flatMap((r) => r.values);
-  const axisW = density === 'compact' ? 0 : 56;
   const bottom = 24;
   const { scale: y, ticks } = valueScale(all, [bodyH - bottom, 16], 4);
+  const axisW = density === 'compact' ? 0 : axisWidth(ticks.map((t) => formatTick(t, d.kind, unit, d.countSuffix)));
   const x = scalePoint<number>().domain(d.columns.map((_, i) => i)).range([axisW + 10, bodyW - 12]);
   const curve = widget.variant === 'step' ? curveStepAfter : widget.variant === 'linear' || widget.variant === 'dot' ? curveLinear : curveMonotoneX;
   const base = y(Math.max(0, y.domain()[0]));
   const last = d.columns.length - 1;
   const every = Math.ceil(d.columns.length / Math.max(2, Math.floor((bodyW - axisW) / 64)));
+  // ── dual: 주 계열은 발광 곡선+영역+최고점 말풍선, 비교 계열은 점선. 두 선 사이 차이를 옅게 칠한다 ──
+  // ── layered: 계열마다 0부터 겹친 그라데이션 영역 (누적 아님 — 높이는 각 값 그대로) ──
+  if (widget.variant === 'dual' || widget.variant === 'layered') {
+    const gid = `lg${uid}`;
+    const p0 = d.rows[0].values;
+    const maxI = p0.indexOf(Math.max(...p0));
+    const mk = (vals: number[]) => line<number>().x((_, i) => x(i)!).y((v) => y(v)).curve(curveMonotoneX)(vals) ?? '';
+    const ar = (vals: number[]) => areaShape<number>().x((_, i) => x(i)!).y0(base).y1((v) => y(v)).curve(curveMonotoneX)(vals) ?? '';
+    const band = d.rows[1] ? areaShape<number>().x((_, i) => x(i)!).y0((_, i) => y(d.rows[1].values[i])).y1((v) => y(v)).curve(curveMonotoneX)(p0) ?? '' : '';
+    return (
+      <WidgetFrame theme={theme} title={widget.title} aside={aside}>
+        {legendH ? (
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 6 }}>
+            <Legend names={d.rows.map((r) => r.label)} colors={colors} theme={theme} />
+          </div>
+        ) : null}
+        <svg width={bodyW} height={bodyH} style={{ position: 'absolute', left: 0, top: 8 + legendH, overflow: 'visible', ...tabular }}>
+          <defs>
+            {d.rows.map((_, k) => (
+              <linearGradient key={k} id={`${gid}-${k}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={colors[k]} stopOpacity={widget.variant === 'layered' ? 0.42 : 0.3} />
+                <stop offset="100%" stopColor={colors[k]} stopOpacity={0.02} />
+              </linearGradient>
+            ))}
+          </defs>
+          {axisW
+            ? ticks.map((t) => (
+                <g key={t}>
+                  <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} {...(gridLine(theme, t === 0) ?? { stroke: 'transparent' })} />
+                  <text x={axisW - 10} y={y(t) + 4} textAnchor="end" fontSize={12.5} fill={theme.color.muted}>
+                    {formatTick(t, d.kind, unit, d.countSuffix)}
+                  </text>
+                </g>
+              ))
+            : null}
+          {widget.variant === 'layered'
+            ? [...d.rows].map((r, k) => ({ r, k })).reverse().map(({ r, k }) => (
+                <g key={k}>
+                  <path d={ar(r.values)} fill={`url(#${gid}-${k})`} />
+                  <path d={mk(r.values)} fill="none" stroke={colors[k]} strokeWidth={k === 0 ? 2.5 : 1.8} strokeLinecap="round" />
+                </g>
+              ))
+            : (
+                <>
+                  <path d={ar(p0)} fill={`url(#${gid}-0)`} />
+                  {band ? <path d={band} fill={colors[0]} opacity={0.08} /> : null}
+                  {d.rows.slice(1).map((r, k) => (
+                    <path key={k} d={mk(r.values)} fill="none" stroke={colors[k + 1]} strokeWidth={2} strokeDasharray="1 6" strokeLinecap="round" />
+                  ))}
+                  <GlowPath d={mk(p0)} color={colors[0]} stroke={theme.chart.stroke + 0.5} />
+                  <circle cx={x(maxI)} cy={y(p0[maxI])} r={10} fill={colors[0]} opacity={0.18} />
+                  <circle cx={x(maxI)} cy={y(p0[maxI])} r={5} fill={theme.color.surface} stroke={colors[0]} strokeWidth={2.5} />
+                  {density !== 'compact' ? <Callout x={x(maxI)!} y={y(p0[maxI]) - 4} text={formatShort(p0[maxI], d.kind, unit, d.countSuffix)} fill={colors[0]} ink={onColor(colors[0])} size={13} minX={axisW} maxX={bodyW} /> : null}
+                </>
+              )}
+          {d.rows.map((r, k) => (
+            <circle key={`e${k}`} cx={x(last)} cy={y(r.values[last])} r={4} fill={colors[k]} stroke={theme.color.surface} strokeWidth={2} />
+          ))}
+          {widget.variant === 'layered' && density !== 'compact'
+            ? (() => {
+                // 끝 값 라벨: 위에서부터 정렬해 서로 겹치지 않게 최소 간격을 둔다
+                const ls = d.rows.map((r, k) => ({ k, y: y(r.values[last]) - 10, v: r.values[last] })).sort((a, b) => a.y - b.y);
+                for (let i = 1; i < ls.length; i++) ls[i].y = Math.max(ls[i].y, ls[i - 1].y + 15);
+                return ls.map((l) => (
+                  <text key={`l${l.k}`} x={x(last)! - 8} y={l.y} textAnchor="end" fontSize={12.5} fontWeight={700} fill={colors[l.k]}>
+                    {formatShort(l.v, d.kind, unit, d.countSuffix)}
+                  </text>
+                ));
+              })()
+            : null}
+          {d.columns.map((c, i) =>
+            i % every === 0 || i === last ? (
+              <text key={i} x={x(i)} y={bodyH - 4} textAnchor="middle" fontSize={12.5} fill={i === last ? theme.color.ink : theme.color.muted} fontWeight={i === last ? 600 : 400}>
+                {c}
+              </text>
+            ) : null,
+          )}
+        </svg>
+      </WidgetFrame>
+    );
+  }
+
   return (
     <WidgetFrame theme={theme} title={widget.title} aside={aside}>
       {legendH ? (

@@ -368,3 +368,61 @@ export function InsightEditor({ items, onChange, testId }: { items: IItem[]; onC
     </div>
   );
 }
+
+// ── 워터폴 항목 ──
+type WItem = { label: string; value: number; total?: boolean };
+export function WaterfallEditor({ items, divisor, onChange, testId }: { items: WItem[]; divisor: number; onChange: (next: WItem[], key: string) => void; testId?: string }) {
+  const set = (i: number, p: Partial<WItem>, k: string) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)), `${k}-${i}`);
+  return (
+    <div className="ds-series" data-testid={testId}>
+      {items.map((it, i) => (
+        <div className="row waterfall" key={i}>
+          <input className="ds-input" aria-label={`${i + 1}번 항목`} value={it.label} onChange={(e) => set(i, { label: e.target.value }, 'label')} />
+          {it.total ? (
+            <span className="ds-auto">합계 자동</span>
+          ) : (
+            <NumberInput value={it.value} divisor={divisor} label={`${it.label} 증감`} testId={testId ? `${testId}-v-${i}` : undefined} onCommit={(n) => set(i, { value: n ?? 0 }, 'value')} />
+          )}
+          <label className="ds-mini" title="이 지점까지의 합계로 표시">
+            <input type="checkbox" checked={!!it.total} onChange={(e) => set(i, { total: e.target.checked }, 'total')} />합계
+          </label>
+          <button className="ds-icon" aria-label={`${it.label} 삭제`} onClick={() => onChange(items.filter((_, j) => j !== i), 'remove')}>
+            <IconTrash width={14} height={14} />
+          </button>
+        </div>
+      ))}
+      <button className="ds-btn" style={{ height: 28, justifySelf: 'start' }} onClick={() => onChange([...items, { label: '새 항목', value: 0 }], 'add')}>
+        <IconPlus width={14} height={14} /> 항목 추가
+      </button>
+    </div>
+  );
+}
+
+// ── 상태 요약 항목 ──
+type SItem = { label: string; status: 'ok' | 'warn' | 'risk' | 'off'; value: string; note: string };
+export function StatusEditor({ items, onChange, testId }: { items: SItem[]; onChange: (next: SItem[], key: string) => void; testId?: string }) {
+  const set = (i: number, p: Partial<SItem>, k: string) => onChange(items.map((x, j) => (j === i ? { ...x, ...p } : x)), `${k}-${i}`);
+  return (
+    <div className="ds-series" data-testid={testId}>
+      {items.map((it, i) => (
+        <div className="row status" key={i}>
+          <select className="ds-input" aria-label={`${it.label} 상태`} value={it.status} onChange={(e) => set(i, { status: e.target.value as SItem['status'] }, 'status')} data-testid={testId ? `${testId}-s-${i}` : undefined}>
+            <option value="ok">정상</option>
+            <option value="warn">주의</option>
+            <option value="risk">위험</option>
+            <option value="off">중지</option>
+          </select>
+          <input className="ds-input" aria-label="항목" value={it.label} onChange={(e) => set(i, { label: e.target.value }, 'label')} />
+          <input className="ds-input" aria-label="값" value={it.value} onChange={(e) => set(i, { value: e.target.value }, 'value')} />
+          <button className="ds-icon" aria-label={`${it.label} 삭제`} onClick={() => onChange(items.filter((_, j) => j !== i), 'remove')}>
+            <IconTrash width={14} height={14} />
+          </button>
+          <input className="ds-input note" aria-label="설명" placeholder="설명 (선택)" value={it.note} onChange={(e) => set(i, { note: e.target.value }, 'note')} />
+        </div>
+      ))}
+      <button className="ds-btn" style={{ height: 28, justifySelf: 'start' }} onClick={() => onChange([...items, { label: '새 항목', status: 'ok', value: '', note: '' }], 'add')}>
+        <IconPlus width={14} height={14} /> 항목 추가
+      </button>
+    </div>
+  );
+}

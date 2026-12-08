@@ -7,12 +7,13 @@ import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format'
 import { BACKGROUNDS, DEFAULT_STYLE, EDIT_CANVASES, NUMBER_WEIGHT, STYLE_PRESETS, pearlReport } from '@/theme-engine';
 import { ACCENTS, COLLECTIONS, MATERIALS } from '@/design-system';
 import type { DashboardStyle } from '@/shared-types';
-import { ChecklistEditor, InsightEditor, VarianceEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
+import { ChecklistEditor, InsightEditor, StatusEditor, VarianceEditor, WaterfallEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
 import { IconPanelRight, IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import { resolveView } from '@/canvas';
 import { BindingPanel, BOUND_FIELDS } from './BindingPanel';
+import { VariantPicker } from './VariantPicker';
 
 
 function WidgetInspector({ widget }: { widget: WidgetInstance }) {
@@ -111,14 +112,8 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
             ))}
           </div>
         </Field>
-        <Field label="그래프 표현" hint="Variant">
-          <div className="ds-seg full wrap">
-            {def.variants.map((v) => (
-              <button key={v.id} aria-pressed={widget.variant === v.id} onClick={() => updateWidget(widget.id, { variant: v.id })} data-testid={`variant-${v.id}`}>
-                {v.label}
-              </button>
-            ))}
-          </div>
+        <Field label="그래프 디자인" hint={`${def.variants.length}종 · 지금 데이터로 미리보기`}>
+          <VariantPicker widget={widget} />
         </Field>
         <Field label="강조색">
           <div className="ds-swatches wrap">
@@ -221,6 +216,18 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
             return (
               <Field key={f.key} label={f.label} hint={unitHint}>
                 <VarianceEditor items={v as never} divisor={div} planLabel={String(data.planLabel ?? '')} testId="field-variance" onChange={(next, k) => updateWidgetData(widget.id, { items: next }, key(`v:${k}`))} />
+              </Field>
+            );
+          if (f.kind === 'waterfall')
+            return (
+              <Field key={f.key} label={f.label} hint={unitHint}>
+                <WaterfallEditor items={v as never} divisor={div} testId="field-waterfall" onChange={(next, k) => updateWidgetData(widget.id, { items: next }, key(`w:${k}`))} />
+              </Field>
+            );
+          if (f.kind === 'status')
+            return (
+              <Field key={f.key} label={f.label}>
+                <StatusEditor items={v as never} testId="field-status" onChange={(next, k) => updateWidgetData(widget.id, { items: next }, key(`s:${k}`))} />
               </Field>
             );
           if (f.kind === 'insights')
