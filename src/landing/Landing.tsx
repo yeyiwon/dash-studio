@@ -6,7 +6,7 @@ import { CaptureDemo, CollectionStrip, LayoutDemo, Pricing, Showcase, UseCases }
 
 const FLOW = [
   { t: '시작점 고르기', d: '빈 캔버스나 업무별 템플릿에서 시작합니다.' },
-  { t: '위젯 넣기', d: '숫자, 추이, 보고 표, 할 일, 일정, 3D 오브젝트까지 26종을 고릅니다.' },
+  { t: '위젯 넣기', d: '숫자, 추이, 보고 표, 할 일, 일정까지 25종을 고릅니다.' },
   { t: '자동 배치', d: '몇 개를 넣든 빈 곳 없이 다시 배치됩니다. 끌어서 바꿔도 됩니다.' },
   { t: '내 데이터로', d: '표에 직접 적거나 엑셀·CSV를 가져와 위젯에 연결합니다.' },
   { t: '디자인 바꾸기', d: '위젯마다 그래프 모양과 컬렉션을 따로 고릅니다.' },
@@ -59,7 +59,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="show-title">
         <div className="ld-head">
           <h2 id="show-title">그래프 디자인</h2>
-          <p>그래프 디자인 105가지와 표면 재질 9가지가 있습니다. 아래는 실제 데이터로 그린 화면이고, 누르면 같은 디자인으로 편집기가 열립니다.</p>
+          <p>그래프 디자인 96가지와 표면 재질 9가지가 있습니다. 아래는 실제 데이터로 그린 화면이고, 누르면 같은 디자인으로 편집기가 열립니다.</p>
         </div>
         <Showcase />
       </section>

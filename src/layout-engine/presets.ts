@@ -42,7 +42,6 @@ const ROLE: Record<WidgetType, Role> = {
   insight: 'note',
   clock: 'note',
   image: 'note',
-  object3d: 'part',
 };
 export const roleOf = (t: WidgetType) => ROLE[t];
 

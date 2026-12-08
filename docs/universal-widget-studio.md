@@ -173,11 +173,9 @@ interface WidgetDefinition<T> {
 - 디자인 검사(`design-system/audit.ts` + `editor/DesignCheck.tsx`): 규칙 검사(공간·밀도·항목 과다·그래프/데이터 조합·강조색·금액 단위·빈 공간·정렬·위계) + 화면 측정(10.5px 미만 글자·대비 3:1 미만·말줄임 잘림). 수정은 누른 항목만.
 - 측정: `BENCH=1 npx vitest run tests/unit/layout-bench.test.ts` → scratch/bench.json, 배치 그림은 tests/bench/viz.ts.
 
-## Phase 09 — Dimensional Visual Intelligence
+## 방향 정리 (2026-12-08)
 
-- Dimensional 그래프 디자인 8종(`src/widgets/dimensional.tsx`, 모두 실제 데이터): Luminous Ring·Precision Instrument(gauge), Energy Track·Liquid Reservoir·Particle Vessel(progress), Dot Matrix Display(kpi), Optical Bars(bar), Layered Stack(kpigroup).
-- 입체 표현 `style.tune.depth` = flat | soft | optical. 같은 모양·같은 데이터에서 표현 깊이만 바뀐다. 발광은 필터 대신 굵고 옅은 선을 겹쳐 그려 화면과 출력이 같다.
-- 렌더링 분담: SVG(게이지·막대·도트 숫자·액체 용기) · Canvas 2D(입자) · CSS(레이어 스택) · three.js(3D 오브젝트만).
-- 3D Object 위젯(`object3d`): 캡슐·용기·구체는 액면이 값/목표만큼 차오르고(클리핑 평면), 링은 호 길이, 분절 링·블록은 켜진 개수. 장식 모드는 데이터와 무관. GLB/GLTF는 FileReader로 읽어 data URL로 프로젝트에 저장(4MB 제한, 서버 전송 없음).
-- 3D 성능 원칙: three.js는 3D 위젯이 있을 때만 동적 로드(gzip 약 158KB), WebGL 컨텍스트 1개 공유 후 위젯 2D 캔버스로 복사, 값·설정이 바뀔 때만 렌더(연속 렌더 없음), 가시 영역에 들어올 때 첫 렌더, 긴 변 2048px 제한. WebGL 지원 검사는 한 번만(검사용 컨텍스트 즉시 반납 — 반복 생성 시 공유 컨텍스트가 끊기던 문제 수정).
-- 출력: 3D·Dimensional은 비트맵이라 PNG/JPG/PDF에 그대로, PPTX 편집 모드에서는 이미지로 넣고 슬라이드 노트에 목록. Export 스테이지는 3D 캔버스가 모두 그려질 때까지(최대 10초) 기다린다.
+- 3D 오브젝트, GLB 가져오기, 입체 액체 용기, 과한 입체 그래프 실험은 제품에서 뺐다. 코드는 `experiment/dimensional-3d` 브랜치에만 남긴다.
+- 광학 재질은 Liquid Glass · Frosted Glass · Iridescent Pearl · Smoked Glass 네 가지만 선택형 표면으로 고를 수 있다. Metallic은 목록에서 숨겼다(이미 쓰는 프로젝트는 그대로 그린다).
+- 기본 디자인은 Corporate Modern + Flat.
+- 앞으로는 새 그래픽 기술을 더하지 않는다. 2D·절제된 2.5D 그래프 완성도, 배치·크기 자동 조절, 편집 편의, 데이터·저장·출력 안정성만 다룬다.

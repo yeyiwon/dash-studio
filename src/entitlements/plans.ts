@@ -30,7 +30,7 @@ export const PLANS: PlanDef[] = [
     priceKrw: 0,
     status: 'available',
     description: '가입 없이 지금 바로. 베타 기간에는 아래 모든 기능을 무료로 씁니다.',
-    includes: ['위젯 26종, 그래프 디자인 105가지, 재질 9가지', '자동 배치와 직접 편집', '엑셀·CSV 가져오기', '이 브라우저에 자동 저장', 'PNG·JPG·PDF·PowerPoint 출력'],
+    includes: ['위젯 25종, 그래프 디자인 96가지, 재질 9가지', '자동 배치와 직접 편집', '엑셀·CSV 가져오기', '이 브라우저에 자동 저장', 'PNG·JPG·PDF·PowerPoint 출력'],
     features: ['editor', 'export-basic', 'export-pro', 'pack:core'],
   },
   {

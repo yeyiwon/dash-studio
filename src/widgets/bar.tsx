@@ -1,16 +1,10 @@
-import { OpticalBars } from './dimensional';
 import { scaleBand } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { formatShort, formatTick, unitLabel } from './format';
 import { Callout, RefLine, RefLines, axisWidth, onColor, refsOf, withRefs } from './chartkit';
 import { gridLine, barRadius, EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
 
-export function BarWidget(props: WidgetRenderProps<WidgetInstance<'bar'>>) {
-  if (props.widget.variant === 'optical') return <OpticalBars {...props} />;
-  return <BarBase {...props} />;
-}
-
-function BarBase({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'bar'>>) {
+export function BarWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'bar'>>) {
   const d = widget.data;
   const unit = widget.style.currencyUnit;
   const ramp = theme.palette[widget.style.color];

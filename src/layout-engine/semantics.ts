@@ -46,7 +46,6 @@ export const SEMANTICS: Record<WidgetType, Semantic> = {
   text: S('note', 2, 1, 1),
   clock: S('utility', 0, 1, 1),
   image: S('utility', 2, 1, 1),
-  object3d: S('target', 1, 3, 1),
 };
 
 export function semanticOf(w: WidgetInstance): Semantic {

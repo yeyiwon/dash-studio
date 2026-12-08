@@ -4,7 +4,6 @@
 // editable : 제목·KPI 숫자·표·기본 차트(막대·선·영역·도넛·누적·복합)를 PowerPoint 고유 요소로 만든다.
 //            광학 재질(유리·진주·금속), 히트맵·트리맵·폭포·게이지·버블·진행률·캘린더 등 특수 그래픽은
 //            같은 자리에 이미지로 넣는다(편집 불가) — 어떤 위젯이 이미지인지 슬라이드 노트에 적는다.
-import { supportsDepth } from '@/widgets/dimensional';
 import type { Project, WidgetInstance } from '@/shared-types';
 import type { RenderView } from '@/canvas';
 import { frameFor } from '@/canvas';
@@ -54,8 +53,6 @@ async function crop(png: Blob, sx: number, sy: number, sw: number, sh: number): 
 /** 편집 가능 모드에서 고유 요소로 만들 수 있는 위젯인가 */
 export function editableKind(w: WidgetInstance, opticMaterial: boolean): 'kpi' | 'table' | 'chart' | 'text' | 'image' {
   if (opticMaterial) return 'image';
-  // Dimensional 그래픽(도트 숫자·광학 막대·레이어 스택 등)과 3D 오브젝트는 모양이 핵심이라 이미지로 넣는다
-  if (supportsDepth(w) || w.type === 'object3d') return 'image';
   if (w.type === 'kpi' || w.type === 'kpigroup') return 'kpi';
   if (w.type === 'table' || w.type === 'fintable' || w.type === 'variance') return 'table';
   if (['bar', 'line', 'area', 'donut', 'stacked', 'combo'].includes(w.type)) return 'chart';

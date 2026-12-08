@@ -8,7 +8,6 @@ export type WidgetType =
   | 'kpigroup'
   | 'fintable'
   | 'bubble'
-  | 'object3d'
   | 'waterfall'
   | 'treemap'
   | 'combo'
@@ -102,8 +101,6 @@ export interface GraphicTune {
   fontScale?: number;
   /** 내부 여백 배율 0.6~1.6 */
   pad?: number;
-  /** 입체 표현 (Dimensional 그래프 디자인): 평면 · 살짝 도톰하게 · 유리·발광 */
-  depth?: 'flat' | 'soft' | 'optical';
 }
 
 export type DensityId = 'spacious' | 'balanced' | 'compact' | 'presentation';
@@ -276,30 +273,10 @@ export interface StatusData {
   items: { label: string; status: 'ok' | 'warn' | 'risk' | 'off'; value: string; note: string }[];
 }
 
-/** 3D 오브젝트 위젯. data 모드는 값/목표로 채움·밝힘이 바뀌고, decor 모드는 데이터와 무관한 장식이다 */
-export interface Object3DData {
-  shape: 'capsule' | 'vessel' | 'ring' | 'segments' | 'blocks' | 'sphere' | 'glb';
-  mode: 'data' | 'decor';
-  value: number;
-  target: number;
-  unitLabel: string;
-  caption: string;
-  material: 'glass' | 'metal' | 'matte' | 'pearl';
-  /** 회전(도) · 카메라 높이(도) · 확대 배율 */
-  rotY: number;
-  tilt: number;
-  zoom: number;
-  light: 'studio' | 'soft' | 'rim';
-  /** 가져온 GLB (data URL, 이 브라우저에만 저장) */
-  glb?: string;
-  glbName?: string;
-}
-
 export interface WidgetDataMap {
   kpigroup: KpiGroupData;
   fintable: FinTableData;
   bubble: BubbleData;
-  object3d: Object3DData;
   waterfall: WaterfallData;
   treemap: TreemapData;
   combo: ComboData;

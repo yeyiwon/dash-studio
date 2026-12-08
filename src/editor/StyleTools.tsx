@@ -12,7 +12,6 @@ import { resolveTheme } from '@/theme-engine';
 import { boundWidget } from '@/data-engine';
 import { getDefinition } from '@/widgets/registry';
 import { VariantPicker } from './VariantPicker';
-import { DEPTHS, depthOf, supportsDepth } from '@/widgets/dimensional';
 
 const NO_SOURCES: DataSource[] = [];
 
@@ -67,34 +66,6 @@ export function applyLook(ids: string[], l: SavedLook) {
 // ── 재질 선택 (실제 위젯으로 미리보기) ──────────────────────
 const PW = 420;
 const PH = 260;
-/** 입체 표현: Dimensional 그래프 디자인에서만 보인다. 같은 모양·같은 데이터, 표현 깊이만 바꾼다 */
-export function DepthPicker({ widget, ids }: { widget: WidgetInstance; ids: string[] }) {
-  if (!supportsDepth(widget)) return null;
-  const cur = depthOf(widget);
-  const st = useProjectStore.getState();
-  return (
-    <div className="ds-depth" role="radiogroup" aria-label="입체 표현" data-testid="depth-picker">
-      {DEPTHS.map((d) => (
-        <button
-          key={d.id}
-          role="radio"
-          aria-checked={cur === d.id}
-          onMouseEnter={() => st.setPreview({ ids, patch: { style: { tune: { ...widget.style.tune, depth: d.id } } } })}
-          onMouseLeave={() => st.setPreview(null)}
-          onClick={() => {
-            st.setPreview(null);
-            st.applyStyle(ids, { style: { tune: { ...widget.style.tune, depth: d.id } } });
-          }}
-          data-testid={`depth-${d.id}`}
-        >
-          <i className={`d-${d.id}`} aria-hidden="true" />
-          {d.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function MaterialPicker({ widget, ids, compact = false }: { widget: WidgetInstance; ids: string[]; compact?: boolean }) {
   const dashboard = useProjectStore((s) => s.project.dashboard);
   const sources = useProjectStore((s) => s.project.dataSources ?? NO_SOURCES);
@@ -103,7 +74,7 @@ export function MaterialPicker({ widget, ids, compact = false }: { widget: Widge
   const w = useMemo(() => boundWidget(widget, sources), [widget, sources]);
   const current = widget.style.material ?? 'auto';
   const st = useProjectStore.getState();
-  const list = MATERIALS.filter((m) => m.group === 'preset' || m.id === current);
+  const list = MATERIALS.filter((m) => (m.group === 'preset' && !m.hidden) || m.id === current);
   return (
     <div className={`ds-materials${compact ? ' compact' : ''}`} role="radiogroup" aria-label="표면 재질" onMouseLeave={() => st.setPreview(null)}>
       {list.map((m) => (
@@ -296,12 +267,7 @@ export function DesignPopover({ widgetId, onClose, anchor }: { widgetId: string;
         </button>
         {ids.length > 1 ? <span className="many">{ids.length}개 위젯에 적용</span> : null}
       </div>
-      <div className="body">{tab === 'graph' ? (
-          <>
-            <DepthPicker widget={widget} ids={ids} />
-            <VariantPicker widget={widget} ids={ids} />
-          </>
-        ) : <MaterialPicker widget={widget} ids={ids} compact />}</div>
+      <div className="body">{tab === 'graph' ? <VariantPicker widget={widget} ids={ids} /> : <MaterialPicker widget={widget} ids={ids} compact />}</div>
       <p className="foot">가리키면 캔버스에서 미리 보고, 누르면 적용됩니다. 데이터·위치·크기는 그대로입니다.</p>
     </div>,
     document.body,

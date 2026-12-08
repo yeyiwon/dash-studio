@@ -1,6 +1,5 @@
 import type { WidgetInstance } from '@/shared-types';
 import { RatioGauge } from './enterprise';
-import { LuminousRing, PrecisionInstrument } from './dimensional';
 import { PAD, TITLE_H, WidgetFrame, tabular, type WidgetRenderProps } from './shared';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -20,8 +19,6 @@ function segPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1:
 
 export function GaugeWidget(props: WidgetRenderProps<WidgetInstance<'gauge'>>) {
   if (props.widget.variant === 'ratio') return <RatioGauge {...props} />;
-  if (props.widget.variant === 'luminous') return <LuminousRing {...props} />;
-  if (props.widget.variant === 'instrument') return <PrecisionInstrument {...props} />;
   return <GaugeBase {...props} />;
 }
 

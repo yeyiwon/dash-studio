@@ -37,7 +37,7 @@ test('materials: optical surfaces render real canvas pixels and match the export
   await open(page, '/app?template=material-designs');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1200);
-  await expect(page.locator('[data-testid=canvas-sheet] canvas[data-optics][data-rendered="1"]')).toHaveCount(5);
+  await expect(page.locator('[data-testid=canvas-sheet] canvas[data-optics][data-rendered="1"]')).toHaveCount(4);
   const sheet = (await page.locator('[data-testid=canvas-sheet]').boundingBox())!;
   const shot = PNG.sync.read(await page.locator('[data-testid=canvas-sheet]').screenshot());
   const [ow, oh] = (await page.locator('[data-testid=canvas-sheet]').getAttribute('data-output'))!.split('x').map(Number);

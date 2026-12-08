@@ -75,6 +75,8 @@ export interface MaterialDef {
   note: string;
   /** 고급 설정에서 실제로 조절되는 값 */
   tunes: (keyof MaterialTune)[];
+  /** 고르는 목록에서 숨긴다(이미 쓰는 프로젝트는 그대로 그린다) */
+  hidden?: boolean;
 }
 
 export const MATERIALS: MaterialDef[] = [
@@ -87,7 +89,7 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'liquid', label: 'Liquid Glass', group: 'preset', engine: 'optics', note: '가장자리 곡면에서 배경 굴절·색 분산·Fresnel 반사', tunes: ['clarity', 'blur', 'refraction', 'reflection', 'thickness', 'dispersion', 'shadow', 'radius'] },
   { id: 'pearl-iris', label: 'Iridescent Pearl', group: 'preset', engine: 'optics', note: '박막 간섭 무지갯빛과 진주 몸체', tunes: ['reflection', 'thickness', 'shadow', 'radius'] },
   { id: 'smoked', label: 'Smoked Glass', group: 'preset', engine: 'optics', note: '어두운 유리, 흰 글자', tunes: ['clarity', 'blur', 'refraction', 'reflection', 'thickness', 'shadow', 'radius'] },
-  { id: 'metal', label: 'Metallic', group: 'preset', engine: 'optics', note: '가상의 스튜디오 환경 반사(모사)', tunes: ['reflection', 'thickness', 'shadow', 'radius'] },
+  { id: 'metal', label: 'Metallic', group: 'preset', engine: 'optics', note: '가상의 스튜디오 환경 반사(모사)', tunes: ['reflection', 'thickness', 'shadow', 'radius'], hidden: true },
   { id: 'solid', label: '컬러 면', group: 'native', engine: 'css', note: '강조색 면 (Chromatic)', tunes: ['shadow', 'radius'] },
   { id: 'pearl', label: '진주광', group: 'native', engine: 'css', note: '그라디언트 진주 면 (Pearl)', tunes: ['shadow', 'radius'] },
   { id: 'dark', label: '다크', group: 'native', engine: 'css', note: '검은 면 (Orbital)', tunes: ['shadow', 'radius'] },
