@@ -5,6 +5,8 @@ const NO_SOURCES: DataSource[] = [];
 import { useProjectStore } from '@/project-store/store';
 import { AGGREGATES, BINDABLE, MULTI_Y, crowdedness, groupRows, sourceFromWidget } from '@/data-engine';
 import { Field } from './fields';
+import { recommendVisuals } from '@/data-engine/recommend';
+import { WIDGET_REGISTRY } from '@/widgets/registry';
 
 /** 연결되면 소스에서 계산되어 직접 입력을 숨기는 필드 */
 export const BOUND_FIELDS = new Set(['items', 'value', 'previous', 'series', 'segments', 'matrix', 'table', 'kind', 'percent', 'current']);
@@ -192,11 +194,38 @@ export function BindingPanel({ widget, width }: { widget: WidgetInstance; width:
               </div>
             </div>
           ) : null}
+          <VisualAdvice widget={widget} src={src} binding={b} />
           <button className="ds-bind-unlink" onClick={() => setBinding(widget.id, null)} data-testid="bind-unlink">
             연결 끊기 (지금 값은 그대로 남김)
           </button>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** 데이터 구조에 맞는 그래프 추천 — 이유와 함께. 바꾸면 데이터 연결은 그대로 유지된다 */
+function VisualAdvice({ widget, src, binding }: { widget: WidgetInstance; src: DataSource; binding: DataBinding }) {
+  const { recs, reason } = recommendVisuals(src, binding);
+  const top = recs.slice(0, 3);
+  const fits = recs.find((r) => r.type === widget.type);
+  return (
+    <div className="ds-advice" data-testid="visual-advice">
+      <b>이 데이터에 맞는 그래프</b>
+      {reason ? <p>{reason}</p> : null}
+      {top.map((r) => (
+        <button
+          key={r.type}
+          aria-pressed={r.type === widget.type}
+          disabled={r.type === widget.type}
+          onClick={() => useProjectStore.getState().replaceType(widget.id, r.type)}
+          data-testid={`advice-${r.type}`}
+        >
+          <strong>{WIDGET_REGISTRY[r.type].label}</strong>
+          <span>{r.reason}</span>
+        </button>
+      ))}
+      {!fits && top.length ? <p className="warn">지금 그래프는 이 데이터 구조와 잘 맞지 않습니다.</p> : null}
     </div>
   );
 }

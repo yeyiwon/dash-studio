@@ -2,13 +2,14 @@
 // 선택·패널·확대율 같은 편집기 UI 상태는 히스토리에 넣지 않는다.
 import { create } from 'zustand';
 import type { DataBinding, DataSource, CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
-import { autoOrder, computeLayout, insertionIndex, placeNew, removeLocal, swapLocal, fitsRect, type EditContext } from '@/layout-engine';
+import { placeNew, removeLocal, swapLocal, fitsRect, type EditContext } from '@/layout-engine';
 import { editArea, editLayout } from '@/canvas';
 import { currentStyle } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
-import { boundWidget } from '@/data-engine';
+import { BINDABLE, MULTI_Y, boundWidget } from '@/data-engine';
 import { presetLayout, type PresetId } from '@/layout-engine/presets';
+import { placeWithIntent, recommendLayouts, smartLayout, type Intent, type RecommendationId } from '@/layout-engine/intelligent';
 import type { CollectionId, DashboardStyle } from '@/shared-types';
 
 const HISTORY_LIMIT = 100;
@@ -43,7 +44,15 @@ interface StoreState extends UiState {
   future: Project[];
   lastCommit: { key: string; at: number } | null;
 
-  addWidget(type: WidgetType, opts?: { variant?: string; size?: SizeClass; style?: Partial<WidgetStyle>; at?: number }): string;
+  addWidget(type: WidgetType, opts?: { variant?: string; size?: SizeClass; style?: Partial<WidgetStyle>; at?: number; intent?: Intent }): string;
+  /** 위젯을 추가할 때의 배치 의도(자동·위·아래·…·특정 위젯 옆). 편집 세션 상태이며 저장하지 않는다 */
+  placeIntent: Intent;
+  setPlaceIntent(i: Intent): void;
+  /** 추가 전 미리보기: 이 종류를 지금 의도대로 넣으면 어디에 놓이는가 (null이면 공간 부족) */
+  placeGhost: { type: WidgetType; layout: Project['layout']; newId: string } | null | false;
+  previewAdd(type: WidgetType | null): void;
+  /** 배치 추천 적용 */
+  applyRecommendation(id: RecommendationId): boolean;
   /** 갤러리의 디자인 교체: 디자인·크기만 바꾸고 데이터는 유지. 한 번의 실행 취소 단위 */
   applyDesign(id: string, patch: { variant?: string; style?: Partial<WidgetStyle>; size?: SizeClass }): void;
   removeWidget(id: string): void;
@@ -145,6 +154,23 @@ export const FULL_MESSAGE = '대시보드 공간이 가득 찼습니다. 기존 
 
 const placementOf = (w: WidgetInstance): WidgetPlacement => w.placement ?? { size: 'auto' };
 
+function newWidget(project: Project, type: WidgetType, opts: { variant?: string; size?: SizeClass; style?: Partial<WidgetStyle> }): WidgetInstance {
+  const def = getDefinition(type);
+  const seed = def.create();
+  return {
+    id: nextWidgetId(project.widgets),
+    type,
+    importance: 2 as Importance,
+    ...seed,
+    variant: opts.variant && def.variants.some((v) => v.id === opts.variant) ? opts.variant : seed.variant,
+    style: { ...seed.style, ...opts.style },
+    placement: { size: opts.size ?? 'auto' },
+  } as WidgetInstance;
+}
+
+/** 대상 위젯이 지워졌으면 자동으로 */
+const validIntent = (i: Intent, p: Project): Intent => ('target' in i && !p.widgets.some((w) => w.id === i.target) ? { kind: 'auto' } : i);
+
 export const useProjectStore = create<StoreState>((set, get) => {
   /** 새 프로젝트 상태를 히스토리와 함께 반영. 같은 coalesceKey로 연속 입력하면 하나로 합친다. */
   const commit = (next: Project, coalesceKey?: string) => {
@@ -178,38 +204,66 @@ export const useProjectStore = create<StoreState>((set, get) => {
 
     addWidget(type, opts = {}) {
       const { project } = get();
-      const def = getDefinition(type);
-      const seed = def.create();
-      const id = nextWidgetId(project.widgets);
-      const widget = {
-        id,
-        type,
-        importance: 2 as Importance,
-        ...seed,
-        variant: opts.variant && def.variants.some((v) => v.id === opts.variant) ? opts.variant : seed.variant,
-        style: { ...seed.style, ...opts.style },
-        placement: { size: opts.size ?? 'auto' },
-      } as WidgetInstance;
-      const widgets = [...project.widgets];
-      const at = opts.at === undefined ? insertionIndex(widgets, widget) : Math.max(0, Math.min(widgets.length, opts.at));
-      // 놓은 위치(드롭 대상)의 칸을 먼저 나눠 본다
-      const prefer = opts.at !== undefined ? project.widgets[at]?.id : undefined;
-      const placed = placeNew(ctxOf(project), widget, prefer);
-      if (!placed) {
-        get().notify(FULL_MESSAGE);
-        return '';
+      const widget = newWidget(project, type, opts);
+      const id = widget.id;
+      // 위젯 위에 놓았을 때(드롭 대상)는 그 위젯의 칸을 먼저 나눈다
+      if (opts.at !== undefined) {
+        const widgets = [...project.widgets];
+        const at = Math.max(0, Math.min(widgets.length, opts.at));
+        const placed = placeNew(ctxOf(project), widget, project.widgets[at]?.id);
+        if (!placed) {
+          get().notify(FULL_MESSAGE);
+          return '';
+        }
+        widgets.splice(at, 0, widget);
+        commit({ ...project, widgets, layout: placed.layout });
+      } else {
+        const placed = placeWithIntent(ctxOf(project), widget, validIntent(opts.intent ?? get().placeIntent, project));
+        if (!placed) {
+          get().notify(FULL_MESSAGE);
+          return '';
+        }
+        commit({ ...project, widgets: placed.widgets, layout: placed.layout });
       }
-      widgets.splice(at, 0, widget);
-      commit({ ...project, widgets, layout: placed.layout });
-      set({ selectedId: id });
+      set({ selectedId: id, selectedIds: [id], placeGhost: null });
       return id;
+    },
+
+    placeIntent: { kind: 'auto' },
+    setPlaceIntent(i) {
+      set({ placeIntent: i });
+    },
+    placeGhost: null,
+    previewAdd(type) {
+      if (!type) return set({ placeGhost: null });
+      const { project, placeIntent } = get();
+      const widget = newWidget(project, type, {});
+      const placed = placeWithIntent(ctxOf(project), widget, validIntent(placeIntent, project));
+      set({ placeGhost: placed ? { type, layout: placed.layout, newId: widget.id } : false });
+    },
+
+    applyRecommendation(id) {
+      const { project } = get();
+      if (project.widgets.some((w) => w.placement?.pin)) {
+        get().notify('고정한 위젯이 있어 추천 배치를 적용하지 않았습니다. 고정을 풀면 적용할 수 있습니다.');
+        return false;
+      }
+      const r = recommendLayouts(project.widgets, project.layoutMode, editArea(project)).find((x) => x.id === id);
+      if (!r) {
+        get().notify('지금 위젯으로는 이 배치를 만들 수 없습니다.');
+        return false;
+      }
+      // 위젯 순서는 그대로 두고 배치만 바꾼다 (같은 추천을 다시 계산해도 같은 결과)
+      const widgets = project.widgets.map((w) => ({ ...w, placement: { ...placementOf(w), span: null } }));
+      commit({ ...project, widgets, layout: r.layout, layoutPreset: null });
+      return true;
     },
 
     canAdd(type) {
       const { project } = get();
       const seed = getDefinition(type).create();
       const probe = { id: '__probe__', type, importance: 2, ...seed, placement: { size: 'auto' } } as WidgetInstance;
-      return placeNew(ctxOf(project), probe) !== null;
+      return placeWithIntent(ctxOf(project), probe) !== null;
     },
 
     replaceType(id, type) {
@@ -217,7 +271,9 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const old = project.widgets.find((w) => w.id === id);
       if (!old) return false;
       const seed = getDefinition(type).create();
-      const next = { id, type, importance: old.importance, ...seed, style: { ...seed.style, design: old.style.design, color: old.style.color, material: old.style.material }, placement: { ...placementOf(old), span: null } } as WidgetInstance;
+      // 데이터 연결은 새 종류도 연결할 수 있으면 그대로 옮긴다(값 열 수만 맞춘다) — 그래프 종류만 바뀐다
+      const keepBinding = old.binding && BINDABLE.includes(type) ? { ...old.binding, y: MULTI_Y.includes(type) ? old.binding.y : type === 'variance' ? old.binding.y.slice(0, 2) : old.binding.y.slice(0, 1) } : undefined;
+      const next = { id, type, importance: old.importance, ...seed, title: old.title || seed.title, style: { ...seed.style, design: old.style.design, color: old.style.color, material: old.style.material }, placement: { ...placementOf(old), span: null }, ...(keepBinding ? { binding: keepBinding } : {}) } as WidgetInstance;
       const widgets = project.widgets.map((w) => (w.id === id ? next : w));
       const item = project.layout.items.find((i) => i.widgetId === id)!;
       if (fitsRect(ctxOf(project), next, item)) {
@@ -318,9 +374,10 @@ export const useProjectStore = create<StoreState>((set, get) => {
     autoArrange() {
       const { project } = get();
       // 고정·크기 고정은 유지하고, 나머지는 처음부터 최적화
-      const widgets = autoOrder(project.widgets).map((w) => ({ ...w, placement: { ...placementOf(w), span: null } }));
-      const next = { ...project, widgets };
-      commit({ ...next, layout: editLayout(next, { prev: project.layout }), layoutPreset: null });
+      // 여러 배치 후보를 만들어 평가하고, 기존 방식보다 뚜렷하게 나을 때만 다른 후보를 고른다
+      const freed = project.widgets.map((w) => ({ ...w, placement: { ...placementOf(w), span: null } }));
+      const r = smartLayout(freed, project.layoutMode, editArea(project), { prev: project.layout });
+      commit({ ...project, widgets: r.widgets, layout: r.layout, layoutPreset: null });
     },
 
     loadProject(next) {

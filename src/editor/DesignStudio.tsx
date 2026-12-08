@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import type { Project } from '@/shared-types';
 import { useProjectStore } from '@/project-store/store';
 import { LAYOUT_PRESETS, presetLayout } from '@/layout-engine/presets';
+import { RECOMMENDATIONS, recommendLayouts } from '@/layout-engine/intelligent';
 import { DENSITIES, DESIGN_PRESETS, DESIGN_THEMES, currentStyle } from '@/theme-engine';
 import { editArea, editLayout } from '@/canvas';
 import { Thumb } from '@/studio/Thumb';
@@ -36,6 +37,16 @@ export function DesignStudio({ onClose }: { onClose(): void }) {
       }),
     [project],
   );
+  // 배치 추천: 같은 위젯·데이터로 실제로 다른 배치 6가지 (크기·위계·묶음이 달라진다)
+  const recs = useMemo(() => {
+    const list = recommendLayouts(project.widgets, project.layoutMode, editArea(project));
+    const key = (items: Project['layout']['items']) => [...items].sort((a, b) => a.widgetId.localeCompare(b.widgetId)).map((i) => `${i.widgetId}:${i.x},${i.y},${i.w},${i.h}`).join('|');
+    const cur = key(project.layout.items);
+    return RECOMMENDATIONS.map((r) => {
+      const hit = list.find((x) => x.id === r.id);
+      return { ...r, hit, preview: hit ? ({ ...project, widgets: hit.widgets, layout: hit.layout } as Project) : null, current: !!hit && key(hit.layout.items) === cur };
+    });
+  }, [project]);
   const themedList = useMemo(() => ALL_THEMES.map((t) => themed(t)), [project, overwrite]); // eslint-disable-line react-hooks/exhaustive-deps
   const denseList = useMemo(() => DENSITIES.map((d) => dense(d.gap, d.id)), [project]); // eslint-disable-line react-hooks/exhaustive-deps
   function themed(t: (typeof ALL_THEMES)[number]): Project {
@@ -80,6 +91,28 @@ export function DesignStudio({ onClose }: { onClose(): void }) {
               지금 위젯 {project.widgets.length}개와 데이터로 그린 실제 미리보기입니다. 위젯을 더하거나 빼지 않고, 디자인·데이터는 그대로 둡니다.
               {fixed ? <b> 고정한 위젯 {fixed}개가 있어 틀을 적용하려면 고정을 먼저 풀어야 합니다.</b> : null}
             </p>
+            <h4 className="ds-design-h">추천 배치</h4>
+            <div className="ds-design-grid" data-testid="recommendations">
+              {recs.map((r) => (
+                <button
+                  key={r.id}
+                  className="ds-design-card"
+                  disabled={!r.preview || fixed > 0 || !!r.hit?.duplicateOf}
+                  aria-pressed={r.current}
+                  onClick={() => st.applyRecommendation(r.id)}
+                  data-testid={`recommend-${r.id}`}
+                  title={!r.preview ? '지금 위젯으로는 이 배치를 만들 수 없습니다' : r.hit?.duplicateOf ? '다른 추천과 같은 배치입니다' : undefined}
+                >
+                  {r.preview ? <Thumb project={r.preview} eager /> : <div className="ds-design-na">지금 위젯으로는 만들 수 없는 배치</div>}
+                  <b>
+                    {r.label}
+                    {r.current ? <em>지금 배치</em> : r.hit?.duplicateOf ? <em>{RECOMMENDATIONS.find((x) => x.id === r.hit!.duplicateOf)?.label}과 같음</em> : null}
+                  </b>
+                  <span>{r.description}</span>
+                </button>
+              ))}
+            </div>
+            <h4 className="ds-design-h">보고서 틀</h4>
             <div className="ds-design-grid">
               {layouts.map((l) => (
                 <button

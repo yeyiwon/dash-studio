@@ -161,3 +161,14 @@ interface WidgetDefinition<T> {
 - 업무 위젯: KPI Summary(kpigroup), Report Table(fintable, 소계·합계), Variance Bubble(bubble), KPI Icon/Ring, Ratio Gauge, Gradient Stroke, 비교선(목표·평균·이전 기간).
 - 업무 보고 프리셋 6종, 목적별 디자인 추천 7종, 정보 밀도 4단계.
 - PPTX: 이미지(화면 그대로) 구현, 편집 가능(실험) — 텍스트·KPI·표·기본 차트는 PowerPoint 요소, 나머지는 이미지(슬라이드 노트에 목록). 출력 전용 '회사 제출용' 스타일(원본 유지, 브랜드 색).
+
+## Phase 08 — Intelligent Composition & Visual Intelligence
+
+- 의미 모델(`layout-engine/semantics.ts`): 위젯마다 정보 유형·권장 영역(요약/분석/상세)·강조·밀도, 관련 위젯(같은 데이터 소스 > 제목 핵심어 > 같은 유형). 기본 성향일 뿐 강제하지 않는다.
+- 품질 평가(`layout-engine/quality.ts`): 위반(겹침·밖·최소 크기·고정 이동·무단 확장·넣지 못함)은 점수가 아니라 거부. 점수 = 가독성·위계·균형·비율(평균+최악)·정렬(기준선 수)·인접성·빈 공간·의도·보존. 사용자에게 보이지 않는다.
+- 후보 생성·선택(`layout-engine/intelligent.ts`): 기존 DP(순서·면적 배분 변형) + 의미 영역 띠 배치(`bandLayout`) + 보고서 틀. 자동 배치는 기존 결과를 기준으로 MARGIN(0.015) 이상 나을 때만 다른 후보로 바꾼다.
+- Smart Placement: 자동·위·가운데·아래·왼쪽·오른쪽·선택 위젯 앞/옆/뒤. 후보 = 국소 삽입 전체 + 의도 순서 재배치 + 띠 배치. 추가 전 미리보기(새 자리·움직이는 위젯), 공간이 없으면 추가하지 않음.
+- 배치 추천 6종(핵심 지표·균형·분석·상세·경영진·비대칭 Bento): 실제 렌더 미리보기, 같은 배치는 표시.
+- 시각화 추천(`data-engine/recommend.ts`): 연결된 표의 구조(시간 축·항목 수·음수·목표 열·값 열 수)로 그래프 추천 + 이유. 그래프를 바꿔도 데이터 연결 유지. 데이터가 없으면 추천하지 않는다.
+- 디자인 검사(`design-system/audit.ts` + `editor/DesignCheck.tsx`): 규칙 검사(공간·밀도·항목 과다·그래프/데이터 조합·강조색·금액 단위·빈 공간·정렬·위계) + 화면 측정(10.5px 미만 글자·대비 3:1 미만·말줄임 잘림). 수정은 누른 항목만.
+- 측정: `BENCH=1 npx vitest run tests/unit/layout-bench.test.ts` → scratch/bench.json, 배치 그림은 tests/bench/viz.ts.

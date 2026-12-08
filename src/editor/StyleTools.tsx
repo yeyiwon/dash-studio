@@ -321,6 +321,16 @@ export function ContextMenu({ at, onClose, onRename }: { at: { id: string; x: nu
           <button role="menuitem" onClick={run(() => st.duplicateWidget(at.id))} data-testid="cm-duplicate">
             복제<kbd>{MOD}D</kbd>
           </button>
+          <button
+            role="menuitem"
+            onClick={run(() => {
+              st.setPlaceIntent({ kind: 'near', target: at.id });
+              window.dispatchEvent(new Event('ds:open-add'));
+            })}
+            data-testid="cm-add-near"
+          >
+            옆에 위젯 추가
+          </button>
           <button role="menuitem" onClick={run(() => st.copyStyle(at.id))} data-testid="cm-copy-style">
             스타일 복사<kbd>{MOD === '⌘' ? '⌥⌘C' : 'Ctrl+Alt+C'}</kbd>
           </button>

@@ -80,6 +80,7 @@ export function CanvasView() {
   const selectedId = useProjectStore((s) => s.selectedId);
   const selectedIds = useProjectStore((s) => s.selectedIds);
   const preview = useProjectStore((s) => s.preview);
+  const placeGhost = useProjectStore((s) => s.placeGhost);
   const { select, setZoom } = useProjectStore.getState();
   // Shift·⌘ 클릭 = 다중 선택 (렌더러의 선택 신호를 이 값으로 가른다)
   const additive = useRef(false);
@@ -393,6 +394,20 @@ export function CanvasView() {
                     })()
                   : null}
                 {ghost ? <div className={`ds-ghost ${drag?.kind}`} data-testid="drag-ghost" style={ghost} /> : null}
+                {placeGhost && placeGhost.layout.grid.cols === view.layout.grid.cols && !drag
+                  ? placeGhost.layout.items.map((it) => {
+                      // 추가 전 미리보기: 새 위젯 자리(채움) + 자리가 바뀌는 기존 위젯(점선)
+                      const cur = itemOf(it.widgetId);
+                      const isNew = it.widgetId === placeGhost.newId;
+                      if (!isNew && cur && cur.x === it.x && cur.y === it.y && cur.w === it.w && cur.h === it.h) return null;
+                      const r = rectOf(it);
+                      return (
+                        <div key={it.widgetId} className={`ds-place${isNew ? ' new' : ''}`} data-testid={isNew ? 'place-ghost' : 'place-moved'} style={{ left: r.left, top: r.top, width: r.width, height: r.height, borderWidth: 2 * inv }}>
+                          {isNew ? <span style={{ transform: `scale(${Math.min(inv, 2.6)})` }}>여기에 추가</span> : null}
+                        </div>
+                      );
+                    })
+                  : null}
                 {view.layout.items
                   .filter((it) => project.widgets.find((w) => w.id === it.widgetId)?.placement?.pin)
                   .map((it) => {

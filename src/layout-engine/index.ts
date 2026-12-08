@@ -33,6 +33,8 @@ export interface LayoutOptions {
   /** 이전 배치. keepSizes면 모든 위젯의 현재 크기를 부드럽게 유지하고, 크기 고정 위젯은 강하게 유지한다 */
   prev?: LayoutResult;
   keepSizes?: boolean;
+  /** 위젯별 면적 배분 배수(배치 추천 프로필용). 기본 1 */
+  weightOf?: (w: WidgetInstance) => number;
 }
 
 export function gridFor(area: LayoutArea): { cols: number; rows: number } {
@@ -254,6 +256,7 @@ function buildSpecs(widgets: WidgetInstance[], mode: LayoutMode, compact: boolea
     let weight = m.weight * sc.weight * (w.importance === 3 ? 1.6 : w.importance === 1 ? 0.7 : 1);
     if (mode === 'compact') weight = Math.pow(weight, 0.35);
     if (w.id === heroId) weight *= 3.5;
+    if (opts.weightOf) weight *= opts.weightOf(w);
     return { w, m, sc, weight };
   });
   const sum = raw.reduce((a, r) => a + r.weight, 0) || 1;
@@ -440,41 +443,106 @@ export function fitsRect(c: EditContext, w: WidgetInstance, r: Pick<GridRect, 'w
  * 편안한 크기 → 최소 가독 크기 순으로 찾고, 없으면 null.
  */
 export function insertLocal(c: EditContext, incoming: WidgetInstance, preferId?: string): LayoutResult | null {
+  for (const compact of [false, true]) {
+    const opts = insertOptions(c, incoming, compact);
+    const pools = preferId ? [opts.filter((o) => o.split === preferId), opts] : [opts];
+    for (const pool of pools) {
+      const best = pool.reduce<InsertOption | null>((b, o) => (!b || o.cost < b.cost - 1e-9 ? o : b), null);
+      if (best) return best.layout;
+    }
+  }
+  return null;
+}
+
+export interface InsertOption {
+  /** 나눈 기존 위젯 */
+  split: string;
+  cost: number;
+  layout: LayoutResult;
+}
+
+/** 국소 삽입 후보 전체: 고정되지 않은 각 위젯 칸을 가로·세로로 나누는 모든 경우 (최소 크기를 지키는 것만) */
+export function insertOptions(c: EditContext, incoming: WidgetInstance, compact: boolean): InsertOption[] {
   const all = [...c.widgets, incoming];
   const byWidget = new Map(all.map((w) => [w.id, w]));
-  for (const compact of [false, true]) {
-    const { g, byId } = ctxSpecs(c, all, compact);
-    const sNew = byId.get(incoming.id)!;
-    const pools = preferId ? [c.layout.items.filter((i) => i.widgetId === preferId), c.layout.items] : [c.layout.items];
-    for (const pool of pools) {
-      let best: { cost: number; items: LayoutItem[] } | null = null;
-      for (const it of pool) {
-        if (!movable(byWidget.get(it.widgetId))) continue;
-        const sOld = byId.get(it.widgetId)!;
-        const base = leafCost(sOld, it.w, it.h, g, compact);
-        for (const orient of [0, 1] as const) {
-          const len = orient === 0 ? it.w : it.h;
-          for (let cut = 1; cut < len; cut++) {
-            for (const newFirst of [false, true]) {
-              const a = orient === 0 ? { x: it.x, y: it.y, w: cut, h: it.h } : { x: it.x, y: it.y, w: it.w, h: cut };
-              const b = orient === 0 ? { x: it.x + cut, y: it.y, w: it.w - cut, h: it.h } : { x: it.x, y: it.y + cut, w: it.w, h: it.h - cut };
-              const [ro, rn] = newFirst ? [b, a] : [a, b];
-              const co = leafCost(sOld, ro.w, ro.h, g, compact);
-              const cn = leafCost(sNew, rn.w, rn.h, g, compact);
-              if (!Number.isFinite(co) || !Number.isFinite(cn)) continue;
-              const cost = co + cn - base;
-              if (!best || cost < best.cost - 1e-9) {
-                best = {
-                  cost,
-                  items: [...c.layout.items.map((x) => (x.widgetId === it.widgetId ? { ...x, ...ro } : x)), { widgetId: incoming.id, ...rn }],
-                };
-              }
-            }
-          }
+  const { g, byId } = ctxSpecs(c, all, compact);
+  const sNew = byId.get(incoming.id)!;
+  const out: InsertOption[] = [];
+  for (const it of c.layout.items) {
+    if (!movable(byWidget.get(it.widgetId))) continue;
+    const sOld = byId.get(it.widgetId)!;
+    const base = leafCost(sOld, it.w, it.h, g, compact);
+    for (const orient of [0, 1] as const) {
+      const len = orient === 0 ? it.w : it.h;
+      for (let cut = 1; cut < len; cut++) {
+        for (const newFirst of [false, true]) {
+          const a = orient === 0 ? { x: it.x, y: it.y, w: cut, h: it.h } : { x: it.x, y: it.y, w: it.w, h: cut };
+          const b = orient === 0 ? { x: it.x + cut, y: it.y, w: it.w - cut, h: it.h } : { x: it.x, y: it.y + cut, w: it.w, h: it.h - cut };
+          const [ro, rn] = newFirst ? [b, a] : [a, b];
+          const co = leafCost(sOld, ro.w, ro.h, g, compact);
+          const cn = leafCost(sNew, rn.w, rn.h, g, compact);
+          if (!Number.isFinite(co) || !Number.isFinite(cn)) continue;
+          out.push({
+            split: it.widgetId,
+            cost: co + cn - base,
+            layout: { ...c.layout, items: [...c.layout.items.map((x) => (x.widgetId === it.widgetId ? { ...x, ...ro } : x)), { widgetId: incoming.id, ...rn }], overflow: [], usedFallback: compact },
+          });
         }
       }
-      if (best) return { ...c.layout, items: best.items, overflow: [], usedFallback: compact };
     }
+  }
+  return out;
+}
+
+/**
+ * 띠(band) 배치: 위젯 묶음을 위→아래(dir 'col') 또는 왼쪽→오른쪽(dir 'row') 띠로 나눠 넣는다.
+ * 각 띠의 높이(너비)는 모든 정수 분할을 비교해 비용이 가장 낮은 것을 고른다. 고정 위젯이 있으면 쓰지 않는다.
+ * 의미 영역(요약 → 분석 → 상세)을 그대로 지키는 후보를 만들 때 쓴다.
+ */
+export function bandLayout(groups: WidgetInstance[][], dir: 'col' | 'row', mode: LayoutMode, area: LayoutArea, opts: LayoutOptions = {}): LayoutResult | null {
+  const bands = groups.filter((g) => g.length);
+  const { cols, rows } = gridFor(area);
+  if (!bands.length || bands.length > 4) return null;
+  const all = bands.flat();
+  if (all.some((w) => w.placement?.pin)) return null;
+  const g = geometry(area, cols, rows, rows);
+  const len = dir === 'col' ? rows : cols;
+  for (const compact of mode === 'compact' ? [false] : [false, true]) {
+    const totalPx = spanPx(cols, g.colPx, g.gap) * spanPx(rows, g.rowPx, g.gap);
+    const specs = buildSpecs(all, mode, compact, totalPx, opts);
+    let k = 0;
+    const solvers = bands.map((b) => {
+      const s = new Solver(specs.slice(k, k + b.length), g, compact, []);
+      k += b.length;
+      return s;
+    });
+    let best: { cost: number; sizes: number[] } | null = null;
+    const rec = (i: number, left: number, sizes: number[], cost: number) => {
+      if (best && cost >= best.cost) return;
+      if (i === bands.length - 1) {
+        const c = cost + (dir === 'col' ? solvers[i].best(0, bands[i].length - 1, cols, left) : solvers[i].best(0, bands[i].length - 1, left, rows));
+        if (Number.isFinite(c) && (!best || c < best.cost)) best = { cost: c, sizes: [...sizes, left] };
+        return;
+      }
+      for (let s = 1; s <= left - (bands.length - 1 - i); s++) {
+        const c = dir === 'col' ? solvers[i].best(0, bands[i].length - 1, cols, s) : solvers[i].best(0, bands[i].length - 1, s, rows);
+        if (!Number.isFinite(c)) continue;
+        rec(i + 1, left - s, [...sizes, s], cost + c);
+      }
+    };
+    rec(0, len, [], 0);
+    if (!best) continue;
+    const items: LayoutItem[] = [];
+    let off = 0;
+    k = 0;
+    (best as { sizes: number[] }).sizes.forEach((size, i) => {
+      const out: { idx: number; rect: GridRect }[] = [];
+      if (dir === 'col') solvers[i].emit(0, bands[i].length - 1, 0, off, cols, size, out);
+      else solvers[i].emit(0, bands[i].length - 1, off, 0, size, rows, out);
+      for (const o of out) items.push({ widgetId: bands[i][o.idx].id, ...o.rect });
+      off += size;
+    });
+    return { mode, items, overflow: [], usedFallback: compact, grid: { cols, rows, baseRows: rows }, ignoredPins: [] };
   }
   return null;
 }

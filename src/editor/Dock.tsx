@@ -8,6 +8,7 @@ import { COLLECTIONS } from '@/design-system';
 import { WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
 import { useCapacity } from './useCapacity';
 import { FULL_MESSAGE } from '@/project-store/store';
+import { INTENT_LABELS, type Intent } from '@/layout-engine/intelligent';
 
 const press = { scale: 0.92 };
 const spring = { type: 'spring', stiffness: 520, damping: 32, mass: 0.7 } as const;
@@ -167,6 +168,37 @@ export function HistoryCapsule() {
   );
 }
 
+// ── 배치 의도: 위젯을 어디쯤 넣을지 (기본 자동). 세부 위치와 크기는 엔진이 정한다 ──
+function PlaceIntentBar() {
+  const intent = useProjectStore((s) => s.placeIntent);
+  const selectedId = useProjectStore((s) => s.selectedId);
+  const target = useProjectStore((s) => ('target' in s.placeIntent ? s.project.widgets.find((w) => w.id === (s.placeIntent as { target: string }).target) : null) ?? (s.selectedId ? s.project.widgets.find((w) => w.id === s.selectedId) : null));
+  const set = (i: Intent) => useProjectStore.getState().setPlaceIntent(i);
+  const tid = target?.id ?? selectedId;
+  return (
+    <div className="ds-intent" role="radiogroup" aria-label="넣을 위치" data-testid="place-intent">
+      <span>넣을 위치</span>
+      <div>
+        {INTENT_LABELS.map((l) => (
+          <button key={l.kind} role="radio" aria-checked={intent.kind === l.kind} onClick={() => set({ kind: l.kind } as Intent)} data-testid={`intent-${l.kind}`}>
+            {l.label}
+          </button>
+        ))}
+      </div>
+      {tid ? (
+        <div className="rel">
+          <em title={target?.title}>‘{(target?.title ?? '').slice(0, 10)}’</em>
+          {(['before', 'near', 'after'] as const).map((k) => (
+            <button key={k} role="radio" aria-checked={intent.kind === k} onClick={() => set({ kind: k, target: tid })} data-testid={`intent-${k}`}>
+              {k === 'before' ? '앞' : k === 'near' ? '옆' : '뒤'}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // ── Floating Dock ────────────────────────────────────────
 const LAYOUTS: { id: LayoutMode; label: string; hint: string }[] = [
   { id: 'balanced', label: '균형', hint: '중요도와 비율을 고르게' },
@@ -182,6 +214,15 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
   const [menu, setMenu] = useState<null | 'add' | 'design'>(null);
   const ref = useOutside(menu !== null, () => setMenu(null));
   const cap = useCapacity();
+  useEffect(() => {
+    // 우클릭 메뉴의 '옆에 추가' 등에서 추가 메뉴를 연다
+    const open = () => setMenu('add');
+    window.addEventListener('ds:open-add', open);
+    return () => window.removeEventListener('ds:open-add', open);
+  }, []);
+  useEffect(() => {
+    if (menu !== 'add') useProjectStore.getState().previewAdd(null);
+  }, [menu]);
 
   return (
     <motion.div className="ds-dock" ref={ref} role="toolbar" aria-label="편집 도구" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
@@ -217,14 +258,18 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
           <span>{cap.any ? '위젯' : '공간 부족'}</span>
         </motion.button>
         <Pop open={menu === 'add'} testId="dock-add-menu">
-          <div className="ds-dock-add">
+          <PlaceIntentBar />
+          <div className="ds-dock-add" onMouseLeave={() => useProjectStore.getState().previewAdd(null)}>
             {WIDGET_ORDER.map((t) => (
               <button
                 key={t}
                 disabled={!cap.can[t]}
                 title={cap.can[t] ? undefined : '이 위젯이 들어갈 공간이 없습니다'}
+                onMouseEnter={() => useProjectStore.getState().previewAdd(t)}
+                onFocus={() => useProjectStore.getState().previewAdd(t)}
                 onClick={(e) => {
                   setMenu(null);
+                  useProjectStore.getState().previewAdd(null);
                   // 바로 추가(한 번). 디자인을 먼저 고르고 싶으면 Shift+클릭 또는 왼쪽 갤러리
                   if (e.shiftKey) window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
                   else useProjectStore.getState().addWidget(t);

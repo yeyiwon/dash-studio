@@ -1,7 +1,7 @@
 import { arc, pie, type PieArcDatum } from 'd3-shape';
 import type { SeriesPoint, WidgetInstance } from '@/shared-types';
 import { formatShort, formatValue, unitLabel } from './format';
-import { EmptyState, PAD, TITLE_H, WidgetFrame, tabular, type WidgetRenderProps } from './shared';
+import { EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
 
 export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'donut'>>) {
   const d = widget.data;
@@ -23,18 +23,37 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
   const pct = (v: number) => ((v / total) * 100).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const totalF = formatValue(total, d.kind, unit, d.countSuffix);
 
-  const legend = (cols: number, rowGap: number, fontSize: number) => (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, rowGap, columnGap: 18, ...tabular }}>
-      {segs.map((s, i) => (
-        <div key={i} style={{ display: 'grid', gridTemplateColumns: '10px 1fr auto auto', alignItems: 'center', columnGap: 10, fontSize }}>
-          <span style={{ width: 10, height: 10, borderRadius: 3, background: colors[i % colors.length] }} />
-          <span style={{ color: theme.color.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.label}</span>
-          <span style={{ color: theme.color.muted, whiteSpace: 'nowrap' }}>{formatShort(s.value, d.kind, unit, d.countSuffix)}</span>
-          <span style={{ color: theme.color.ink, fontWeight: 600, minWidth: 46, textAlign: 'right' }}>{pct(s.value)}%</span>
-        </div>
-      ))}
-    </div>
-  );
+  // 크기별 정보 구성: 작으면 큰 항목 몇 개와 비율만, 보통이면 전체 범례, 크면 범례 + 한 줄 요약
+  const density = densityOf(width, height);
+  const limit = density === 'compact' ? 3 : segs.length;
+  const legend = (cols: number, rowGap: number, fontSize: number) => {
+    // 작을 때는 큰 항목부터 (색은 원래 항목 순서를 유지)
+    const order = segs.map((s, i) => ({ s, i }));
+    const shown = (limit < segs.length ? [...order].sort((a, b) => b.s.value - a.s.value).slice(0, limit) : order);
+    const rest = segs.length - shown.length;
+    const restSum = segs.reduce((a, x) => a + x.value, 0) - shown.reduce((a, x) => a + x.s.value, 0);
+    const showValue = density !== 'compact';
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, rowGap, columnGap: 18, ...tabular }} data-density={density}>
+        {shown.map(({ s, i }) => (
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: showValue ? '10px 1fr auto auto' : '10px 1fr auto', alignItems: 'center', columnGap: 10, fontSize }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: colors[i % colors.length] }} />
+            <span style={{ color: theme.color.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.label}</span>
+            {showValue ? <span style={{ color: theme.color.muted, whiteSpace: 'nowrap' }}>{formatShort(s.value, d.kind, unit, d.countSuffix)}</span> : null}
+            <span style={{ color: theme.color.ink, fontWeight: 600, minWidth: 46, textAlign: 'right' }}>{pct(s.value)}%</span>
+          </div>
+        ))}
+        {rest > 0 ? <div style={{ fontSize: fontSize - 1.5, color: theme.color.muted, paddingLeft: 20 }}>외 {rest}개 항목 {pct(restSum)}%</div> : null}
+      </div>
+    );
+  };
+  const lead = segs.reduce((a, b) => (b.value > a.value ? b : a), segs[0]);
+  const summary =
+    density === 'expanded' && segs.length >= 2 ? (
+      <p style={{ margin: '14px 0 0', fontSize: 13, lineHeight: 1.45, color: theme.color.inkSoft }} data-testid="donut-summary">
+        가장 큰 항목은 ‘{lead.label}’로 전체의 {pct(lead.value)}%입니다.
+      </p>
+    ) : null;
 
   const pieGen = pie<SeriesPoint>().value((s) => s.value).sort(null);
 
@@ -181,12 +200,15 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
               <div style={{ fontSize: 13, color: theme.color.muted }}>합계</div>
               <div style={{ fontSize: Math.max(18, inner * 0.36), fontWeight: theme.numberWeight, color: theme.color.ink, letterSpacing: theme.numberTracking }}>
                 {totalF.number}
-                <span style={{ fontSize: '0.5em', marginLeft: 2 }}>{totalF.suffix}</span>
+                <span style={{ fontSize: Math.max(11, Math.max(18, inner * 0.36) * 0.5), marginLeft: 2 }}>{totalF.suffix}</span>
               </div>
             </div>
           </div>
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>{legend(1, 12, 14)}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {legend(1, 12, 14)}
+          {summary}
+        </div>
       </div>
     </WidgetFrame>
   );

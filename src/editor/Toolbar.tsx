@@ -4,7 +4,7 @@ import { useProjectStore } from '@/project-store/store';
 import { TEMPLATES, blankWith } from '@/project-store/templates';
 import { DESIGN_PRESETS } from '@/theme-engine';
 import type { LayoutMode } from '@/shared-types';
-import { IconChevronLeft, IconCapture, IconDownload, IconPalette, IconPlay, IconTable, LogoMark } from './icons';
+import { IconChevronLeft, IconCapture, IconDownload, IconPalette, IconCheck, IconPlay, IconTable, LogoMark } from './icons';
 import { useWorkspace, createFrom } from '@/persistence/workspace';
 import { download, listTemplates, makeBackup, safeName, saveTemplate, uid, type TemplateRecord } from '@/persistence';
 
@@ -41,6 +41,9 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
         </button>
         <button className="ds-btn ghost" onClick={() => window.dispatchEvent(new CustomEvent('ds:open-design'))} data-testid="open-design" title="레이아웃 틀 · 테마 · 밀도">
           <IconPalette /> <span className="hide-narrow">디자인</span>
+        </button>
+        <button className="ds-btn ghost" onClick={() => window.dispatchEvent(new Event('ds:toggle-check'))} data-testid="open-check" title="디자인 검사 — 작은 글자·낮은 대비·잘림·단위·색·배치">
+          <IconCheck /> <span className="hide-narrow">검사</span>
         </button>
         <button className="ds-btn ghost" onClick={() => useProjectStore.getState().setWorkspaceMode(true)} data-testid="enter-workspace" title="Workspace — 편집 도구 없이 업무 화면으로 사용">
           <IconPlay /> <span className="hide-narrow">Workspace</span>

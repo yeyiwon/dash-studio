@@ -10,6 +10,7 @@ import { CaptureMode } from './CaptureMode';
 import { IconClose } from './icons';
 import { DataStudio } from '@/data-studio/DataStudio';
 import { DesignStudio } from './DesignStudio';
+import { DesignCheck } from './DesignCheck';
 import { WorkspaceMode } from './WorkspaceMode';
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -22,6 +23,12 @@ export function Editor() {
   const dataOpen = useProjectStore((s) => s.dataStudio.open);
   const workspace = useProjectStore((s) => s.workspaceMode);
   const [designOpen, setDesignOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setCheckOpen((v) => !v);
+    window.addEventListener('ds:toggle-check', on);
+    return () => window.removeEventListener('ds:toggle-check', on);
+  }, []);
   useEffect(() => {
     const on = () => setDesignOpen(true);
     window.addEventListener('ds:open-design', on);
@@ -105,6 +112,7 @@ export function Editor() {
       {workspace ? <WorkspaceMode /> : null}
       {dataOpen ? <DataStudio /> : null}
       {designOpen ? <DesignStudio onClose={() => setDesignOpen(false)} /> : null}
+      {checkOpen ? <DesignCheck onClose={() => setCheckOpen(false)} /> : null}
       {stage}
       {status.state === 'done' || status.state === 'error' ? (
         <div className={`ds-toast ${status.state === 'error' ? 'error' : ''}`} role={status.state === 'error' ? 'alert' : 'status'} data-testid={`export-${status.state}`}>
