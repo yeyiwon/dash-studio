@@ -127,3 +127,12 @@ test('an edit made just before refresh is not lost', async ({ page }) => {
   await page.reload(); // 자동 저장(0.45초) 전에 새로 고침
   await expect(canvasWidgets(page)).toHaveCount(1);
 });
+
+test('old editor links on / are forwarded to /app', async ({ page }) => {
+  await page.goto('/?template=sales');
+  await expect(page).toHaveURL(/\/app#\/p\//);
+  await expect(canvasWidgets(page)).toHaveCount(7);
+  await page.goto('/#/studio');
+  await expect(page).toHaveURL(/\/app#\/studio/);
+  await expect(page.getByTestId('my-studio')).toBeVisible();
+});

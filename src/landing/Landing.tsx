@@ -1,4 +1,5 @@
 'use client';
+import { useEffect } from 'react';
 import { Page } from './parts';
 import { LiveStage } from './LiveStage';
 import { CaptureDemo, CollectionStrip, LayoutDemo, Pricing, Showcase, UseCases } from './sections';
@@ -13,6 +14,12 @@ const FLOW = [
 ];
 
 export function Landing() {
+  // 편집기가 '/'에 있던 시절의 주소(#/p/…, #/studio, ?template=, ?add=)는 편집기로 보낸다 — 기존 링크·북마크 보존
+  useEffect(() => {
+    const { hash, search } = window.location;
+    const q = new URLSearchParams(search);
+    if (/^#\/(p\/|studio)/.test(hash) || q.has('template') || q.has('add')) window.location.replace(`/app${search}${hash}`);
+  }, []);
   return (
     <Page current="/">
       <section className="ld-hero" aria-labelledby="hero-title">
