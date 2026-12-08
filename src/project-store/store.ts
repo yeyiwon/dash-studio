@@ -50,7 +50,15 @@ interface StoreState extends UiState {
   setPlaceIntent(i: Intent): void;
   /** 추가 전 미리보기: 이 종류를 지금 의도대로 넣으면 어디에 놓이는가 (null이면 공간 부족) */
   placeGhost: { type: WidgetType; layout: Project['layout']; newId: string } | null | false;
-  previewAdd(type: WidgetType | null): void;
+  /** intent를 주면 지금 고른 의도 대신 그 의도로 미리 본다(캔버스 위치 영역에 마우스를 올렸을 때) */
+  previewAdd(type: WidgetType | null, intent?: Intent): void;
+  /** 위젯 추가 메뉴가 열려 있는가 — 열려 있으면 캔버스에 넣을 위치 영역을 보여 준다 */
+  addOpen: boolean;
+  setAddOpen(open: boolean): void;
+  /** 위치 영역의 가능/불가능을 판단할 기준 위젯 종류(추가 메뉴에서 마지막으로 가리킨 종류) */
+  addProbe: WidgetType;
+  /** 이 종류를 이 의도로 넣을 수 있는가 */
+  intentFeasible(type: WidgetType, intent: Intent): boolean;
   /** 배치 추천 적용 */
   applyRecommendation(id: RecommendationId): boolean;
   /** 갤러리의 디자인 교체: 디자인·크기만 바꾸고 데이터는 유지. 한 번의 실행 취소 단위 */
@@ -234,12 +242,23 @@ export const useProjectStore = create<StoreState>((set, get) => {
       set({ placeIntent: i });
     },
     placeGhost: null,
-    previewAdd(type) {
+    previewAdd(type, intent) {
       if (!type) return set({ placeGhost: null });
       const { project, placeIntent } = get();
       const widget = newWidget(project, type, {});
-      const placed = placeWithIntent(ctxOf(project), widget, validIntent(placeIntent, project));
-      set({ placeGhost: placed ? { type, layout: placed.layout, newId: widget.id } : false });
+      const placed = placeWithIntent(ctxOf(project), widget, validIntent(intent ?? placeIntent, project));
+      set({ placeGhost: placed ? { type, layout: placed.layout, newId: widget.id } : false, addProbe: type });
+    },
+    addOpen: false,
+    setAddOpen(open) {
+      set(open ? { addOpen: true } : { addOpen: false, placeGhost: null });
+    },
+    addProbe: 'kpi',
+    intentFeasible(type, intent) {
+      const { project } = get();
+      const seed = getDefinition(type).create();
+      const probe = { id: '__probe__', type, importance: 2, ...seed, placement: { size: 'auto' } } as WidgetInstance;
+      return placeWithIntent(ctxOf(project), probe, validIntent(intent, project)) !== null;
     },
 
     applyRecommendation(id) {
@@ -263,7 +282,8 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const { project } = get();
       const seed = getDefinition(type).create();
       const probe = { id: '__probe__', type, importance: 2, ...seed, placement: { size: 'auto' } } as WidgetInstance;
-      return placeWithIntent(ctxOf(project), probe) !== null;
+      // 넣을 수 있는지만 본다: 국소 삽입 또는 크기를 유지한 재배치가 되는가 (placeWithIntent의 자동 후보와 같은 판정, 훨씬 가볍다)
+      return placeNew(ctxOf(project), probe) !== null;
     },
 
     replaceType(id, type) {

@@ -4,6 +4,7 @@ import { Onboarding } from './Onboarding';
 import { ContextMenu, DesignPopover, TitleEditor } from './StyleTools';
 import type { WidgetType } from '@/shared-types';
 import { motion, useReducedMotion } from 'motion/react';
+import { PlaceZones } from './PlaceZones';
 import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
 import { cellRect, swapLocal, type GridFrame } from '@/layout-engine';
@@ -394,6 +395,7 @@ export function CanvasView() {
                     })()
                   : null}
                 {ghost ? <div className={`ds-ghost ${drag?.kind}`} data-testid="drag-ghost" style={ghost} /> : null}
+                {!drag ? <PlaceZones frame={frame} items={view.layout.items} rectOf={rectOf} inv={inv} /> : null}
                 {placeGhost && placeGhost.layout.grid.cols === view.layout.grid.cols && !drag
                   ? placeGhost.layout.items.map((it) => {
                       // 추가 전 미리보기: 새 위젯 자리(채움) + 자리가 바뀌는 기존 위젯(점선)

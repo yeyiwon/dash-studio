@@ -97,7 +97,8 @@ function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close();
+    // 캔버스의 '넣을 위치' 영역을 누를 때는 추가 메뉴를 닫지 않는다
+    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-place-zone]') && close();
     const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('pointerdown', h);
     window.addEventListener('keydown', k);
@@ -213,6 +214,10 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
   const st = useProjectStore.getState();
   const [menu, setMenu] = useState<null | 'add' | 'design'>(null);
   const ref = useOutside(menu !== null, () => setMenu(null));
+  useEffect(() => {
+    useProjectStore.getState().setAddOpen(menu === 'add');
+    return () => useProjectStore.getState().setAddOpen(false);
+  }, [menu]);
   const cap = useCapacity();
   useEffect(() => {
     // 우클릭 메뉴의 '옆에 추가' 등에서 추가 메뉴를 연다

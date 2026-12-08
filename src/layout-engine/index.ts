@@ -127,6 +127,10 @@ class Solver {
   private memo: Float64Array;
   private choice: Int32Array;
   private posMemo = new Map<string, { cost: number; plan: number[] }>();
+  /** 위젯별 최소 칸 수(가로·세로·면적)의 누적 합 — 넣을 수 없는 영역을 바로 버리는 가지치기용 */
+  private minArea: Float64Array;
+  private minW: Int32Array;
+  private minH: Int32Array;
 
   constructor(
     private specs: Spec[],
@@ -138,6 +142,18 @@ class Solver {
     const size = n * n * (g.cols + 1) * (g.rows + 1);
     this.memo = new Float64Array(size).fill(-1);
     this.choice = new Int32Array(size).fill(-1);
+    const cells = (px: number, unit: number) => Math.max(1, Math.ceil((px - 0.5 + g.gap) / (unit + g.gap)));
+    this.minW = Int32Array.from(specs, (s) => cells(s.min.w, g.colPx));
+    this.minH = Int32Array.from(specs, (s) => cells(s.min.h, g.rowPx));
+    this.minArea = new Float64Array(specs.length + 1);
+    specs.forEach((_, i) => (this.minArea[i + 1] = this.minArea[i] + this.minW[i] * this.minH[i]));
+  }
+
+  /** i..j 위젯이 w×h 칸에 절대 들어갈 수 없는가 (필요 조건만 본다 — 결과는 바뀌지 않고 계산만 줄어든다) */
+  private impossible(i: number, j: number, w: number, h: number) {
+    if (this.minArea[j + 1] - this.minArea[i] > w * h) return true;
+    for (let k = i; k <= j; k++) if (this.minW[k] > w || this.minH[k] > h) return true;
+    return false;
   }
 
   private idx(i: number, j: number, w: number, h: number) {
@@ -149,6 +165,10 @@ class Solver {
     if (j < i) return emptyCost(w, h, this.g);
     const k0 = this.idx(i, j, w, h);
     if (this.memo[k0] >= 0) return this.memo[k0];
+    if (this.impossible(i, j, w, h)) {
+      this.memo[k0] = INF;
+      return INF;
+    }
     let best = INF;
     let pick = -1;
     if (i === j) {

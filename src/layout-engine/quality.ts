@@ -24,6 +24,8 @@ export interface QualityInput {
   /** 넣지 못한 위젯 */
   overflow?: string[];
   allowGrow?: boolean;
+  /** 평가 가중치 바꾸기 — 나중에 사용자가 실제로 고른 배치로 순위를 학습할 때 이 값만 바꿔 끼운다 */
+  weights?: Partial<Weights>;
 }
 
 export interface Quality {
@@ -42,7 +44,21 @@ export interface Quality {
   total: number;
 }
 
-const WEIGHTS = { readability: 0.18, hierarchy: 0.16, balance: 0.1, proportion: 0.18, alignment: 0.16, adjacency: 0.08, space: 0.06, intent: 0.3, preservation: 0.12 };
+/**
+ * 초기 가중치와 선정 이유 (합이 1일 필요는 없다 — 쓰인 항목의 가중치로 나눠 0~1로 정규화한다)
+ *  · intent 0.30      사용자가 위치를 직접 골랐다면 그 뜻이 가장 앞선다
+ *  · readability 0.18 숫자·그래프가 편안한 크기로 읽히는가가 보고 화면의 기본
+ *  · proportion 0.18  늘어나거나 찌그러진 위젯은 한 개만 있어도 전체가 어색해 보인다
+ *  · hierarchy 0.16   요약 → 분석 → 상세 순서와 중요도-면적 일치
+ *  · alignment 0.16   기준선이 적을수록 정돈돼 보인다(업무 화면의 인상을 크게 좌우)
+ *  · preservation 0.12 편집 중에는 기존 배치를 덜 흔드는 쪽이 예측 가능하다
+ *  · balance 0.10     면적 배분·무게 중심 — 위 항목들과 겹치는 부분이 있어 낮게
+ *  · adjacency 0.08   관련 위젯 인접 — 관련성 정보가 거칠어서 낮게
+ *  · space 0.06       빈 공간 — 엔진이 대부분 칸을 채우므로 구별력이 낮다
+ * 시각 품질을 숫자로 다 잴 수 있다고 보지 않는다: 이 점수는 후보 비교용이고, 최종 판단은 실제 화면 비교로 한다.
+ */
+export const DEFAULT_WEIGHTS = { readability: 0.18, hierarchy: 0.16, balance: 0.1, proportion: 0.18, alignment: 0.16, adjacency: 0.08, space: 0.06, intent: 0.3, preservation: 0.12 };
+export type Weights = typeof DEFAULT_WEIGHTS;
 
 export function pxGeometry(area: LayoutArea, grid: { cols: number; baseRows: number }) {
   const colPx = (area.width - area.gap * (grid.cols - 1)) / grid.cols;
@@ -240,7 +256,7 @@ export function evaluate(q: QualityInput): Quality {
   let total = 0;
   for (const [k, v] of Object.entries(scores)) {
     if (v === null) continue;
-    const w = WEIGHTS[k as keyof typeof WEIGHTS];
+    const w = q.weights?.[k as keyof Weights] ?? DEFAULT_WEIGHTS[k as keyof Weights];
     tw += w;
     total += w * v;
   }

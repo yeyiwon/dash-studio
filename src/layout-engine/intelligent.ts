@@ -9,7 +9,7 @@
 // 일반 사용자에게는 점수·가중치를 보여 주지 않는다. 결과만 보여 준다.
 import type { LayoutItem, LayoutMode, LayoutResult, WidgetInstance } from '@/shared-types';
 import { LAYOUT_META } from '@/widgets/meta';
-import { autoOrder, bandLayout, computeLayout, insertionIndex, insertOptions, type EditContext, type LayoutArea, type LayoutOptions } from './index';
+import { autoOrder, bandLayout, computeLayout, gridFor, insertionIndex, insertOptions, type EditContext, type LayoutArea, type LayoutOptions } from './index';
 import { presetLayout } from './presets';
 import { evaluate, readingOrder, type Intent, type Quality } from './quality';
 import { semanticOf, semanticOrder } from './semantics';
@@ -28,6 +28,20 @@ interface GenOpts {
   keepSizes?: boolean;
   allowGrow?: boolean;
   intents?: Record<string, Intent>;
+  /** 국소 탐색으로 다듬을 때 다시 계산해 볼 수 있는 최대 횟수 (0이면 끔). 기본은 위젯 수에 따라 정한다 */
+  searchBudget?: number;
+}
+
+/**
+ * 국소 탐색 기본 예산(다시 계산해 볼 횟수).
+ * 배치 1회 계산 비용은 대략 n²·cols·rows·(cols+rows) 에 비례한다(측정: 이 값 10만당 약 1ms).
+ * 추가 시간이 약 60ms를 넘지 않도록 횟수를 정한다 — 시계가 아니라 크기로 정하므로 같은 입력이면 같은 결과.
+ */
+export function defaultSearchBudget(n: number, grid: { cols: number; rows: number }): number {
+  if (n < 3) return 0;
+  const est = n * n * grid.cols * grid.rows * (grid.cols + grid.rows);
+  const b = Math.min(2 * n, Math.floor(6e6 / est));
+  return b < 2 ? 0 : b;
 }
 
 const byReading = (widgets: WidgetInstance[], items: LayoutItem[]) => {
@@ -50,6 +64,14 @@ export function generateCandidates(widgets: WidgetInstance[], mode: LayoutMode, 
   const out: Candidate[] = [];
   const seen = new Set<string>();
   const lo: LayoutOptions = { prev: o.prev, keepSizes: o.keepSizes, allowGrow: o.allowGrow };
+  // 같은 순서는 한 번만 계산한다 (기존 순서·자동 순서·의미 순서가 겹치는 경우가 많다)
+  const memo = new Map<string, LayoutResult>();
+  const byOrder = (ws: WidgetInstance[]) => {
+    const k = ws.map((w) => w.id).join(',');
+    let l = memo.get(k);
+    if (!l) memo.set(k, (l = computeLayout(ws, mode, area, lo)));
+    return l;
+  };
   const push = (id: string, layout: LayoutResult | null) => {
     if (!layout) return;
     const key = [...layout.items].sort((a, b) => a.widgetId.localeCompare(b.widgetId)).map((i) => `${i.widgetId}:${i.x},${i.y},${i.w},${i.h}`).join('|');
@@ -58,9 +80,9 @@ export function generateCandidates(widgets: WidgetInstance[], mode: LayoutMode, 
     const ws = byReading(widgets, layout.items);
     out.push({ id, widgets: ws, layout, quality: score(ws, layout, area, o) });
   };
-  push('auto-order', computeLayout(autoOrder(widgets), mode, area, lo));
-  push('current', computeLayout(widgets, mode, area, lo));
-  push('semantic', computeLayout(semanticOrder(widgets), mode, area, lo));
+  push('auto-order', byOrder(autoOrder(widgets)));
+  push('current', byOrder(widgets));
+  push('semantic', byOrder(semanticOrder(widgets)));
   const [z0, z1, z2] = zones(widgets);
   push('zones', bandLayout([z0, z1, z2], 'col', mode, area, lo));
   push('zones-top', bandLayout([z0, [...z1, ...z2]], 'col', mode, area, lo));
@@ -70,7 +92,48 @@ export function generateCandidates(widgets: WidgetInstance[], mode: LayoutMode, 
   if (!o.keepSizes && widgets.length >= 4) {
     for (const id of ['executive', 'financial', 'editorial', 'bento'] as const) push(`preset-${id}`, presetLayout(widgets, id, area, mode).layout);
   }
+  // 국소 탐색(Local Search): 순서로 만든 후보 중 가장 좋은 것에서 출발해, 이웃한 두 위젯의 순서를 바꿔 보고
+  // 점수가 뚜렷이 오를 때만 받아들인다. 정해진 횟수 안에서만 — 같은 입력이면 항상 같은 결과.
+  const budget = o.searchBudget ?? (o.keepSizes ? 0 : defaultSearchBudget(widgets.length, gridFor(area)));
+  if (budget > 0) {
+    const ok = (c: Candidate) => !c.quality.violations.length;
+    const seeds = out.filter((c) => ok(c) && ['auto-order', 'current', 'semantic'].includes(c.id)).sort((a, b) => b.quality.total - a.quality.total);
+    const seed = seeds[0];
+    if (seed) {
+      let order = byReadingOrder(widgets, seed);
+      let bestQ = seed.quality.total;
+      let bestL = seed.layout;
+      let evals = 0;
+      let improved = true;
+      while (improved && evals < budget) {
+        improved = false;
+        for (let i = 0; i + 1 < order.length && evals < budget; i++) {
+          if (order[i].placement?.pin || order[i + 1].placement?.pin) continue;
+          const next = [...order];
+          [next[i], next[i + 1]] = [next[i + 1], next[i]];
+          const l = byOrder(next);
+          evals++;
+          const q = score(byReading(widgets, l.items), l, area, o);
+          if (!q.violations.length && q.total > bestQ + SEARCH_EPS) {
+            order = next;
+            bestQ = q.total;
+            bestL = l;
+            improved = true;
+          }
+        }
+      }
+      if (bestL !== seed.layout) push('local-search', bestL);
+    }
+  }
   return out;
+}
+
+/** 국소 탐색에서 받아들일 최소 점수 상승 (잡음 수준의 차이로 배치를 바꾸지 않는다) */
+const SEARCH_EPS = 0.004;
+
+/** 후보를 만든 위젯 순서(배치 순서) — 국소 탐색은 이 순서를 바꿔 본다 */
+function byReadingOrder(widgets: WidgetInstance[], c: Candidate) {
+  return c.id === 'auto-order' ? autoOrder(widgets) : c.id === 'semantic' ? semanticOrder(widgets) : widgets;
 }
 
 /** 다른 후보로 바꿀 만큼의 최소 점수 차 */
@@ -101,6 +164,10 @@ export function smartLayout(widgets: WidgetInstance[], mode: LayoutMode, area: L
   const base = cands.find((c) => c.id === baseId && !c.quality.violations.length);
   const best = pick(cands, (c) => (c === base ? MARGIN : 0));
   if (best) return { widgets: best.widgets, layout: best.layout, candidate: best.id };
+  // 모두 넣을 수 없을 때: 빠지는 위젯이 가장 적은 후보 → 그중 점수가 높은 후보 (넘친 위젯은 그대로 알린다)
+  const only = (c: Candidate) => c.quality.violations.every((v) => v.startsWith('넣지 못한'));
+  const rest = cands.filter((c) => c.layout.overflow.length && only(c)).sort((a, b) => a.layout.overflow.length - b.layout.overflow.length || b.quality.total - a.quality.total);
+  if (rest[0]) return { widgets: rest[0].widgets, layout: rest[0].layout, candidate: `fallback-${rest[0].id}` };
   const fb = computeLayout(semanticOrder(widgets), mode, area, { prev: o.prev, keepSizes: o.keepSizes, allowGrow: o.allowGrow });
   return { widgets: semanticOrder(widgets), layout: fb, candidate: 'fallback' };
 }
@@ -207,6 +274,9 @@ export interface Recommendation extends Candidate {
   duplicateOf?: RecommendationId;
 }
 
+/** 이보다 가까운 추천은 '거의 같은 배치'로 보고 숨긴다 (위젯 평균 1−IoU) */
+const NEAR_DUPLICATE = 0.12;
+
 export function recommendLayouts(input: WidgetInstance[], mode: LayoutMode, area: LayoutArea): Recommendation[] {
   // 추천은 직접 조절한 크기(span)를 풀고 계산한다 — 적용 후 다시 계산해도 같은 배치가 나오도록
   const widgets = input.map((w) => (w.placement?.span ? { ...w, placement: { ...w.placement, span: null } } : w));
@@ -247,8 +317,31 @@ export function recommendLayouts(input: WidgetInstance[], mode: LayoutMode, area
     const quality = evaluate({ items: layout.items, widgets: ws, area, grid: layout.grid, overflow: layout.overflow });
     if (quality.violations.length) continue;
     const key = (l: LayoutResult) => [...l.items].sort((a, b) => a.widgetId.localeCompare(b.widgetId)).map((i) => `${i.widgetId}:${i.x},${i.y},${i.w},${i.h}`).join('|');
-    const dup = out.find((o) => key(o.layout) === key(layout));
+    // 같은 배치이거나, 위젯 위치·크기가 거의 같아 따로 보여 줄 의미가 없는 후보
+    const dup = out.find((o) => !o.duplicateOf && (key(o.layout) === key(layout) || layoutDistance(o.layout, layout) < NEAR_DUPLICATE));
     out.push({ id: r.id, label: r.label, description: r.description, widgets: ws, layout, quality, duplicateOf: dup?.id as RecommendationId | undefined });
   }
   return out;
+}
+
+/**
+ * 두 배치가 얼마나 다른가(0 = 같음, 1 = 완전히 다름).
+ * 같은 위젯끼리 캔버스 비율로 정규화한 사각형의 겹침(IoU)을 비교해 평균한다 — 격자 크기가 달라도 비교된다.
+ */
+export function layoutDistance(a: LayoutResult, b: LayoutResult): number {
+  const norm = (l: LayoutResult, i: LayoutItem) => ({ x: i.x / l.grid.cols, y: i.y / l.grid.rows, w: i.w / l.grid.cols, h: i.h / l.grid.rows });
+  let s = 0;
+  let c = 0;
+  for (const ia of a.items) {
+    const ib = b.items.find((i) => i.widgetId === ia.widgetId);
+    c++;
+    if (!ib) { s += 1; continue; }
+    const p = norm(a, ia);
+    const q = norm(b, ib);
+    const ix = Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x));
+    const iy = Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
+    const inter = ix * iy;
+    s += 1 - inter / (p.w * p.h + q.w * q.h - inter);
+  }
+  return c ? s / c : 0;
 }

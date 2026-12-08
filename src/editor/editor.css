@@ -998,3 +998,25 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-dock .pct { min-width: 48px; font-weight: 560; }
 .ds-dock button:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
 .ds-history { padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 0 0 1px rgba(22, 25, 35, 0.08), 0 1px 2px rgba(22, 25, 35, 0.05), 0 14px 32px -16px rgba(22, 28, 50, 0.35); }
+
+/* ── 넣을 위치 영역 (위젯 추가 메뉴가 열려 있을 때) ── */
+.ds-zones { position: absolute; inset: 0; pointer-events: auto; }
+.ds-zone-widget { position: absolute; border-radius: 16px; outline: 1.5px dashed transparent; outline-offset: -4px; cursor: copy; }
+.ds-zone-widget.hot { outline-color: rgba(63, 132, 236, 0.45); background: rgba(63, 132, 236, 0.04); }
+.ds-zone-widget.on { outline-color: var(--ice); outline-style: solid; }
+.ds-zone-rel { position: absolute; left: 50%; top: 30%; display: none; gap: 2px; padding: 3px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.08); transform-origin: center; z-index: 3; }
+.ds-zone-widget.hot .ds-zone-rel, .ds-zone-widget.on .ds-zone-rel { display: flex; }
+.ds-zone-rel button { min-width: 38px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #334155; font: 600 13px/1 inherit; cursor: pointer; }
+.ds-zone-rel button:hover { background: #eef3fb; }
+.ds-zone-rel button[aria-pressed='true'] { background: var(--ice); color: #fff; }
+.ds-zone-none { position: absolute; left: 50%; top: calc(30% + 26px); translate: -50% 0; padding: 4px 10px; border-radius: 999px; background: #fff; color: #b42318; font: 600 12px/1.2 inherit; font-style: normal; white-space: nowrap; box-shadow: 0 0 0 1px rgba(180, 35, 24, 0.25); transform-origin: top center; }
+.ds-zone { position: absolute; display: grid; place-items: center; padding: 0; border: 1.5px dashed rgba(63, 132, 236, 0.5); border-radius: 12px; background: rgba(63, 132, 236, 0.06); color: #1d4f9a; cursor: pointer; z-index: 2; }
+.ds-zone span { padding: 5px 12px; border-radius: 999px; background: #fff; font: 650 13px/1 inherit; white-space: nowrap; box-shadow: 0 0 0 1px rgba(63, 132, 236, 0.3); }
+.ds-zone:hover, .ds-zone:focus-visible { background: rgba(63, 132, 236, 0.14); border-style: solid; outline: none; }
+.ds-zone.on { border: 2px solid var(--ice); background: rgba(63, 132, 236, 0.16); }
+.ds-zone.on span { background: var(--ice); color: #fff; box-shadow: none; }
+.ds-zone.off { border-color: rgba(100, 116, 139, 0.3); background: rgba(100, 116, 139, 0.05); color: #94a3b8; cursor: not-allowed; }
+.ds-zone.off span { box-shadow: 0 0 0 1px rgba(100, 116, 139, 0.2); }
+.ds-zone.left span, .ds-zone.right span { writing-mode: vertical-rl; padding: 12px 5px; }
+/* 아래 띠의 이름표는 추가 메뉴(화면 아래 가운데)에 가리지 않도록 오른쪽에 둔다 */
+.ds-zone.bottom { justify-items: end; padding-right: 8%; }

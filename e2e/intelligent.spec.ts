@@ -84,3 +84,34 @@ test('design check: finds mixed units, fixes only on request, undoable', async (
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('issue-units')).toBeVisible();
 });
+
+test('canvas placement zones: hover previews, click sets the position, widget-relative targets', async ({ page }) => {
+  await open(page, '/app?template=finance');
+  const n = await widgets(page).count();
+  await expect(page.getByTestId('place-zones')).toHaveCount(0);
+  await page.click('[data-testid=dock-add]');
+  await expect(page.getByTestId('place-zones')).toBeVisible();
+  await page.hover('[data-testid=dock-add-kpi]');
+  // 오른쪽 가장자리를 가리키면 그 자리 미리보기 → 누르면 위치가 '오른쪽'으로 정해지고 메뉴는 열린 채
+  await page.hover('[data-testid=zone-right]');
+  const s = (await page.locator('[data-testid=canvas-sheet]').boundingBox())!;
+  await expect.poll(async () => { const g = await page.getByTestId('place-ghost').boundingBox(); return g ? (g.x + g.width - s.x) / s.width : 0; }).toBeGreaterThan(0.85);
+  await page.click('[data-testid=zone-right]');
+  await expect(page.getByTestId('zone-right')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('intent-right')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('dock-add-menu')).toBeVisible();
+  await page.click('[data-testid=dock-add-kpi]');
+  await expect(widgets(page)).toHaveCount(n + 1);
+  const r = (await w(page, `w-${n + 1}`).boundingBox())!;
+  expect((r.x + r.width - s.x) / s.width).toBeGreaterThan(0.85);
+  // 기존 위젯 기준: '뒤'
+  await page.click('[data-testid=dock-add]');
+  const z = (await page.getByTestId('zone-widget-w-2').boundingBox())!;
+  await page.getByTestId('zone-widget-w-2').hover({ position: { x: z.width * 0.2, y: z.height * 0.3 } });
+  await page.click('[data-testid=zone-after-w-2]');
+  await expect(page.getByTestId('intent-after')).toHaveAttribute('aria-checked', 'true');
+  await page.click('[data-testid=dock-add-text]');
+  await expect(widgets(page)).toHaveCount(n + 2);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('place-zones')).toHaveCount(0);
+});
