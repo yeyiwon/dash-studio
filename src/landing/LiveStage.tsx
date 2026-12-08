@@ -96,7 +96,7 @@ export function LiveStage() {
         </div>
       </div>
       <p className="ld-stage-msg" role="status" aria-live="polite" data-testid="hero-status">
-        {msg || '버튼으로 위젯을 넣고 빼 보세요. 위젯 수에 맞춰 다시 배치됩니다.'}
+        {msg || '항목을 켜고 끄면 위젯 수에 맞춰 다시 배치됩니다.'}
       </p>
     </div>
   );

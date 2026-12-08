@@ -58,26 +58,21 @@
 /* 편집기 캔버스와 같은 점 격자 바닥. 대시보드는 그 위에 놓인 한 장의 시트 */
 .ld-stage-surface {
   position: relative; display: grid; justify-items: center;
-  padding: clamp(16px, 2.2vw, 32px) clamp(14px, 3vw, 44px) clamp(40px, 4vw, 58px);
+  padding: clamp(16px, 2.2vw, 32px) clamp(14px, 3vw, 44px) clamp(14px, 1.6vw, 22px);
   border-radius: 28px;
   background: radial-gradient(circle at 1px 1px, rgba(25, 28, 36, 0.14) 1px, transparent 1.4px) 0 0 / 20px 20px, #f4f6f9;
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.ld-stage-screen { width: min(100%, calc((100svh - 410px) * 16 / 9)); min-width: min(100%, 720px); border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px rgba(25, 28, 36, 0.08), 0 30px 60px -36px rgba(25, 28, 50, 0.45); }
+.ld-stage-screen { width: min(100%, calc((100svh - 440px) * 16 / 9)); min-width: min(100%, 720px); border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px rgba(25, 28, 36, 0.08), 0 30px 60px -36px rgba(25, 28, 50, 0.45); }
 .ld-stage-screen .ld-dash { border-radius: 16px; }
-/* 위젯 트레이: 편집기 아래쪽 도구 막대처럼 시트 가장자리에 걸쳐 놓인다 */
-.ld-stage-ctrl {
-  position: absolute; left: 50%; bottom: clamp(10px, 1.4vw, 18px); translate: -50% 0;
-  display: flex; gap: 2px; padding: 5px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none;
-  border-radius: 16px; background: var(--ink); box-shadow: 0 18px 36px -18px rgba(15, 18, 28, 0.7);
-}
-.ld-stage-ctrl::-webkit-scrollbar { display: none; }
-.ld-stage-ctrl button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; border-radius: 11px; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 560; color: rgba(255, 255, 255, 0.72); cursor: pointer; white-space: nowrap; transition: background 140ms, color 140ms; }
-.ld-stage-ctrl button i { width: 17px; height: 17px; display: grid; place-items: center; border-radius: 6px; font-style: normal; font-weight: 700; font-size: 13px; line-height: 1; background: rgba(255, 255, 255, 0.14); color: #fff; }
-.ld-stage-ctrl button:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-.ld-stage-ctrl button[aria-pressed='true'] { background: #fff; color: var(--ink); }
-.ld-stage-ctrl button[aria-pressed='true'] i { background: var(--fog-2); color: var(--ink); }
-.ld-stage-ctrl button:focus-visible { outline-color: #9cc0ff; outline-offset: 1px; }
+/* 위젯 넣고 빼기: 시트 아래 조용한 한 줄. 켜진 위젯은 칸이 채워진다 */
+.ld-stage-ctrl { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 18px; max-width: 100%; }
+.ld-stage-ctrl button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 9px; border-radius: 9px; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 540; color: var(--ink-2); cursor: pointer; white-space: nowrap; transition: background 140ms, color 140ms; }
+.ld-stage-ctrl button i { width: 14px; height: 14px; display: grid; place-items: center; border-radius: 4px; font-style: normal; font-size: 0; box-shadow: inset 0 0 0 1.5px rgba(25, 28, 36, 0.35); transition: background 140ms, box-shadow 140ms; }
+.ld-stage-ctrl button[aria-pressed='true'] { color: var(--ink); }
+.ld-stage-ctrl button[aria-pressed='true'] i { background: var(--ink); box-shadow: none; }
+.ld-stage-ctrl button[aria-pressed='true'] i::after { content: ''; width: 6px; height: 3.5px; margin-top: -2px; border-left: 1.6px solid #fff; border-bottom: 1.6px solid #fff; transform: rotate(-45deg); }
+.ld-stage-ctrl button:hover { background: rgba(25, 28, 36, 0.05); color: var(--ink); }
 .ld-stage-msg { margin: 0; min-height: 1.6em; font-size: 14px; color: var(--ink-3); text-align: center; }
 
 /* 렌더 프레임 */
@@ -227,7 +222,7 @@
   .ld-stage-surface { padding: 10px 10px 0; border-radius: 20px; }
   .ld-stage-screen { min-width: 0; border-radius: 12px; }
   .ld-stage-screen .ld-dash { border-radius: 12px; }
-  .ld-stage-ctrl { position: static; translate: none; max-width: 100%; margin: 10px 0; justify-self: stretch; }
+  .ld-stage-ctrl { margin: 10px 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ld * { transition: none !important; }
