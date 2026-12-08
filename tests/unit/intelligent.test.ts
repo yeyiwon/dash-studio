@@ -146,3 +146,16 @@ describe('design assistant', () => {
     expect(auditProject(template('finance')).filter((i) => i.severity === 'high')).toEqual([]);
   });
 });
+
+describe('dimensional + 3D follow the composition rules', () => {
+  test('3D object and dimensional variants are placed with intent, without breaking the layout', () => {
+    const c = build(5);
+    const obj = mk('object3d', { id: 'o3' });
+    const p = placeWithIntent(c, obj, { kind: 'bottom' })!;
+    expect(p.quality.violations).toEqual([]);
+    const it = p.layout.items.find((i) => i.widgetId === 'o3')!;
+    expect(it.y + it.h).toBe(p.layout.grid.rows);
+    const r = smartLayout([...c.widgets, mk('gauge', { id: 'g9', variant: 'luminous' } as Partial<WidgetInstance>), obj], 'balanced', area);
+    expect(ok(r.widgets, r.layout)).toEqual([]);
+  });
+});

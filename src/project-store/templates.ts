@@ -7,7 +7,7 @@ import { WIDGET_REGISTRY } from '@/widgets/registry';
 import { DEFAULT_STYLE, DESIGN_PRESETS } from '@/theme-engine';
 import { demoProject } from './demo';
 
-export type Seed = { id?: string; unit?: WidgetInstance['style']['currencyUnit']; type: WidgetType; variant?: string; title?: string; importance?: 1 | 2 | 3; data?: Record<string, unknown>; color?: WidgetInstance['style']['color']; design?: CollectionId; material?: MaterialId; size?: 'auto' | 'small' | 'medium' | 'large' | 'wide' | 'tall' };
+export type Seed = { id?: string; unit?: WidgetInstance['style']['currencyUnit']; type: WidgetType; variant?: string; title?: string; importance?: 1 | 2 | 3; data?: Record<string, unknown>; color?: WidgetInstance['style']['color']; design?: CollectionId; material?: MaterialId; size?: 'auto' | 'small' | 'medium' | 'large' | 'wide' | 'tall'; tune?: WidgetInstance['style']['tune'] };
 
 export function build(id: string, name: string, dashboard: Omit<DashboardMeta, 'themeId'>, seeds: Seed[], style: DashboardStyle = DEFAULT_STYLE, preset?: PresetId): Project {
   const widgets = seeds.map((s, i) => {
@@ -20,7 +20,7 @@ export function build(id: string, name: string, dashboard: Omit<DashboardMeta, '
       variant: s.variant ?? base.variant,
       title: s.title ?? base.title,
       data: { ...base.data, ...s.data },
-      style: { ...base.style, ...(s.unit ? { currencyUnit: s.unit } : {}), ...(s.color ? { color: s.color } : {}), ...(s.design ? { design: s.design } : {}), ...(s.material ? { material: s.material } : {}) },
+      style: { ...base.style, ...(s.unit ? { currencyUnit: s.unit } : {}), ...(s.color ? { color: s.color } : {}), ...(s.design ? { design: s.design } : {}), ...(s.material ? { material: s.material } : {}), ...(s.tune ? { tune: s.tune } : {}) },
       placement: { size: s.size ?? 'auto' },
     } as WidgetInstance;
   });
@@ -449,6 +449,41 @@ export const TEMPLATES: TemplateDef[] = [
       ),
   },
   {
+    id: 'dimensional-designs',
+    label: 'Dimensional 그래픽',
+    group: '디자인 비교',
+    description: '액체 용기·발광 링·에너지 트랙·도트 숫자·광학 막대 — 실제 데이터로 움직이는 입체 그래픽',
+    make: () => dimensional('optical'),
+  },
+  {
+    id: 'dimensional-flat',
+    label: 'Dimensional 그래픽 · Flat',
+    group: '디자인 비교',
+    description: '같은 데이터·같은 그래프 모양을 평면(Flat) 표현으로',
+    make: () => dimensional('flat'),
+  },
+  {
+    id: 'objects-3d',
+    label: '3D 오브젝트',
+    group: '디자인 비교',
+    description: '유리 캡슐·용기·링·분절 링·블록은 값에 따라 채워지고, 구체는 장식용',
+    make: () =>
+      build(
+        'objects-3d',
+        '3D 오브젝트',
+        { title: '3D 오브젝트', period: '실제 3D 렌더링 · 값에 반응', subtitle: '3D ASSET WIDGET', showDemoBadge: true },
+        [
+          { id: 'o-cap', type: 'object3d', title: '분기 목표', color: 'ice', data: { shape: 'capsule', mode: 'data', value: 64, target: 100, unitLabel: '억', material: 'glass', rotY: 0, tilt: 10, zoom: 1.05, light: 'studio', caption: '유리 캡슐' } },
+          { id: 'o-ves', type: 'object3d', title: '재고 수준', color: 'teal', data: { shape: 'vessel', mode: 'data', value: 412, target: 600, unitLabel: '개', material: 'glass', rotY: 0, tilt: 14, zoom: 1, light: 'soft', caption: '투명 용기' } },
+          { id: 'o-ring', type: 'object3d', title: '예산 집행', color: 'amethyst', data: { shape: 'ring', mode: 'data', value: 72, target: 100, unitLabel: '%', material: 'pearl', rotY: 0, tilt: 8, zoom: 1, light: 'studio', caption: '원형 링' } },
+          { id: 'o-seg', type: 'object3d', title: '스프린트', color: 'lime', data: { shape: 'segments', mode: 'data', value: 11, target: 16, unitLabel: '건', material: 'metal', rotY: 0, tilt: 6, zoom: 1, light: 'rim', caption: '분절형 링' } },
+          { id: 'o-blk', type: 'object3d', title: '적재율', color: 'orange', data: { shape: 'blocks', mode: 'data', value: 5, target: 8, unitLabel: '층', material: 'matte', rotY: 28, tilt: 22, zoom: 1.05, light: 'studio', caption: '기하학 블록' } },
+          { id: 'o-sph', type: 'object3d', title: '브랜드 오브젝트', color: 'pink', data: { shape: 'sphere', mode: 'decor', value: 0, target: 100, unitLabel: '', material: 'pearl', rotY: 30, tilt: 10, zoom: 1, light: 'soft', caption: '장식 · 데이터 없음' } },
+        ],
+        { background: 'aurora', radius: 24, gap: 22, numberStyle: 'semibold', collection: 'corporate', material: 'flat', density: 'balanced' },
+      ),
+  },
+  {
     id: 'material-designs',
     label: '재질 비교',
     group: '디자인 비교',
@@ -528,6 +563,23 @@ export const TEMPLATES: TemplateDef[] = [
 ];
 
 /** 기본 데모(재무 월간 보고)를 신규 기본 디자인으로. 스타일(간격)이 바뀌므로 배치를 다시 계산한다 */
+/** Dimensional 그래픽 8종 — 같은 데이터로 입체 표현(depth)만 바꿔 비교한다 */
+function dimensional(depth: 'flat' | 'soft' | 'optical'): Project {
+  const t = { depth };
+  const seeds: Seed[] = [
+    { id: 'd-dot', type: 'kpi', variant: 'dotmatrix', title: '이번 달 매출', importance: 3, color: 'ice', unit: 'hundredMillion', tune: t, data: { kind: 'currency', value: 1_284_000_000, previous: 1_196_000_000 } },
+    { id: 'd-ring', type: 'gauge', variant: 'luminous', title: '예산 집행률', color: 'amethyst', tune: t, data: { percent: 72.4, caption: '연간 예산 대비' } },
+    { id: 'd-inst', type: 'gauge', variant: 'instrument', title: '서버 사용률', color: 'teal', tune: t, data: { percent: 86.2, caption: 'CPU 평균' } },
+    { id: 'd-res', type: 'progress', variant: 'reservoir', title: '분기 목표 달성', color: 'ice', tune: t, data: { current: 64, target: 100, unitLabel: '억' } },
+    { id: 'd-energy', type: 'progress', variant: 'energy', title: '스프린트 진행', color: 'lime', tune: t, data: { current: 17, target: 24, unitLabel: '건' } },
+    { id: 'd-part', type: 'progress', variant: 'particles', title: '채용 진행', color: 'coral', tune: t, data: { current: 38, target: 60, unitLabel: '명' } },
+    { id: 'd-bars', type: 'bar', variant: 'optical', title: '월별 주문', color: 'ice', unit: 'million', tune: t, data: { kind: 'count', countSuffix: '건', series: [412, 468, 441, 520, 498, 563].map((v, i) => ({ label: `${6 + i}월`, value: v })) } },
+    { id: 'd-stack', type: 'kpigroup', variant: 'stack', title: '핵심 지표', color: 'ice', unit: 'hundredMillion', tune: t },
+  ];
+  const label = depth === 'flat' ? 'Flat' : depth === 'soft' ? 'Soft Depth' : 'Optical';
+  return build(`dimensional-${depth}`, `Dimensional 그래픽 · ${label}`, { title: `Dimensional 그래픽 · ${label}`, period: '같은 데이터 · 입체 표현만 다르게', subtitle: 'DIMENSIONAL COLLECTION', showDemoBadge: true }, seeds, depth === 'flat' ? DEFAULT_STYLE : { background: 'aurora', radius: 24, gap: 22, numberStyle: 'semibold', collection: 'corporate', material: 'flat', density: 'balanced' });
+}
+
 export function corporateDemo(): Project {
   const d = demoProject();
   const p: Project = { ...d, dashboard: { ...d.dashboard, style: DEFAULT_STYLE } };

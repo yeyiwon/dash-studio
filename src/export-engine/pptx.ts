@@ -4,6 +4,7 @@
 // editable : 제목·KPI 숫자·표·기본 차트(막대·선·영역·도넛·누적·복합)를 PowerPoint 고유 요소로 만든다.
 //            광학 재질(유리·진주·금속), 히트맵·트리맵·폭포·게이지·버블·진행률·캘린더 등 특수 그래픽은
 //            같은 자리에 이미지로 넣는다(편집 불가) — 어떤 위젯이 이미지인지 슬라이드 노트에 적는다.
+import { supportsDepth } from '@/widgets/dimensional';
 import type { Project, WidgetInstance } from '@/shared-types';
 import type { RenderView } from '@/canvas';
 import { frameFor } from '@/canvas';
@@ -53,6 +54,8 @@ async function crop(png: Blob, sx: number, sy: number, sw: number, sh: number): 
 /** 편집 가능 모드에서 고유 요소로 만들 수 있는 위젯인가 */
 export function editableKind(w: WidgetInstance, opticMaterial: boolean): 'kpi' | 'table' | 'chart' | 'text' | 'image' {
   if (opticMaterial) return 'image';
+  // Dimensional 그래픽(도트 숫자·광학 막대·레이어 스택 등)과 3D 오브젝트는 모양이 핵심이라 이미지로 넣는다
+  if (supportsDepth(w) || w.type === 'object3d') return 'image';
   if (w.type === 'kpi' || w.type === 'kpigroup') return 'kpi';
   if (w.type === 'table' || w.type === 'fintable' || w.type === 'variance') return 'table';
   if (['bar', 'line', 'area', 'donut', 'stacked', 'combo'].includes(w.type)) return 'chart';
@@ -91,12 +94,13 @@ export async function buildPptx(project: Project, pages: PptxPage[], mode: 'imag
     else slide.background = { color: hex(theme.color.background) };
     const ink = hex(theme.color.ink);
     const muted = hex(theme.color.muted);
-    slide.addText(project.dashboard.title || project.name, { x: theme.space.padX * k, y: (theme.space.padTop + 4) * k, w: SW * 0.6, h: 0.5, fontFace: 'Pretendard', fontSize: 24, bold: true, color: ink, margin: 0 });
-    if (project.dashboard.period) slide.addText(project.dashboard.period, { x: SW * 0.6, y: (theme.space.padTop + 10) * k, w: SW * 0.4 - theme.space.padX * k, h: 0.35, align: 'right', fontFace: 'Pretendard', fontSize: 12, color: muted, margin: 0 });
-    if (project.dashboard.subtitle) slide.addText(project.dashboard.subtitle, { x: theme.space.padX * k, y: (theme.space.padTop - 16) * k, w: SW * 0.5, h: 0.25, fontFace: 'Pretendard', fontSize: 10, color: muted, margin: 0 });
+    // 그라디언트 배경은 머리글까지 그려진 페이지 이미지를 깔므로 글자를 다시 얹지 않는다(제목이 두 번 보이는 문제)
+    if (!bgFlat) slide.addText(project.dashboard.title || project.name, { x: theme.space.padX * k, y: (theme.space.padTop + 4) * k, w: SW * 0.6, h: 0.5, fontFace: 'Pretendard', fontSize: 24, bold: true, color: ink, margin: 0 });
+    if (!bgFlat && project.dashboard.period) slide.addText(project.dashboard.period, { x: SW * 0.6, y: (theme.space.padTop + 10) * k, w: SW * 0.4 - theme.space.padX * k, h: 0.35, align: 'right', fontFace: 'Pretendard', fontSize: 12, color: muted, margin: 0 });
+    if (!bgFlat && project.dashboard.subtitle) slide.addText(project.dashboard.subtitle, { x: theme.space.padX * k, y: (theme.space.padTop - 16) * k, w: SW * 0.5, h: 0.25, fontFace: 'Pretendard', fontSize: 10, color: muted, margin: 0 });
 
     const collection = project.dashboard.style?.collection ?? 'pearl';
-    const notes: string[] = [];
+    const notes: string[] = bgFlat ? ['· 머리글(제목·기간) — 그라디언트 배경 이미지에 포함'] : [];
     for (const [idx, it] of view.layout.items.entries()) {
       const raw = project.widgets.find((w) => w.id === it.widgetId);
       if (!raw) continue;

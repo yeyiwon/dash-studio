@@ -1,4 +1,5 @@
 // Widget Registry — 새 위젯은 여기에 정의 하나를 추가하면 라이브러리·인스펙터·렌더러·배치 엔진에 모두 연결된다.
+import { Object3DWidget } from './object3d/Object3DWidget';
 import type { ComponentType } from 'react';
 import type { WidgetDataMap, WidgetInstance, WidgetStyle, WidgetType } from '@/shared-types';
 import { LAYOUT_META, type LayoutMeta } from './meta';
@@ -15,7 +16,7 @@ import { ComboWidget, StatusWidget, TreemapWidget, WaterfallWidget } from './bus
 import { HeatmapWidget, LineWidget, StackedWidget } from './matrix';
 import { CalendarWidget, ChecklistWidget, ClockWidget, ImageWidget, TableWidget, TextWidget, TimelineWidget } from './content';
 
-export type FieldKind = 'finrows' | 'kpiitems' | 'waterfall' | 'status' | 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
+export type FieldKind = 'model' | 'finrows' | 'kpiitems' | 'waterfall' | 'status' | 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
 
 export type WidgetCategory = '지표' | '차트' | '진행' | '생산성' | '시간' | '콘텐츠';
 export const WIDGET_CATEGORIES: WidgetCategory[] = ['지표', '차트', '진행', '생산성', '시간', '콘텐츠'];
@@ -69,6 +70,7 @@ const kpi: WidgetDefinition<'kpi'> = {
     { id: 'delta', label: '증감 강조' },
     { id: 'icon', label: 'Icon Card' },
     { id: 'ring', label: 'Number + Ring' },
+    { id: 'dotmatrix', label: 'Dot Matrix Display' },
   ],
   layout: LAYOUT_META.kpi,
   usesCurrency: true,
@@ -162,6 +164,7 @@ const bar: WidgetDefinition<'bar'> = {
     { id: 'horizontal', label: '가로 막대' },
     { id: 'lollipop', label: '롤리팝' },
     { id: 'minimal', label: '미니멀' },
+    { id: 'optical', label: 'Optical Bars' },
   ],
   layout: LAYOUT_META.bar,
   usesCurrency: true,
@@ -226,6 +229,8 @@ const gauge: WidgetDefinition<'gauge'> = {
     { id: 'blocks', label: '블록' },
     { id: 'semi', label: '반원 계기판' },
     { id: 'ratio', label: 'Ratio Gauge' },
+    { id: 'luminous', label: 'Luminous Ring' },
+    { id: 'instrument', label: 'Precision Instrument' },
   ],
   layout: LAYOUT_META.gauge,
   usesCurrency: false,
@@ -268,6 +273,9 @@ const progress: WidgetDefinition<'progress'> = {
     { id: 'steps', label: 'Modular Blocks' },
     { id: 'minimal', label: 'Minimal Line' },
     { id: 'ring', label: 'Ring' },
+    { id: 'energy', label: 'Energy Track' },
+    { id: 'reservoir', label: 'Liquid Reservoir' },
+    { id: 'particles', label: 'Particle Vessel' },
   ],
   layout: LAYOUT_META.progress,
   usesCurrency: false,
@@ -839,6 +847,7 @@ const kpigroupDef: WidgetDefinition<'kpigroup'> = {
     { id: 'tiles', label: 'Icon Tiles' },
     { id: 'list', label: 'KPI List' },
     { id: 'strip', label: 'KPI Strip' },
+    { id: 'stack', label: 'Layered Stack' },
   ],
   layout: LAYOUT_META.kpigroup,
   usesCurrency: true,
@@ -940,6 +949,60 @@ const bubbleDef: WidgetDefinition<'bubble'> = {
   Component: BubbleWidget,
 };
 
+const object3dDef: WidgetDefinition<'object3d'> = {
+  type: 'object3d',
+  label: '3D Object',
+  category: '진행',
+  description: '유리 캡슐·용기·링 같은 실제 3D 오브젝트 (값에 따라 채움) 또는 장식용 오브젝트',
+  keywords: ['3d', '입체', '오브젝트', '유리', '캡슐', 'glb', 'gltf', '모델'],
+  variants: [{ id: 'object', label: '3D Object' }],
+  layout: LAYOUT_META.object3d,
+  usesCurrency: false,
+  fields: [
+    {
+      key: 'mode',
+      label: '용도',
+      kind: 'select',
+      options: [
+        { value: 'data', label: '데이터 시각화 (값에 따라 채움)' },
+        { value: 'decor', label: '장식 (데이터와 무관)' },
+      ],
+    },
+    {
+      key: 'shape',
+      label: '오브젝트',
+      kind: 'select',
+      options: [
+        { value: 'capsule', label: '유리 캡슐' },
+        { value: 'vessel', label: '투명 용기' },
+        { value: 'sphere', label: '구체' },
+        { value: 'ring', label: '원형 링' },
+        { value: 'segments', label: '분절형 링' },
+        { value: 'blocks', label: '기하학 블록' },
+        { value: 'glb', label: '가져온 GLB 모델 (장식)' },
+      ],
+    },
+    { key: 'value', label: '현재값', kind: 'number' },
+    { key: 'target', label: '목표값', kind: 'number' },
+    { key: 'unitLabel', label: '단위', kind: 'text' },
+    { key: 'caption', label: '설명', kind: 'text' },
+    {
+      key: 'material',
+      label: '재질',
+      kind: 'select',
+      options: [
+        { value: 'glass', label: '유리' },
+        { value: 'pearl', label: '진주' },
+        { value: 'metal', label: '금속' },
+        { value: 'matte', label: '무광' },
+      ],
+    },
+    { key: 'glb', label: 'GLB · GLTF 파일', kind: 'model', hint: '이 브라우저 안에서만 읽고 저장합니다 (최대 4MB)' },
+  ],
+  create: () => ({ title: '3D 오브젝트', variant: 'object', data: { shape: 'capsule', mode: 'data', value: 64, target: 100, unitLabel: '%', caption: '', material: 'glass', rotY: 18, tilt: 12, zoom: 1, light: 'studio' }, style: { color: 'ice', currencyUnit: 'won' } }),
+  Component: Object3DWidget,
+};
+
 export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   kpigroup: kpigroupDef,
   fintable: fintableDef,
@@ -966,9 +1029,10 @@ export const WIDGET_REGISTRY: { [T in WidgetType]: WidgetDefinition<T> } = {
   calendar: calendarDef,
   timeline: timelineDef,
   image: imageDef,
+  object3d: object3dDef,
 };
 
-export const WIDGET_ORDER: WidgetType[] = ['kpi', 'kpigroup', 'fintable', 'variance', 'bubble', 'status', 'line', 'area', 'bar', 'combo', 'waterfall', 'stacked', 'donut', 'treemap', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image'];
+export const WIDGET_ORDER: WidgetType[] = ['kpi', 'kpigroup', 'fintable', 'variance', 'bubble', 'status', 'line', 'area', 'bar', 'combo', 'waterfall', 'stacked', 'donut', 'treemap', 'heatmap', 'table', 'gauge', 'progress', 'checklist', 'timeline', 'calendar', 'clock', 'text', 'insight', 'image', 'object3d'];
 
 export function getDefinition<T extends WidgetType>(type: T): WidgetDefinition<T> {
   return WIDGET_REGISTRY[type];

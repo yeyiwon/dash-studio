@@ -1,3 +1,4 @@
+import { EnergyTrack, LiquidReservoir, ParticleVessel } from './dimensional';
 import { useId } from 'react';
 import type { WidgetInstance } from '@/shared-types';
 import { PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
@@ -7,7 +8,15 @@ import { PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps }
  *  track(가로 트랙) · steps(단계) · ring(원형 링) · big(큰 숫자) · liquid(액체)
  * 크기에 따라 compact는 핵심 값만, regular 이상은 남은 양·목표를 함께 보여준다.
  */
-export function ProgressWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'progress'>>) {
+export function ProgressWidget(props: WidgetRenderProps<WidgetInstance<'progress'>>) {
+  const v = props.widget.variant;
+  if (v === 'energy') return <EnergyTrack {...props} />;
+  if (v === 'reservoir') return <LiquidReservoir {...props} />;
+  if (v === 'particles') return <ParticleVessel {...props} />;
+  return <ProgressBase {...props} />;
+}
+
+function ProgressBase({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'progress'>>) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const d = widget.data;
   const ramp = theme.palette[widget.style.color];

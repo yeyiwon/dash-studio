@@ -46,8 +46,15 @@ export function usePngExport(project: Project) {
     new Promise<HTMLElement>((resolve, reject) => {
       mounted.current = () => {
         const el = stageRef.current?.querySelector<HTMLElement>('[data-dashboard-root]');
-        if (el) resolve(el);
-        else reject(new ExportError('Export Stage가 마운트되지 않았습니다.', 'render'));
+        if (!el) return reject(new ExportError('Export Stage가 마운트되지 않았습니다.', 'render'));
+        // 3D 오브젝트는 비동기로 그려진다: 모두 그려질 때까지(최대 10초) 기다린다
+        const t0 = Date.now();
+        const wait = () => {
+          const pending = [...el.querySelectorAll<HTMLCanvasElement>('canvas[data-object3d]')].some((c) => c.dataset.rendered !== '1');
+          if (!pending || Date.now() - t0 > 10000) resolve(el);
+          else setTimeout(wait, 60);
+        };
+        wait();
       };
       setStage(s);
     });

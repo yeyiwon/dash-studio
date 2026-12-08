@@ -1,3 +1,4 @@
+import { DotMatrixKpi } from './dimensional';
 import { useId } from 'react';
 import { area, line, curveMonotoneX } from 'd3-shape';
 import { scaleLinear } from 'd3-scale';
@@ -14,6 +15,7 @@ import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRe
 export function KpiWidget(props: WidgetRenderProps<WidgetInstance<'kpi'>>) {
   if (props.widget.variant === 'icon') return <KpiIconCard {...props} />;
   if (props.widget.variant === 'ring') return <KpiRing {...props} />;
+  if (props.widget.variant === 'dotmatrix') return <DotMatrixKpi {...props} />;
   return <KpiBase {...props} />;
 }
 

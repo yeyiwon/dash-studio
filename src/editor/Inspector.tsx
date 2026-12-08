@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import type { ColorKey, CurrencyUnit, Importance, SeriesPoint, ValueKind, WidgetInstance } from '@/shared-types';
 import type { MaterialId } from '@/shared-types';
@@ -8,7 +8,8 @@ import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format'
 import { BACKGROUNDS, DENSITIES, EDIT_CANVASES, NUMBER_WEIGHT, STYLE_PRESETS, currentStyle, pearlReport } from '@/theme-engine';
 import { ACCENTS, COLLECTIONS, MATERIALS } from '@/design-system';
 import { FinRowsEditor, KpiItemsEditor } from './fields';
-import { AdvancedSettings, MaterialPicker, applyLook, useLooks } from './StyleTools';
+import { AdvancedSettings, DepthPicker, MaterialPicker, applyLook, useLooks } from './StyleTools';
+import { supportsDepth } from '@/widgets/dimensional';
 import type { DashboardStyle } from '@/shared-types';
 import { ChecklistEditor, InsightEditor, StatusEditor, VarianceEditor, WaterfallEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
 import { IconPanelRight, IconTrash } from './icons';
@@ -90,6 +91,11 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
         <Field label="그래프 디자인" hint={`${def.variants.length}종 · 가리키면 캔버스에서 미리보기`}>
           <VariantPicker widget={widget} />
         </Field>
+        {supportsDepth(widget) ? (
+          <Field label="입체 표현" hint="같은 모양·같은 데이터">
+            <DepthPicker widget={widget} ids={[widget.id]} />
+          </Field>
+        ) : null}
         <Looks widget={widget} />
         <Field label="표면 재질" hint="그래프·데이터는 그대로">
           <MaterialPicker widget={widget} ids={[widget.id]} />
@@ -273,6 +279,8 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
                 <textarea className="ds-input" rows={5} style={{ height: 'auto', paddingTop: 8, resize: 'vertical' }} value={String(v ?? '')} onChange={(e) => updateWidgetData(widget.id, { [f.key]: e.target.value }, key(f.key))} data-testid={`field-${f.key}`} />
               </Field>
             );
+          if (f.kind === 'model')
+            return <ModelField key={f.key} widget={widget as WidgetInstance<'object3d'>} hint={f.hint} onChange={(patch, k) => updateWidgetData(widget.id, patch, k ? key(k) : undefined)} />;
           if (f.kind === 'image')
             return (
               <Field key={f.key} label={f.label} hint={f.hint}>
@@ -598,5 +606,62 @@ function ReportSection() {
         <input type="checkbox" checked={!!r.hideBrand} onChange={(e) => set({ hideBrand: e.target.checked })} data-testid="report-hide-brand" />
       </label>
     </div>
+  );
+}
+
+/** 3D 오브젝트: GLB·GLTF 가져오기(브라우저 안에서만) + 보기 조정(접힘) */
+function ModelField({ widget, hint, onChange }: { widget: WidgetInstance<'object3d'>; hint?: string; onChange(patch: Record<string, unknown>, coalesce?: string): void }) {
+  const d = widget.data;
+  const [err, setErr] = useState('');
+  const pick = (file: File | undefined) => {
+    setErr('');
+    if (!file) return;
+    if (!/\.(glb|gltf)$/i.test(file.name)) return setErr('GLB 또는 GLTF 파일만 가져올 수 있습니다.');
+    if (file.size > 4 * 1024 * 1024) return setErr('4MB보다 큰 모델은 브라우저 저장 공간을 많이 차지해 가져오지 않습니다.');
+    const r = new FileReader();
+    r.onload = () => onChange({ glb: String(r.result), glbName: file.name, shape: 'glb', mode: 'decor' });
+    r.onerror = () => setErr('파일을 읽지 못했습니다.');
+    r.readAsDataURL(file);
+  };
+  const slider = (k: 'rotY' | 'tilt' | 'zoom', label: string, min: number, max: number, step: number, unit: string) => (
+    <label className="ds-range">
+      <span>
+        {label}
+        <b>{k === 'zoom' ? `${Math.round((d[k] ?? 1) * 100)}%` : `${d[k] ?? 0}${unit}`}</b>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={d[k] ?? (k === 'zoom' ? 1 : 0)} onChange={(e) => onChange({ [k]: Number(e.target.value) }, `3d:${k}`)} data-testid={`field-${k}`} />
+    </label>
+  );
+  return (
+    <>
+      <Field label="GLB · GLTF 파일" hint={hint}>
+        <div className="ds-model">
+          <label className="ds-btn">
+            파일 가져오기
+            <input type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="field-glb" />
+          </label>
+          {d.glbName ? <span title={d.glbName}>{d.glbName}</span> : <span className="muted">없음</span>}
+          {d.glb ? (
+            <button className="ds-btn ghost" onClick={() => onChange({ glb: undefined, glbName: undefined, shape: 'capsule' })}>
+              지우기
+            </button>
+          ) : null}
+        </div>
+        {err ? <p className="ds-bind-warn" role="alert">{err}</p> : null}
+      </Field>
+      <details className="ds-advanced">
+        <summary data-testid="object3d-view">보기 조정 · 조명</summary>
+        {slider('rotY', '회전', -180, 180, 1, '°')}
+        {slider('tilt', '카메라 높이', -30, 60, 1, '°')}
+        {slider('zoom', '크기', 0.6, 1.6, 0.02, '')}
+        <Field label="조명">
+          <select className="ds-input" value={d.light} onChange={(e) => onChange({ light: e.target.value })} data-testid="field-light">
+            <option value="studio">스튜디오</option>
+            <option value="soft">부드럽게</option>
+            <option value="rim">윤곽광</option>
+          </select>
+        </Field>
+      </details>
+    </>
   );
 }

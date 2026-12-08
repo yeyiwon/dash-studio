@@ -4,6 +4,7 @@
 //  Report Table (fintable)  : 계층형 표 + 그룹 소계 + 합계 + 차이·달성률·전년비
 //  Variance Bubble (bubble) : 예산 규모(x) × 편차율(y) × 실적(원 크기)
 //  Ratio Gauge (gauge.ratio): 위험·주의·양호 구간이 있는 비율 게이지
+import { LayeredStack } from './dimensional';
 import type { CSSProperties, ReactNode } from 'react';
 import { scaleLinear, scaleSqrt } from 'd3-scale';
 import type { BizIcon, KpiData, ValueKind, WidgetInstance } from '@/shared-types';
@@ -40,7 +41,7 @@ export function IconBadge({ icon, color, bg, size = 40 }: { icon: BizIcon; color
 }
 
 /** 증감 칩: 화살표 모양 + 수치 + 말(개선·악화) — 색에만 의존하지 않는다 */
-function DeltaChip({ theme, value, previous, kind, polarity, label, small }: { theme: DashboardTheme; value: number; previous: number | null | undefined; kind: ValueKind; polarity: 'up-good' | 'down-good'; label: string; small?: boolean }) {
+export function DeltaChip({ theme, value, previous, kind, polarity, label, small }: { theme: DashboardTheme; value: number; previous: number | null | undefined; kind: ValueKind; polarity: 'up-good' | 'down-good'; label: string; small?: boolean }) {
   const dl = deltaOf(value, previous ?? null, kind);
   if (!dl) return <span style={{ color: theme.color.muted, fontSize: small ? 12 : 13 }}>{label} —</span>;
   const v = judge(dl.amount, polarity);
@@ -132,7 +133,12 @@ export function KpiRing({ widget, width, height, theme }: WidgetRenderProps<Widg
 }
 
 // ── KPI Summary: 여러 KPI를 한 위젯에 ───────────────────────
-export function KpiGroupWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'kpigroup'>>) {
+export function KpiGroupWidget(props: WidgetRenderProps<WidgetInstance<'kpigroup'>>) {
+  if (props.widget.variant === 'stack') return <LayeredStack {...props} />;
+  return <KpiGroupBase {...props} />;
+}
+
+function KpiGroupBase({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'kpigroup'>>) {
   const d = widget.data;
   const unit = widget.style.currencyUnit;
   const items = d.items.slice(0, 8);

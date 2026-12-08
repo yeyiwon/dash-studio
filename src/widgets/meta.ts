@@ -48,6 +48,7 @@ export const LAYOUT_META: Record<WidgetType, LayoutMeta> = {
   clock: { comfort: { w: 250, h: 220 }, floor: { w: 200, h: 160 }, aspect: [0.9, 2.4], weight: 1, priority: 9, family: 3 },
   calendar: { comfort: { w: 340, h: 330 }, floor: { w: 270, h: 260 }, aspect: [0.8, 1.6], weight: 1.6, priority: 11, family: 3 },
   timeline: { comfort: { w: 420, h: 220 }, floor: { w: 300, h: 180 }, aspect: [1.2, 5], weight: 1.8, priority: 13, family: 3 },
+  object3d: { comfort: { w: 360, h: 280 }, floor: { w: 240, h: 200 }, aspect: [0.8, 2.4], weight: 1.6, priority: 14, family: 2 },
   image: { comfort: { w: 260, h: 220 }, floor: { w: 180, h: 160 }, aspect: [0.6, 2.6], weight: 1.5, priority: 7, family: 3 },
 };
 
