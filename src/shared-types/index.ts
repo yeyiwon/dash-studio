@@ -463,6 +463,10 @@ export interface ReportInfo {
   confidential?: '' | '대외비' | '사내 한정' | '기밀';
   pageNumbers?: boolean;
   hideBrand?: boolean;
+  /** 작성자 */
+  author?: string;
+  /** 회사 브랜드 컬러 (#rrggbb) — 대시보드 맨 위 얇은 띠로 표시 */
+  brandColor?: string;
 }
 
 export interface Project {

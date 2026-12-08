@@ -57,7 +57,23 @@ export function ImportPanel({
     }));
 
   const body = (plan.header ? raw.slice(1) : raw).filter((r) => r.some((c) => c !== null && c !== undefined && String(c).trim() !== ''));
-  const built = useMemo(() => buildSource(raw, plan, name, target?.id, initial.name), [raw, plan, name, target?.id, initial.name]);
+  // 교체할 때는 새 열을 이름으로 기존 열에 맞춘다 — 표에서 이름을 바꾼 열도 같은 연결(key)을 유지한다
+  const built = useMemo(() => {
+    const b = buildSource(raw, plan, name, target?.id, initial.name);
+    if (!target) return b;
+    const norm = (x: string) => x.trim().toLowerCase();
+    const used = new Set<string>();
+    const columns = b.columns.map((c) => {
+      const hit = target.columns.find((o) => !used.has(o.key) && (norm(o.name) === norm(c.name) || norm(o.key) === norm(c.name)));
+      if (!hit) return c;
+      used.add(hit.key);
+      return { ...c, key: hit.key };
+    });
+    // 맞추지 못한 새 열의 key가 기존 key와 겹치지 않게
+    const keys = new Set(columns.map((c) => c.key));
+    const fixed = columns.map((c) => (target.columns.some((o) => o.key === c.key) && !used.has(c.key) && keys.has(c.key) ? { ...c, key: `${c.key}_new` } : c));
+    return { ...b, columns: fixed };
+  }, [raw, plan, name, target, initial.name]);
   const issues = useMemo(() => {
     let invalid = 0;
     let missing = 0;
@@ -69,9 +85,10 @@ export function ImportPanel({
     return { invalid, missing };
   }, [built]);
   // 교체 시 연결이 끊길 위젯 (열 이름이 사라진 경우)
-  const broken = target
-    ? widgets.filter((w) => w.binding?.sourceId === target.id && [w.binding.x, ...w.binding.y].some((k) => k && !built.columns.some((c) => c.key === k)))
-    : [];
+  const linkedAll = target ? widgets.filter((w) => w.binding?.sourceId === target.id) : [];
+  const broken = linkedAll.filter((w) => [w.binding!.x, ...w.binding!.y].some((k) => k && !built.columns.some((c) => c.key === k)));
+  // 사라진 열 (교체 후 연결이 끊기거나 계산에서 빠지는 열)
+  const lost = target ? target.columns.filter((o) => !built.columns.some((c) => c.key === o.key)).map((o) => o.name) : [];
   const width = plan.names.length;
   const preview = body.slice(0, 8);
 
@@ -158,7 +175,11 @@ export function ImportPanel({
           ) : (
             <span>모든 값이 열 유형에 맞습니다.</span>
           )}
-          {broken.length ? <b className="bad">연결이 끊길 위젯: {broken.map((w) => w.title).join(', ')} — 같은 열 이름을 쓰면 연결이 유지됩니다</b> : null}
+          {lost.length ? <b className="bad" data-testid="import-lost">새 데이터에 없는 열: {lost.join(', ')}</b> : null}
+          {broken.length ? <b className="bad" data-testid="import-broken">연결이 끊길 위젯: {broken.map((w) => w.title).join(', ')} — 같은 열 이름을 쓰면 연결이 유지됩니다</b> : null}
+          {target && linkedAll.length > broken.length ? (
+            <span data-testid="import-updates">연결된 위젯 {linkedAll.length - broken.length}개가 새 값으로 바뀝니다 · 위치·크기·디자인은 그대로 · 교체 후 ⌘Z로 되돌릴 수 있습니다</span>
+          ) : null}
         </div>
         <button className="ds-btn" onClick={onCancel}>
           취소

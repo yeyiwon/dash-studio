@@ -303,15 +303,40 @@ export function ImageField({ value, onChange, testId }: { value: string; onChang
       setErr('이미지를 읽지 못했습니다');
     }
   };
+  const [over, setOver] = useState(false);
   return (
-    <div style={{ display: 'grid', gap: 6 }}>
-      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="ds-input" onChange={(e) => onFile(e.target.files?.[0])} data-testid={testId} />
+    <div className="ds-file">
+      {/* 브라우저 기본 파일 버튼 대신: 미리보기 + 올리기/바꾸기 · 끌어 놓기도 된다. input은 키보드로 접근 가능하게 남겨 둔다 */}
+      <label
+        className={`ds-file-drop${value ? ' has' : ''}${over ? ' over' : ''}`}
+        onDragOver={(e) => (e.preventDefault(), setOver(true))}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => (e.preventDefault(), setOver(false), onFile(e.dataTransfer.files?.[0]))}
+      >
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => (onFile(e.target.files?.[0]), (e.target.value = ''))} data-testid={testId} />
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={value} alt="" />
+        ) : (
+          <span className="ds-file-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <circle cx="9" cy="10" r="1.8" />
+              <path d="M21 16l-5-5-8 9" />
+            </svg>
+          </span>
+        )}
+        <span className="ds-file-text">
+          <b>{value ? '이미지 바꾸기' : '이미지 올리기'}</b>
+          <small>PNG·JPG·WEBP·GIF · 15MB 이하 · 끌어 놓아도 됩니다</small>
+        </span>
+      </label>
       {value ? (
-        <button className="ds-btn" style={{ justifySelf: 'start', height: 28 }} onClick={() => onChange('')}>
-          이미지 지우기
+        <button className="ds-file-clear" onClick={() => onChange('')} aria-label="이미지 지우기" title="이미지 지우기">
+          지우기
         </button>
       ) : null}
-      {err ? <span style={{ color: 'var(--danger)', fontSize: 12 }}>{err}</span> : null}
+      {err ? <span className="ds-file-err">{err}</span> : null}
     </div>
   );
 }

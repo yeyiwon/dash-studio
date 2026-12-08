@@ -105,7 +105,9 @@ export function suggestionTypes(src: DataSource): WidgetType[] {
 export function bindingFor(src: DataSource, type: WidgetType): DataBinding {
   const p = profile(src);
   const actual = p.ys.find((c) => c !== p.target) ?? p.ys[0];
-  const others = p.ys.filter((c) => c !== p.target && c !== actual);
+  // 한 축에 함께 그리는 값은 같은 종류(금액끼리·개수끼리·비율끼리)만 — 단위가 다른 값이 바닥에 깔리지 않게
+  const others = p.ys.filter((c) => c !== p.target && c !== actual && c.type === actual?.type);
+  const target = p.target && p.target.type === actual?.type ? p.target : null;
   const x = p.x?.key ?? null;
   const ys = (...cs: (DataColumn | null | undefined)[]) => cs.filter((c): c is DataColumn => !!c).map((c) => c.key);
   switch (type) {
@@ -121,11 +123,12 @@ export function bindingFor(src: DataSource, type: WidgetType): DataBinding {
       return { sourceId: src.id, x: null, y: ys(actual), agg: 'avg', target: tv.length ? tv.reduce((a, b) => a + b, 0) / tv.length : null };
     }
     case 'combo':
-      return { sourceId: src.id, x, y: ys(actual, others[0] ?? p.target), agg: 'sum' };
+      // 막대 + 선: 두 번째 값은 단위가 달라도 된다(오른쪽 축)
+      return { sourceId: src.id, x, y: ys(actual, p.ys.find((c) => c !== actual && c !== p.target) ?? p.target), agg: 'sum' };
     case 'line':
     case 'stacked':
     case 'heatmap':
-      return { sourceId: src.id, x, y: ys(actual, ...others.slice(0, 2), type === 'line' ? p.target : null), agg: 'sum' };
+      return { sourceId: src.id, x, y: ys(actual, ...others.slice(0, 2), type === 'line' ? target : null), agg: 'sum' };
     case 'table':
       return { sourceId: src.id, x, y: ys(...p.ys), agg: 'sum' };
     default:
@@ -195,7 +198,7 @@ export function suggestWidgets(src: DataSource): { items: WidgetSuggestion[]; re
   const p = profile(src);
   const out: WidgetSuggestion[] = [];
   const push = (type: WidgetType, selected: boolean, why?: string) => {
-    if (out.some((o) => o.type === type)) return;
+    if (out.some((o) => o.type === type && o.binding.x === bindingFor(src, type).x)) return;
     out.push({ ...suggestionFor(src, type, why), selected });
   };
   // 1) 핵심 수치
@@ -203,6 +206,16 @@ export function suggestWidgets(src: DataSource): { items: WidgetSuggestion[]; re
   // 2) 대표 그래프 1~2개 (점수 순)
   const charts = recs.filter((r) => r.type !== 'kpi' && r.type !== 'table').slice(0, 4);
   charts.forEach((r, i) => push(r.type, i === 0 || (i === 1 && r.score >= 0.85 && r.type !== charts[0].type), r.reason));
+  // 2-1) 다른 항목 열(지역·채널·부서 등)이 있으면 그 기준 비교 막대
+  const actual = p.ys.find((c) => c !== p.target) ?? p.ys[0];
+  const by = src.columns.find((c) => c.type === 'text' && c !== p.x && (() => {
+    const i = src.columns.indexOf(c);
+    const n = new Set(src.rows.map((r) => r[i])).size;
+    return n >= 2 && n <= 12;
+  })());
+  if (by && actual && p.x && p.x !== by) {
+    out.push({ type: 'bar', title: `${by.name}별 ${actual.name}`, reason: `‘${by.name}’ 항목끼리 ${actual.name} 비교`, binding: { sourceId: src.id, x: by.key, y: [actual.key], agg: 'sum' }, currencyUnit: unitFor(src, { sourceId: src.id, x: by.key, y: [actual.key], agg: 'sum' }), selected: true });
+  }
   // 3) 표는 선택 사항
   push('table', false);
   // 단일 값 데이터면 kpi가 첫 추천

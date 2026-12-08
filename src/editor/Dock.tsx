@@ -95,18 +95,22 @@ function Pop({ open, children, align = 'center', placement = 'top', testId }: { 
 
 function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
+  // 닫기 함수는 ref로 들고 있어 리스너를 다시 달지 않는다 — Escape 처리 중 다른 핸들러가 다시 그리게 해도
+  // 리스너가 떼였다 다시 붙으며 그 Escape를 놓치는 일이 없다
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     if (!open) return;
     // 캔버스의 '넣을 위치' 영역을 누를 때는 추가 메뉴를 닫지 않는다
-    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-place-zone]') && close();
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-place-zone]') && closeRef.current();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     window.addEventListener('pointerdown', h);
     window.addEventListener('keydown', k);
     return () => {
       window.removeEventListener('pointerdown', h);
       window.removeEventListener('keydown', k);
     };
-  }, [open, close]);
+  }, [open]);
   return ref;
 }
 

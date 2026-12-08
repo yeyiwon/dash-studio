@@ -152,7 +152,7 @@ export function CaptureDemo() {
           </div>
           <div>
             <dt>파일</dt>
-            <dd>PNG, JPG, PDF</dd>
+            <dd>PNG, JPG, PDF, PPTX</dd>
           </div>
           <div>
             <dt>해상도</dt>
@@ -161,7 +161,7 @@ export function CaptureDemo() {
         </dl>
       </div>
       <div className="ld-capture-out" style={{ maxWidth: view.output.height > view.output.width ? 420 : undefined }}>
-        <ScaledDashboard project={project} view={view} label={`${RATIOS.find((r) => r.id === ratio)!.label} 비율로 다시 배치된 출력 미리보기`} />
+        <ScaledDashboard project={project} view={view} animate label={`${RATIOS.find((r) => r.id === ratio)!.label} 비율로 다시 배치된 출력 미리보기`} />
       </div>
     </div>
   );

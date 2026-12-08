@@ -1036,3 +1036,24 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-addpanel .ds-dock-add button:hover:not(:disabled), .ds-addpanel .ds-dock-add button:focus-visible { background: #eef3fb; outline: none; }
 .ds-addpanel .ds-dock-add button:disabled { opacity: 0.45; cursor: not-allowed; }
 .ds-addpanel .ds-intent > div { gap: 3px; }
+.ds-brand-color { display: flex; align-items: center; gap: 8px; }
+.ds-brand-color input[type=color] { width: 36px; height: 30px; padding: 2px; border: 1px solid rgba(15, 23, 42, 0.14); border-radius: 8px; background: #fff; }
+.ds-brand-color span { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ds-numfmt { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+
+/* ── 이미지 파일 칸 (회사 로고·이미지 위젯) ── */
+.ds-file { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.ds-file-drop { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 10px; border-radius: 10px; border: 1px dashed rgba(15, 23, 42, 0.2); background: #fafbfd; cursor: pointer; transition: border-color 120ms, background 120ms; min-width: 0; }
+.ds-file-drop:hover, .ds-file-drop.over { border-color: var(--ice); background: #f2f6fd; }
+.ds-file-drop:focus-within { outline: 2px solid var(--ice); outline-offset: 1px; }
+.ds-file-drop.has { border-style: solid; border-color: rgba(15, 23, 42, 0.12); background: #fff; }
+.ds-file-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ds-file-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #fff; color: var(--ink-3); box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08); }
+.ds-file-drop img { flex: none; width: 32px; height: 32px; object-fit: contain; border-radius: 6px; background: repeating-conic-gradient(#f1f3f7 0 25%, #fff 0 50%) 0 0 / 8px 8px; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08); }
+.ds-file-text { display: grid; gap: 1px; min-width: 0; }
+.ds-file-text b { font-size: 12.5px; font-weight: 650; color: var(--ink-1); }
+.ds-file-text small { font-size: 11px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-file-clear { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 12px; color: var(--ink-3); cursor: pointer; }
+.ds-file-clear:hover { background: #fef3f2; color: #b42318; }
+.ds-file-err { grid-column: 1 / -1; font-size: 12px; color: var(--danger, #b42318); }
+@media (prefers-reduced-motion: reduce) { .ds-file-drop { transition: none; } }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import type { ColorKey, CurrencyUnit, Importance, SeriesPoint, ValueKind, WidgetInstance } from '@/shared-types';
 import type { MaterialId } from '@/shared-types';
@@ -558,12 +558,50 @@ function StyleSection() {
   );
 }
 
+/** 숫자 표시 형식 일괄 적용 — 보고서마다 위젯을 하나씩 바꾸지 않게 */
+function NumberFormat() {
+  const widgets = useProjectStore((s) => s.project.widgets);
+  const units = widgets.map((w) => w.style.currencyUnit);
+  const cur = units.length && units.every((u) => u === units[0]) ? units[0] : '';
+  const [unit, setUnit] = useState<CurrencyUnit | ''>(cur);
+  const [dec, setDec] = useState<string>('keep');
+  return (
+    <Field label="금액 단위·소수점 일괄" hint="모든 위젯에 한 번에 적용">
+      <div className="ds-numfmt">
+        <select className="ds-input" value={unit} onChange={(e) => setUnit(e.target.value as CurrencyUnit)} aria-label="금액 단위" data-testid="numfmt-unit">
+          <option value="">단위 그대로</option>
+          {CURRENCY_UNIT_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <select className="ds-input" value={dec} onChange={(e) => setDec(e.target.value)} aria-label="소수점" data-testid="numfmt-decimals">
+          <option value="keep">소수점 그대로</option>
+          <option value="auto">자동</option>
+          <option value="0">정수</option>
+          <option value="1">소수 1자리</option>
+          <option value="2">소수 2자리</option>
+        </select>
+        <button
+          className="ds-btn"
+          disabled={!unit && dec === 'keep'}
+          onClick={() => useProjectStore.getState().applyNumberFormat({ currencyUnit: unit || undefined, decimals: dec === 'keep' ? undefined : dec === 'auto' ? null : Number(dec) })}
+          data-testid="numfmt-apply"
+        >
+          적용
+        </button>
+      </div>
+    </Field>
+  );
+}
+
 /** 보고서 정보 — 모두 선택 사항. 비운 항목은 대시보드에 나타나지 않는다 */
 function ReportSection() {
   const r = useProjectStore((s) => s.project.dashboard.report) ?? {};
   const { updateDashboard } = useProjectStore.getState();
   const set = (patch: Partial<NonNullable<typeof r>>, k?: string) => updateDashboard({ report: { ...useProjectStore.getState().project.dashboard.report, ...patch } }, k ? `report:${k}` : undefined);
-  const text = (k: 'company' | 'writtenAt' | 'asOf' | 'unitNote' | 'source' | 'note', label: string, ph: string) => (
+  const text = (k: 'company' | 'author' | 'writtenAt' | 'asOf' | 'unitNote' | 'source' | 'note', label: string, ph: string) => (
     <Field key={k} label={label}>
       <input className="ds-input" value={r[k] ?? ''} placeholder={ph} onChange={(e) => set({ [k]: e.target.value }, k)} data-testid={`report-${k}`} />
     </Field>
@@ -576,11 +614,24 @@ function ReportSection() {
       <Field label="회사 로고" hint="이 브라우저 안에서만 처리">
         <ImageField value={r.logo ?? ''} onChange={(src) => set({ logo: src })} testId="report-logo" />
       </Field>
+      {text('author', '작성자', '예: 재무팀 김대리')}
       {text('writtenAt', '작성일', '예: 2026.12.08')}
       {text('asOf', '데이터 기준일', '예: 2026.11.30')}
       {text('unitNote', '통화·표시 단위', '예: 단위 억원, VAT 별도')}
       {text('source', '데이터 출처', '예: ERP 월마감 자료')}
       {text('note', '주석', '예: 잠정치, 12월 확정 예정')}
+      <Field label="브랜드 컬러" hint="대시보드 맨 위 얇은 띠">
+        <div className="ds-brand-color">
+          <input type="color" value={r.brandColor ?? '#1f4fd1'} onChange={(e) => set({ brandColor: e.target.value }, 'brand')} aria-label="브랜드 컬러" data-testid="report-brand" />
+          <span>{r.brandColor ?? '없음'}</span>
+          {r.brandColor ? (
+            <button className="ds-btn" onClick={() => set({ brandColor: undefined })} data-testid="report-brand-clear">
+              지우기
+            </button>
+          ) : null}
+        </div>
+      </Field>
+      <NumberFormat />
       <Field label="기밀 표시">
         <select className="ds-input" value={r.confidential ?? ''} onChange={(e) => set({ confidential: e.target.value as never })} data-testid="report-confidential">
           <option value="">표시 안 함</option>

@@ -21,10 +21,18 @@ const PIECES: Piece[] = [
 const START = ['rev', 'trend'];
 const AUTO = ['goal', 'orders', 'todo', 'mix'];
 
-function projectOf(keys: string[]) {
+/** '데이터 바꾸기': 같은 위젯에 다음 달 값 — 숫자와 그래프가 함께 바뀐다 */
+const NEXT: Record<string, Partial<Seed>> = {
+  rev: { data: { kind: 'currency', value: 14.1 * EOK, previous: 12.8 * EOK } },
+  trend: { data: { kind: 'currency', series: [10.2, 11.0, 10.6, 11.8, 12.4, 12.8, 14.1].map((v, i) => ({ label: `${6 + i}월`, value: v * EOK })) } },
+  goal: { data: { current: 84, target: 100, unitLabel: '%' } },
+  orders: { data: { kind: 'count', countSuffix: '건', series: [58, 51, 66, 73, 81, 92].map((v, i) => ({ label: `${i + 2}주`, value: v })) } },
+};
+
+function projectOf(keys: string[], next = false) {
   const seeds = keys.map((k) => {
     const p = PIECES.find((x) => x.key === k)!;
-    return { ...p, id: p.key };
+    return { ...p, ...(next ? NEXT[k] : null), id: p.key } as Piece;
   });
   return build('hero', '이번 달 한눈에', { title: '이번 달 한눈에', period: '2026년 12월', subtitle: '', showDemoBadge: false }, seeds, { background: 'aurora', radius: 28, gap: 22, numberStyle: 'semibold', collection: 'pearl' });
 }
@@ -33,23 +41,34 @@ export function LiveStage() {
   const reduce = useReducedMotion();
   const [keys, setKeys] = useState<string[]>(START);
   const [msg, setMsg] = useState<string>('');
+  const [next, setNext] = useState(false);
+  const [seen, setSeen] = useState(false);
   const auto = useRef(true);
-  const project = useMemo(() => projectOf(keys), [keys]);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const project = useMemo(() => projectOf(keys, next), [keys, next]);
+  // 화면에 보일 때 시연을 시작한다 — 스크롤해 내려온 사람도 처음부터 본다
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
 
   const tryAdd = (k: string) => {
-    const next = [...keys, k];
-    const p = projectOf(next);
+    const nk = [...keys, k];
+    const p = projectOf(nk, next);
     if (p.layout.overflow.length) {
       setMsg('이 화면에는 더 넣을 자리가 없습니다. 편집기에서는 위젯 크기를 줄이거나 캔버스를 키울 수 있어요.');
       return false;
     }
-    setKeys(next);
-    setMsg(`${PIECES.find((x) => x.key === k)!.chip} 추가 — 위젯 ${next.length}개를 다시 배치했습니다.`);
+    setKeys(nk);
+    setMsg(`${PIECES.find((x) => x.key === k)!.chip} 추가 — 위젯 ${nk.length}개를 다시 배치했습니다.`);
     return true;
   };
 
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || !seen) return;
     let i = 0;
     const t = setInterval(() => {
       if (!auto.current || i >= AUTO.length) return clearInterval(t);
@@ -57,7 +76,7 @@ export function LiveStage() {
       setKeys((ks) => (ks.includes(k) ? ks : [...ks, k]));
     }, 1700);
     return () => clearInterval(t);
-  }, [reduce]);
+  }, [reduce, seen]);
 
   const user = (fn: () => void) => {
     auto.current = false;
@@ -65,7 +84,7 @@ export function LiveStage() {
   };
 
   return (
-    <div className="ld-stage">
+    <div className="ld-stage" ref={stageRef}>
       <div className="ld-stage-screen">
         <ScaledDashboard project={project} animate label={`실제로 작동하는 대시보드 미리보기: 위젯 ${keys.length}개`} />
       </div>
@@ -92,6 +111,20 @@ export function LiveStage() {
             </button>
           );
         })}
+        <button
+          className="data"
+          aria-pressed={next}
+          data-testid="hero-data"
+          onClick={() =>
+            user(() => {
+              setNext(!next);
+              setMsg(next ? '11월 데이터로 돌아왔습니다.' : '12월 데이터로 바꿨습니다 — 연결된 숫자와 그래프가 함께 바뀝니다. 배치와 디자인은 그대로입니다.');
+            })
+          }
+        >
+          <i aria-hidden="true">↻</i>
+          {next ? '11월 데이터로' : '12월 데이터로 바꾸기'}
+        </button>
       </div>
       <p className="ld-stage-msg" role="status" aria-live="polite" data-testid="hero-status">
         {msg || '버튼을 눌러 위젯을 넣고 빼 보세요. 빈 곳 없이 다시 배치됩니다.'}

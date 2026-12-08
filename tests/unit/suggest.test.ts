@@ -96,3 +96,15 @@ describe('layout safety', () => {
     }
   });
 });
+
+describe('suggestions with several columns', () => {
+  const s = buildSource([['월', '지역', '매출', '주문수'], ['1월', '서울', 420, 11], ['1월', '부산', 250, 6], ['2월', '서울', 460, 12], ['2월', '부산', 270, 7]], planImport([['월', '지역', '매출', '주문수'], ['1월', '서울', 420, 11]]), '판매');
+  it('a second category column gives a per-category bar; trend lines never mix units', () => {
+    const { items } = suggestWidgets(s);
+    const bar = items.find((i) => i.type === 'bar' && i.binding.x === s.columns.find((c) => c.name === '지역')!.key);
+    expect(bar?.selected).toBe(true);
+    const line = items.find((i) => i.type === 'line');
+    const types = line!.binding.y.map((k) => s.columns.find((c) => c.key === k)!.type);
+    expect(new Set(types).size).toBe(1);
+  });
+});

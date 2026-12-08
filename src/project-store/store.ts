@@ -127,6 +127,8 @@ interface StoreState extends UiState {
   resetStyle(ids: string[]): void;
   /** 모든 위젯의 개별 디자인을 지우고 전체 테마를 따르게 (디자인 고정 위젯 제외) */
   resetAllStyles(): void;
+  /** 숫자 표시 형식 일괄 적용 — 통화 단위는 모든 위젯, 소수점은 데이터에 연결된 위젯. 한 번의 실행 취소 단위 */
+  applyNumberFormat(f: { currencyUnit?: CurrencyUnit; decimals?: number | null }): void;
   /** 여러 위젯 삭제 (한 번의 실행 취소) */
   removeWidgets(ids: string[]): void;
   /** 대시보드 전체 기본 재질. clearOverrides면 위젯별 재질을 지운다(디자인 고정 제외) */
@@ -694,6 +696,17 @@ export const useProjectStore = create<StoreState>((set, get) => {
       commit(withLayoutKeep(next) ?? withLayout(next));
       set({ selectedId: null, selectedIds: [] });
     },
+    applyNumberFormat(f) {
+      const { project } = get();
+      const widgets = project.widgets.map((w) => {
+        let n = w;
+        if (f.currencyUnit) n = { ...n, style: { ...n.style, currencyUnit: f.currencyUnit } } as WidgetInstance;
+        if (f.decimals !== undefined && n.binding) n = { ...n, binding: { ...n.binding, decimals: f.decimals } } as WidgetInstance;
+        return n;
+      });
+      commit({ ...project, widgets });
+    },
+
     resetAllStyles() {
       const { project } = get();
       const widgets = project.widgets.map((w) => (w.style.locked ? w : ({ ...w, style: { color: w.style.color, currencyUnit: w.style.currencyUnit } } as WidgetInstance)));

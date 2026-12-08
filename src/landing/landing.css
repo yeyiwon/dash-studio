@@ -217,3 +217,20 @@
 @media (prefers-reduced-motion: reduce) {
   .ld * { transition: none !important; }
 }
+
+/* 데이터 바꾸기 — 위젯 넣기 칩과 구분되는 동작 버튼 */
+.ld-stage-ctrl button.data { margin-left: auto; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgba(25, 28, 36, 0.06); }
+.ld-stage-ctrl button.data i { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font-size: 12px; }
+.ld-stage-ctrl button.data[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+/* 누를 때 반응 — 작게, 짧게 */
+.ld-btn:active, .ld-stage-ctrl button:active, .ld-seg button:active { transform: scale(0.97); }
+.ld-stage-ctrl button, .ld-seg button { transition: background 140ms, box-shadow 140ms, transform 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld *, .ld *::before, .ld *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  .ld-btn:active, .ld-stage-ctrl button:active, .ld-seg button:active, .ld-show-item:hover .ld-mini, .ld-case a:hover .ld-case-sheet { transform: none; }
+}
+@media (max-width: 640px) {
+  .ld-stage-ctrl button.data { margin-left: 0; }
+}

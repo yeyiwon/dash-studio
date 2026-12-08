@@ -81,3 +81,12 @@ test('add panel never covers the canvas; placement zones stay reachable', async 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('dock-add-menu')).toHaveCount(0);
 });
+
+test('Escape closes the dock design menu', async ({ page }) => {
+  await page.goto('/app?template=finance');
+  await expect(widgets(page).first()).toBeVisible();
+  await page.click('[data-testid=dock-design]');
+  await expect(page.getByTestId('dock-design-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dock-design-menu')).toHaveCount(0);
+});

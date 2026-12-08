@@ -143,7 +143,7 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
     rep.unitNote ? rep.unitNote : '',
     rep.note ?? '',
   ].filter(Boolean);
-  const footRight = [rep.writtenAt ? `작성일 ${rep.writtenAt}` : '', rep.pageNumbers ? `${page?.index ?? 1} / ${page?.total ?? 1}` : '', rep.hideBrand ? '' : 'DASH STUDIO'].filter(Boolean);
+  const footRight = [rep.author ? `작성 ${rep.author}` : '', rep.writtenAt ? `작성일 ${rep.writtenAt}` : '', rep.pageNumbers ? `${page?.index ?? 1} / ${page?.total ?? 1}` : '', rep.hideBrand ? '' : 'DASH STUDIO'].filter(Boolean);
   const theme = resolveTheme(project.dashboard);
   const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
@@ -172,6 +172,7 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
         WebkitFontSmoothing: 'antialiased',
       }}
     >
+      {/^#[0-9a-f]{6}$/i.test(rep.brandColor ?? '') ? <div aria-hidden data-brand-band="" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 6, background: rep.brandColor }} /> : null}
       <Header project={project} theme={theme} />
       <AnimatePresence initial={false}>
         {items.map((it: LayoutItem) => {

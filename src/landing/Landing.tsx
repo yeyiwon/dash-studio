@@ -6,11 +6,11 @@ import { CaptureDemo, CollectionStrip, LayoutDemo, Pricing, Showcase, UseCases }
 
 const FLOW = [
   { t: '시작점 고르기', d: '빈 캔버스나 업무별 템플릿에서 시작합니다.' },
-  { t: '위젯 넣기', d: '숫자, 추이, 보고 표, 할 일, 일정까지 25종을 고릅니다.' },
-  { t: '자동 배치', d: '몇 개를 넣든 빈 곳 없이 다시 배치됩니다. 끌어서 바꿔도 됩니다.' },
-  { t: '내 데이터로', d: '표에 직접 적거나 엑셀·CSV를 가져와 위젯에 연결합니다.' },
-  { t: '디자인 바꾸기', d: '위젯마다 그래프 모양과 컬렉션을 따로 고릅니다.' },
-  { t: '저장하고 출력', d: '자동 저장되고, 원하는 비율의 PNG·JPG·PDF로 내보냅니다.' },
+  { t: '위젯 넣기', d: '숫자, 추이, 목표 대비, 보고 표, 할 일까지 25종. 캔버스에서 위·아래·옆 자리를 고를 수 있습니다.' },
+  { t: '자동 배치', d: '몇 개를 넣든 빈 곳 없이 다시 배치됩니다. 끌어서 바꾸고 크기와 위치를 고정해도 됩니다.' },
+  { t: '내 데이터로', d: '엑셀·CSV를 가져오면 데이터에 맞는 그래프를 이유와 함께 제안합니다. 표를 고치면 위젯이 함께 바뀝니다.' },
+  { t: '디자인 바꾸기', d: '위젯마다 그래프 모양, 컬렉션, 표면 재질을 따로 고릅니다.' },
+  { t: '저장하고 출력', d: '자동 저장되고 PNG·JPG·PDF·PPTX로 내보냅니다. 지난달 보고서를 복제해 데이터만 바꿔도 됩니다.' },
 ];
 
 export function Landing() {
@@ -59,7 +59,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="show-title">
         <div className="ld-head">
           <h2 id="show-title">그래프 디자인</h2>
-          <p>그래프 디자인 96가지와 표면 재질 9가지가 있습니다. 아래는 실제 데이터로 그린 화면이고, 누르면 같은 디자인으로 편집기가 열립니다.</p>
+          <p>그래프 디자인 96가지와 표면 재질 8가지(평면·무광·종이·유리·진주)가 있습니다. 숫자 카드에 아이콘·증감·작은 그래프를 함께 넣는 복합 위젯도 있습니다. 아래는 실제 데이터로 그린 화면이고, 누르면 같은 디자인으로 편집기가 열립니다.</p>
         </div>
         <Showcase />
       </section>
@@ -67,7 +67,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="layout-title">
         <div className="ld-head">
           <h2 id="layout-title">자동 배치와 레이아웃 틀</h2>
-          <p>같은 위젯 8개에 레이아웃 틀만 바꾼 결과입니다. 편집기에서는 끌어서 자리를 바꾸고 크기와 위치를 고정할 수 있습니다.</p>
+          <p>같은 위젯 8개에 레이아웃 틀만 바꾼 결과입니다. 편집기에서는 넣을 자리를 캔버스에서 고르고, 끌어서 자리를 바꾸고, 크기와 위치를 고정할 수 있습니다. 자리가 모자라면 위젯을 숨기지 않고 알려 줍니다.</p>
         </div>
         <LayoutDemo />
       </section>
@@ -91,7 +91,7 @@ export function Landing() {
       <section className="ld-sec" aria-labelledby="cap-title">
         <div className="ld-head">
           <h2 id="cap-title">출력 비율별 배치</h2>
-          <p>발표 화면, 보고서, 소셜 카드, 인쇄물. 편집한 배치는 그대로 두고 출력용 배치만 새로 만듭니다.</p>
+          <p>발표 화면, 보고서, 소셜 카드, 인쇄물. 편집한 배치는 그대로 두고 출력용 배치만 새로 만듭니다. PowerPoint로 내보내면 제목·숫자·표·기본 차트는 편집할 수 있는 요소로 들어갑니다.</p>
         </div>
         <CaptureDemo />
       </section>
