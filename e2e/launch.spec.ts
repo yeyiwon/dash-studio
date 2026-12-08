@@ -8,7 +8,7 @@ test('landing: live hero adds/removes real widgets and relayouts', async ({ page
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.emulateMedia({ reducedMotion: 'reduce' }); // 자동 재생을 끄고 직접 조작만 검사
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('필요한 위젯을 고르면');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('위젯을 골라 만드는 대시보드');
   const stage = page.locator('.ld-stage [data-dashboard-root] [data-widget-id]');
   await expect(stage).toHaveCount(2);
   await page.click('[data-testid=hero-chip-todo]');

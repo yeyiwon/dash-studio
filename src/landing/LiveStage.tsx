@@ -40,11 +40,11 @@ export function LiveStage() {
     const next = [...keys, k];
     const p = projectOf(next);
     if (p.layout.overflow.length) {
-      setMsg('이 화면에는 더 넣을 자리가 없습니다. 편집기에서는 위젯 크기를 줄이거나 캔버스를 키울 수 있어요.');
+      setMsg('이 화면에는 더 넣을 자리가 없습니다. 편집기에서는 위젯을 줄이거나 캔버스를 키울 수 있습니다.');
       return false;
     }
     setKeys(next);
-    setMsg(`${PIECES.find((x) => x.key === k)!.chip} 추가 — 위젯 ${next.length}개를 다시 배치했습니다.`);
+    setMsg(`${PIECES.find((x) => x.key === k)!.chip} 추가 · 위젯 ${next.length}개를 다시 배치했습니다.`);
     return true;
   };
 
@@ -66,35 +66,37 @@ export function LiveStage() {
 
   return (
     <div className="ld-stage">
-      <div className="ld-stage-screen">
-        <ScaledDashboard project={project} animate label={`실제로 작동하는 대시보드 미리보기: 위젯 ${keys.length}개`} />
-      </div>
-      <div className="ld-stage-ctrl" role="group" aria-label="미리보기에 위젯 넣고 빼기">
-        {PIECES.map((p) => {
-          const on = keys.includes(p.key);
-          return (
-            <button
-              key={p.key}
-              aria-pressed={on}
-              data-testid={`hero-chip-${p.key}`}
-              onClick={() =>
-                user(() => {
-                  if (on) {
-                    if (keys.length === 1) return;
-                    setKeys(keys.filter((k) => k !== p.key));
-                    setMsg(`${p.chip} 삭제 — 남은 위젯 ${keys.length - 1}개를 다시 배치했습니다.`);
-                  } else tryAdd(p.key);
-                })
-              }
-            >
-              <i aria-hidden="true">{on ? '−' : '+'}</i>
-              {p.chip}
-            </button>
-          );
-        })}
+      <div className="ld-stage-surface">
+        <div className="ld-stage-screen">
+          <ScaledDashboard project={project} animate label={`실제로 작동하는 대시보드 미리보기: 위젯 ${keys.length}개`} />
+        </div>
+        <div className="ld-stage-ctrl" role="group" aria-label="미리보기에 위젯 넣고 빼기">
+          {PIECES.map((p) => {
+            const on = keys.includes(p.key);
+            return (
+              <button
+                key={p.key}
+                aria-pressed={on}
+                data-testid={`hero-chip-${p.key}`}
+                onClick={() =>
+                  user(() => {
+                    if (on) {
+                      if (keys.length === 1) return;
+                      setKeys(keys.filter((k) => k !== p.key));
+                      setMsg(`${p.chip} 삭제 · 남은 위젯 ${keys.length - 1}개를 다시 배치했습니다.`);
+                    } else tryAdd(p.key);
+                  })
+                }
+              >
+                <i aria-hidden="true">{on ? '−' : '+'}</i>
+                {p.chip}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <p className="ld-stage-msg" role="status" aria-live="polite" data-testid="hero-status">
-        {msg || '버튼을 눌러 위젯을 넣고 빼 보세요. 빈 곳 없이 다시 배치됩니다.'}
+        {msg || '버튼으로 위젯을 넣고 빼 보세요. 위젯 수에 맞춰 다시 배치됩니다.'}
       </p>
     </div>
   );

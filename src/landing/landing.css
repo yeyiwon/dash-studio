@@ -43,28 +43,42 @@
 .ld-nav nav a:hover, .ld-nav nav a[aria-current='page'] { color: var(--ink); }
 .ld-nav nav a[aria-current='page'] { font-weight: 650; }
 
-/* Hero */
-.ld-hero { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.4fr); gap: clamp(28px, 4vw, 64px); align-items: start; padding: clamp(32px, 5vw, 72px) var(--pad) clamp(48px, 6vw, 96px); max-width: 1560px; margin: 0 auto; }
-.ld-hero h1 { grid-column: 1 / -1; margin: 0; font-size: clamp(38px, 5.5vw, 96px); line-height: 1.06; font-weight: 830; letter-spacing: -0.052em; }
+/* Hero — 제목과 설명은 한 줄로 짧게, 화면의 주인공은 편집기 캔버스 위에서 실제로 움직이는 대시보드 */
+.ld-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: 20px clamp(32px, 5vw, 96px); align-items: end; padding: clamp(24px, 3.4vw, 48px) var(--pad) clamp(48px, 6vw, 96px); max-width: 1560px; margin: 0 auto; }
+.ld-hero h1 { margin: 0; font-size: clamp(34px, 4.2vw, 64px); line-height: 1.1; font-weight: 800; letter-spacing: -0.048em; }
 .ld-hero h1 span { display: block; }
-.ld-hero h1 span + span { padding-left: clamp(0px, 8vw, 150px); }
-.ld-hero-text { padding-top: 8px; }
-.ld-tag { margin: 0; font-size: clamp(18px, 1.6vw, 23px); font-weight: 400; letter-spacing: -0.02em; color: var(--ink-2); }
-.ld-lede { margin: 22px 0 0; max-width: 34em; color: var(--ink-2); }
-.ld-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
-.ld-note { margin: 18px 0 0; max-width: 34em; font-size: 14px; color: var(--ink-3); }
+@media (min-width: 1101px) { .ld-hero h1 span { display: inline; } }
+.ld-hero-text { padding-bottom: 6px; }
+.ld-lede { margin: 0; max-width: 31em; color: var(--ink-2); font-size: 16.5px; line-height: 1.7; }
+.ld-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.ld-note { margin: 14px 0 0; max-width: 34em; font-size: 13.5px; color: var(--ink-3); }
 
-.ld-stage { display: grid; gap: 14px; min-width: 0; }
+.ld-stage { grid-column: 1 / -1; display: grid; gap: 12px; min-width: 0; margin-top: clamp(8px, 1.4vw, 20px); }
 .ld-stage > * { min-width: 0; }
-.ld-stage-screen { padding: 10px; border-radius: 34px; background: linear-gradient(160deg, #fdfdfe, #d9dde6); box-shadow: 0 1px 0 #fff inset, 0 50px 90px -50px rgba(25, 28, 50, 0.55), 0 0 0 1px rgba(25, 28, 36, 0.08); }
-.ld-stage-screen .ld-dash { border-radius: 25px; }
-.ld-stage-ctrl { display: flex; flex-wrap: wrap; gap: 6px; }
-.ld-stage-ctrl button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 10px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 14px; font-weight: 550; color: var(--ink); cursor: pointer; transition: background 140ms, box-shadow 140ms; }
-.ld-stage-ctrl button i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-weight: 800; font-size: 13px; line-height: 1; background: var(--ink); color: #fff; }
-.ld-stage-ctrl button[aria-pressed='true'] { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.ld-stage-ctrl button[aria-pressed='true'] i { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.ld-stage-ctrl button:hover { background: var(--paper); }
-.ld-stage-msg { margin: 0; min-height: 1.6em; font-size: 14px; color: var(--ink-3); }
+/* 편집기 캔버스와 같은 점 격자 바닥. 대시보드는 그 위에 놓인 한 장의 시트 */
+.ld-stage-surface {
+  position: relative; display: grid; justify-items: center;
+  padding: clamp(16px, 2.2vw, 32px) clamp(14px, 3vw, 44px) clamp(40px, 4vw, 58px);
+  border-radius: 28px;
+  background: radial-gradient(circle at 1px 1px, rgba(25, 28, 36, 0.14) 1px, transparent 1.4px) 0 0 / 20px 20px, #f4f6f9;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ld-stage-screen { width: min(100%, calc((100svh - 410px) * 16 / 9)); min-width: min(100%, 720px); border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px rgba(25, 28, 36, 0.08), 0 30px 60px -36px rgba(25, 28, 50, 0.45); }
+.ld-stage-screen .ld-dash { border-radius: 16px; }
+/* 위젯 트레이: 편집기 아래쪽 도구 막대처럼 시트 가장자리에 걸쳐 놓인다 */
+.ld-stage-ctrl {
+  position: absolute; left: 50%; bottom: clamp(10px, 1.4vw, 18px); translate: -50% 0;
+  display: flex; gap: 2px; padding: 5px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none;
+  border-radius: 16px; background: var(--ink); box-shadow: 0 18px 36px -18px rgba(15, 18, 28, 0.7);
+}
+.ld-stage-ctrl::-webkit-scrollbar { display: none; }
+.ld-stage-ctrl button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; border-radius: 11px; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 560; color: rgba(255, 255, 255, 0.72); cursor: pointer; white-space: nowrap; transition: background 140ms, color 140ms; }
+.ld-stage-ctrl button i { width: 17px; height: 17px; display: grid; place-items: center; border-radius: 6px; font-style: normal; font-weight: 700; font-size: 13px; line-height: 1; background: rgba(255, 255, 255, 0.14); color: #fff; }
+.ld-stage-ctrl button:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.ld-stage-ctrl button[aria-pressed='true'] { background: #fff; color: var(--ink); }
+.ld-stage-ctrl button[aria-pressed='true'] i { background: var(--fog-2); color: var(--ink); }
+.ld-stage-ctrl button:focus-visible { outline-color: #9cc0ff; outline-offset: 1px; }
+.ld-stage-msg { margin: 0; min-height: 1.6em; font-size: 14px; color: var(--ink-3); text-align: center; }
 
 /* 렌더 프레임 */
 .ld-dash, .ld-mini { position: relative; width: 100%; overflow: hidden; }
@@ -192,7 +206,7 @@
 .ld-colgrid .cap span { display: block; opacity: 0.7; }
 
 @media (max-width: 1100px) {
-  .ld-hero { grid-template-columns: minmax(0, 1fr); }
+  .ld-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .ld-head { grid-template-columns: minmax(0, 1fr); }
   .ld-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 22px; }
   .ld-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -210,9 +224,10 @@
   .ld-cases, .ld-cols, .ld-trust ul, .ld-price { grid-template-columns: minmax(0, 1fr); }
   .ld-plan + .ld-plan { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   .ld-capture { grid-template-columns: minmax(0, 1fr); }
-  .ld-stage-screen { border-radius: 24px; padding: 6px; }
-  .ld-hero h1 span + span { padding-left: 0; }
-  .ld-stage-screen .ld-dash { border-radius: 19px; }
+  .ld-stage-surface { padding: 10px 10px 0; border-radius: 20px; }
+  .ld-stage-screen { min-width: 0; border-radius: 12px; }
+  .ld-stage-screen .ld-dash { border-radius: 12px; }
+  .ld-stage-ctrl { position: static; translate: none; max-width: 100%; margin: 10px 0; justify-self: stretch; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ld * { transition: none !important; }

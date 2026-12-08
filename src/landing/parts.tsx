@@ -130,7 +130,7 @@ export function SiteNav({ current }: { current?: string }) {
         ))}
       </nav>
       <a className="ld-btn primary small" href="/app" data-testid="nav-start">
-        바로 만들기
+        편집기 열기
       </a>
     </header>
   );
@@ -142,7 +142,7 @@ export function SiteFooter() {
       <div className="ld-foot-brand">
         <Mark size={18} />
         <b>DASH STUDIO</b>
-        <span>Your data. Your widgets. Your dashboard.</span>
+        <span>위젯 대시보드 편집기</span>
       </div>
       <nav aria-label="바닥글">
         <a href="/app">편집기</a>

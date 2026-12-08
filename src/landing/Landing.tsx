@@ -24,28 +24,25 @@ export function Landing() {
     <Page current="/">
       <section className="ld-hero" aria-labelledby="hero-title">
         <h1 id="hero-title">
-          <span>필요한 위젯을 고르면,</span> <span>당신의 대시보드가 완성됩니다.</span>
+          <span>위젯을 골라</span> <span>만드는 대시보드</span>
         </h1>
         <div className="ld-hero-text">
-          <p className="ld-tag" lang="en">
-            Your data. Your widgets. Your dashboard.
-          </p>
-          <p className="ld-lede">휴대폰 홈 화면에 위젯을 놓듯 숫자와 그래프를 골라 담으면, 보고서 한 장이 자리를 잡습니다. 데이터를 바꾸고 디자인을 고른 뒤 이미지로 내보내세요.</p>
+          <p className="ld-lede">KPI, 추이 그래프, 보고 표, 할 일 같은 위젯을 넣으면 화면에 맞게 자동으로 배치됩니다. 엑셀·CSV를 연결하고 PNG·PDF·PPTX로 내보낼 수 있습니다.</p>
           <div className="ld-cta">
             <a className="ld-btn primary large" href="/app" data-testid="hero-start">
-              바로 만들기
+              편집기 열기
             </a>
             <a className="ld-btn ghost large" href="/templates">
-              템플릿 둘러보기
+              템플릿 보기
             </a>
           </div>
-          <p className="ld-note">가입하지 않아도 됩니다. 올린 파일과 숫자는 서버로 보내지 않고 이 브라우저 안에서만 처리합니다.</p>
+          <p className="ld-note">가입 없이 브라우저에서 바로 씁니다. 파일과 데이터는 서버로 보내지 않습니다.</p>
         </div>
         <LiveStage />
       </section>
 
       <section className="ld-sec" aria-labelledby="flow-title">
-        <h2 id="flow-title">여섯 걸음이면 한 장이 나옵니다</h2>
+        <h2 id="flow-title">만드는 순서</h2>
         <ol className="ld-flow">
           {FLOW.map((f, i) => (
             <li key={f.t}>
@@ -61,31 +58,31 @@ export function Landing() {
 
       <section className="ld-sec" aria-labelledby="show-title">
         <div className="ld-head">
-          <h2 id="show-title">위젯은 장식이 아니라 읽히는 그래프입니다</h2>
-          <p>직접 다듬은 96가지 그래프 디자인과 9가지 표면 재질. 모두 실제 데이터로 그린 화면이며, 누르면 그 디자인 그대로 편집기에 들어갑니다.</p>
+          <h2 id="show-title">그래프 디자인</h2>
+          <p>그래프 디자인 96가지와 표면 재질 9가지가 있습니다. 아래는 실제 데이터로 그린 화면이고, 누르면 같은 디자인으로 편집기가 열립니다.</p>
         </div>
         <Showcase />
       </section>
 
       <section className="ld-sec" aria-labelledby="layout-title">
         <div className="ld-head">
-          <h2 id="layout-title">배치는 알아서, 고치는 건 마음대로</h2>
-          <p>같은 위젯 여덟 개에 레이아웃 틀만 바꿔 보세요. 편집기에서는 끌어서 자리를 바꾸고, 크기와 위치를 고정할 수도 있습니다.</p>
+          <h2 id="layout-title">자동 배치와 레이아웃 틀</h2>
+          <p>같은 위젯 8개에 레이아웃 틀만 바꾼 결과입니다. 편집기에서는 끌어서 자리를 바꾸고 크기와 위치를 고정할 수 있습니다.</p>
         </div>
         <LayoutDemo />
       </section>
 
       <section className="ld-sec" aria-labelledby="case-title">
         <div className="ld-head">
-          <h2 id="case-title">업무마다 다른 구조로 시작하세요</h2>
-          <p>재무 보고는 숫자와 예산 대비가 먼저, 프로젝트 점검은 진척과 위험이 먼저입니다. 템플릿을 고르면 내 프로젝트로 복사되어 바로 고칠 수 있습니다.</p>
+          <h2 id="case-title">업무별 템플릿</h2>
+          <p>재무 보고, 마케팅 성과, 프로젝트 점검처럼 업무에 맞춘 구성입니다. 템플릿을 고르면 내 프로젝트로 복사되어 바로 고칠 수 있습니다.</p>
         </div>
         <UseCases />
       </section>
 
       <section className="ld-sec" aria-labelledby="col-title">
         <div className="ld-head">
-          <h2 id="col-title">디자인 컬렉션 일곱 가지</h2>
+          <h2 id="col-title">디자인 컬렉션 7종</h2>
           <p>컬렉션은 숫자의 굵기, 제목 형식, 그래프 끝 모양, 표면 재질을 함께 바꿉니다. 한 대시보드 안에서 위젯마다 섞어 써도 됩니다.</p>
         </div>
         <CollectionStrip />
@@ -93,22 +90,22 @@ export function Landing() {
 
       <section className="ld-sec" aria-labelledby="cap-title">
         <div className="ld-head">
-          <h2 id="cap-title">비율을 고르면 다시 배치해서 내보냅니다</h2>
-          <p>발표 화면, 보고서, 소셜 카드, 인쇄물. 편집한 배치는 그대로 두고 출력용 배치만 새로 만듭니다.</p>
+          <h2 id="cap-title">출력 비율별 배치</h2>
+          <p>발표용 16:9, 보고서 4:3, 정사각형, A4로 내보낼 수 있습니다. 편집한 배치는 그대로 두고 출력용 배치만 새로 계산합니다.</p>
         </div>
         <CaptureDemo />
       </section>
 
       <section className="ld-sec" aria-labelledby="price-title" id="pricing">
         <div className="ld-head">
-          <h2 id="price-title">지금은 모두 무료로 씁니다</h2>
+          <h2 id="price-title">요금</h2>
           <p>유료 요금제는 출시를 준비하고 있으며 아직 결제를 받지 않습니다. 아래 가격은 출시 전에 바뀔 수 있습니다.</p>
         </div>
         <Pricing />
       </section>
 
       <section className="ld-sec ld-trust" aria-labelledby="trust-title">
-        <h2 id="trust-title">회사 숫자는 당신의 브라우저 밖으로 나가지 않습니다</h2>
+        <h2 id="trust-title">데이터 처리 방식</h2>
         <ul>
           <li>
             <b>서버 업로드 없음</b>
@@ -127,9 +124,9 @@ export function Landing() {
       </section>
 
       <section className="ld-final" aria-labelledby="final-title">
-        <h2 id="final-title">첫 위젯 하나면 충분합니다</h2>
+        <h2 id="final-title">가입 없이 바로 시작할 수 있습니다</h2>
         <a className="ld-btn primary large" href="/app" data-testid="final-start">
-          바로 만들기
+          편집기 열기
         </a>
       </section>
     </Page>
