@@ -35,7 +35,7 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
       <WidgetFrame theme={theme} title={widget.title}>
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', ...tabular }}>
-            <span style={{ fontSize: Math.min(64, Math.max(34, bodyH * 0.3)), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink }}>{label}</span>
+            <span style={{ fontSize: Math.min(64, Math.max(34, bodyH * 0.3)), fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink }}>{label}</span>
             {over ? <span style={{ fontSize: 13, color: theme.color.negative, fontWeight: 600 }}>100% 초과</span> : null}
           </div>
           <svg width={bodyW} height={bh}>
@@ -87,7 +87,7 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
           <circle cx={cx} cy={cy} r={3} fill={theme.color.surface} />
         </svg>
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 10, ...tabular }}>
-          <span style={{ fontSize: Math.max(22, Math.min(44, r * 0.3)), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink }}>{label}</span>
+          <span style={{ fontSize: Math.max(22, Math.min(44, r * 0.3)), fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink }}>{label}</span>
           <span style={{ fontSize: 14, color: over ? theme.color.negative : theme.color.muted }}>{over ? '100% 초과' : d.caption}</span>
         </div>
       </WidgetFrame>
@@ -122,7 +122,7 @@ export function GaugeWidget({ widget, width, height, theme }: WidgetRenderProps<
         })}
       </svg>
       <div style={{ position: 'absolute', left: 0, right: 0, top: cy - r0 * 0.28, textAlign: 'center', ...tabular }}>
-        <div style={{ fontSize: Math.max(24, r0 * 0.42), fontWeight: theme.numberWeight, letterSpacing: '-0.03em', color: theme.color.ink, lineHeight: 1.1 }}>{label}</div>
+        <div style={{ fontSize: Math.max(24, r0 * 0.42), fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink, lineHeight: 1.1 }}>{label}</div>
         {over ? <div style={{ fontSize: 13, color: theme.color.negative, fontWeight: 600, marginTop: 4 }}>100% 초과</div> : null}
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, textAlign: 'center', fontSize: 14, color: theme.color.muted }}>{d.caption}</div>

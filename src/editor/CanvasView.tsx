@@ -9,25 +9,29 @@ import { resolveTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import type { LayoutItem } from '@/shared-types';
-import { IconMinus, IconPlus, IconTrash } from './icons';
+import { IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
+import { FloatingDock, HistoryCapsule } from './Dock';
+import { DRAG_MIME, pushRecent } from './WidgetLibrary';
 
 /** 컨테이너 크기에 맞춘 비율. 편집기 레이아웃과 독립적으로 원래 크기를 그린 뒤 축소한다. */
-export function useFitScale(ref: React.RefObject<HTMLElement | null>, w: number, h: number, pad: number) {
+export function useFitScale(ref: React.RefObject<HTMLElement | null>, w: number, h: number, pad: number | { x: number; y: number }) {
+  const px = typeof pad === 'number' ? pad : pad.x;
+  const py = typeof pad === 'number' ? pad : pad.y;
   const [fit, setFit] = useState(0.4);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      const cw = el.clientWidth - pad * 2;
-      const ch = el.clientHeight - pad * 2;
+      const cw = el.clientWidth - px * 2;
+      const ch = el.clientHeight - py * 2;
       setFit(Math.max(0.1, Math.min(cw / w, ch / h)));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref, w, h, pad]);
+  }, [ref, w, h, px, py]);
   return fit;
 }
 
@@ -71,11 +75,58 @@ export function CanvasView() {
   const { width: W, height: H } = view.output;
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const fit = useFitScale(scrollRef, theme.canvas.width, theme.canvas.height, 40);
+  const fit = useFitScale(scrollRef, theme.canvas.width, theme.canvas.height, { x: 28, y: 66 });
   const scale = zoom === 'fit' ? fit : zoom;
   const overflow = view.layout.overflow;
   const names = overflow.map((id) => project.widgets.find((w) => w.id === id)?.title ?? id);
   const grownPx = H - view.canvas.height;
+
+  const tool = useProjectStore((s) => s.tool);
+  const [spaceHand, setSpaceHand] = useState(false);
+  const hand = tool === 'hand' || spaceHand;
+  const [dropHint, setDropHint] = useState(false);
+
+  // Space를 누르고 있는 동안 손 도구
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName));
+    const down = (e: KeyboardEvent) => e.code === 'Space' && !typing(e.target) && (e.preventDefault(), setSpaceHand(true));
+    const up = (e: KeyboardEvent) => e.code === 'Space' && setSpaceHand(false);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+
+  const startPan = (e: React.PointerEvent) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    e.preventDefault();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const l = el.scrollLeft;
+    const t = el.scrollTop;
+    const move = (ev: PointerEvent) => {
+      el.scrollLeft = l - (ev.clientX - sx);
+      el.scrollTop = t - (ev.clientY - sy);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true });
+  };
+
+  // 갤러리 카드를 캔버스로 끌어다 놓기: 놓은 위치의 위젯 앞 순서로 추가
+  const onDrop = (e: React.DragEvent) => {
+    setDropHint(false);
+    const raw = e.dataTransfer.getData(DRAG_MIME);
+    if (!raw) return;
+    e.preventDefault();
+    const { type, collection, color, explicit } = JSON.parse(raw);
+    const target = sheetRef.current ? hitTest(toCanvas(e), '') : undefined;
+    const at = target ? project.widgets.findIndex((w) => w.id === target.widgetId) : undefined;
+    useProjectStore.getState().addWidget(type, { at: at !== undefined && at >= 0 ? at : undefined, style: explicit ? { design: collection, color } : undefined });
+    pushRecent(type);
+  };
 
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -203,7 +254,27 @@ export function CanvasView() {
           <span className="grow">{LAYOUT_LABEL[project.layoutMode]} 배치에서 일부 위젯을 최소 크기로 줄여 정보 밀도를 높였습니다.</span>
         </div>
       ) : null}
-      <div className="ds-scroll" ref={scrollRef} onPointerDown={(e) => e.target === e.currentTarget && select(null)}>
+      <div
+        className={`ds-scroll${hand ? ' hand' : ''}${dropHint ? ' drop' : ''}`}
+        ref={scrollRef}
+        onPointerDownCapture={(e) => {
+          if (hand) {
+            e.stopPropagation();
+            startPan(e);
+          }
+        }}
+        onPointerDown={(e) => e.target === e.currentTarget && select(null)}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes(DRAG_MIME)) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            if (!dropHint) setDropHint(true);
+          }
+        }}
+        onDragLeave={(e) => e.target === e.currentTarget && setDropHint(false)}
+        onDrop={onDrop}
+        data-testid="canvas-scroll"
+      >
         <div className="ds-scroll-inner" onPointerDown={(e) => e.target === e.currentTarget && select(null)}>
           <div className="ds-sheet" ref={sheetRef} style={{ width: W * scale, height: H * scale }} data-testid="canvas-sheet" data-output={`${W}x${H}`}>
             <div
@@ -250,6 +321,9 @@ export function CanvasView() {
                     pinned={!!selWidget.placement?.pin}
                     manual={!!selWidget.placement?.span}
                     onResizeStart={(e) => (e.stopPropagation(), beginDrag(e, selWidget.id, 'resize'))}
+                    type={selWidget.type}
+                    canvasW={W}
+                    scale={scale}
                   />
                 ) : null}
               </div>
@@ -257,17 +331,8 @@ export function CanvasView() {
           </div>
         </div>
       </div>
-      <div className="ds-zoom" role="group" aria-label="확대 및 축소">
-        <button className="ds-icon" onClick={() => stepZoom(-1)} aria-label="축소" data-testid="zoom-out">
-          <IconMinus />
-        </button>
-        <button className="pct" onClick={() => setZoom('fit')} title="화면에 맞추기" data-testid="zoom-fit">
-          {Math.round(scale * 100)}%
-        </button>
-        <button className="ds-icon" onClick={() => stepZoom(1)} aria-label="확대" data-testid="zoom-in">
-          <IconPlus />
-        </button>
-      </div>
+      <HistoryCapsule />
+      <FloatingDock scale={scale} onZoom={stepZoom} onFit={() => setZoom('fit')} />
       <div className="ds-narrow-note">좁은 화면에서는 미리보기와 캡처만 지원합니다</div>
     </main>
   );
@@ -281,7 +346,10 @@ function PinIcon() {
   );
 }
 
-/** 선택 테두리 + 위젯 위에 뜨는 맥락 도구막대(크기·고정·삭제) + 크기 조절 핸들. 결과물(PNG)에는 들어가지 않는다 */
+/**
+ * 선택 테두리 + 맥락 도구막대(위젯을 선택했을 때만). 결과물(PNG)에는 들어가지 않는다.
+ * 도구막대는 위젯 위 → 아래 → 위젯 안쪽 위 순서로 공간이 있는 곳에 놓고, 캔버스 좌우 밖으로 나가지 않게 한다.
+ */
 function SelectionFrame({
   rect: r,
   inv,
@@ -292,6 +360,9 @@ function SelectionFrame({
   pinned,
   manual,
   onResizeStart,
+  type,
+  canvasW,
+  scale,
 }: {
   rect: { left: number; top: number; width: number; height: number };
   inv: number;
@@ -302,10 +373,23 @@ function SelectionFrame({
   pinned: boolean;
   manual: boolean;
   onResizeStart: (e: React.PointerEvent) => void;
+  type: string;
+  canvasW: number;
+  scale: number;
 }) {
   const st = useProjectStore.getState();
   const pad = 6;
-  const above = r.top > 150;
+  const barH = 46 * inv; // 화면 기준 46px
+  const barW = 560 * inv;
+  const place = r.top > barH + 24 * inv ? 'above' : r.top + r.height + barH + 24 * inv < 99999 && r.height < 1080 - r.top - barH - 30 * inv ? 'below' : 'inside';
+  const cx = Math.min(Math.max(r.left + r.width / 2, barW / 2 + 8 * inv), canvasW - barW / 2 - 8 * inv);
+  const top = place === 'above' ? r.top - 14 * inv : place === 'below' ? r.top + r.height + 14 * inv : r.top + 12 * inv;
+  void scale;
+  const btn = (key: string, title: string, onClick: () => void, children: React.ReactNode, on?: boolean) => (
+    <motion.button key={key} whileTap={{ scale: 0.9 }} className={on ? 'on' : undefined} aria-pressed={on} title={title} aria-label={title} onClick={onClick} data-testid={`ctx-${key}`}>
+      {children}
+    </motion.button>
+  );
   return (
     <>
       <motion.div
@@ -326,20 +410,26 @@ function SelectionFrame({
         />
       </motion.div>
       <motion.div
+        key={widgetId}
         className="ds-ctx"
         data-testid="context-toolbar"
-        initial={false}
-        animate={{ left: r.left + r.width / 2, top: above ? r.top - 18 : r.top + r.height + 18 }}
+        data-place={place}
+        initial={reduce ? false : { opacity: 0, left: cx, top, scale: 0.85 * inv }}
+        animate={{ opacity: 1, left: cx, top, scale: inv }}
+        exit={{ opacity: 0 }}
         transition={reduce ? { duration: 0 } : spring}
-        style={{ transform: `translate(-50%, ${above ? '-100%' : '0'}) scale(${inv})`, transformOrigin: above ? '50% 100%' : '50% 0' }}
+        style={{ x: '-50%', y: place === 'above' ? '-100%' : '0%', transformOrigin: place === 'above' ? '50% 100%' : '50% 0' }}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <span className="name" data-testid="selection-label">{label}</span>
+        <span className="name" data-testid="selection-label">
+          {label}
+        </span>
         <span className="sep" />
         <div className="seg" role="radiogroup" aria-label="위젯 크기">
           {SIZE_CLASS_ORDER.map((s) => (
-            <button
+            <motion.button
               key={s}
+              whileTap={{ scale: 0.9 }}
               role="radio"
               aria-checked={size === s && !manual}
               className={size === s && !manual ? 'on' : undefined}
@@ -348,18 +438,33 @@ function SelectionFrame({
               data-testid={`ctx-size-${s}`}
             >
               {SIZE_CLASS[s].label}
-            </button>
+            </motion.button>
           ))}
           {manual ? <span className="manual">직접 조절</span> : null}
         </div>
         <span className="sep" />
-        <button className={pinned ? 'on' : undefined} aria-pressed={pinned} onClick={() => st.togglePin(widgetId)} title={pinned ? '고정 해제' : '현재 위치에 고정'} data-testid="ctx-pin">
-          <PinIcon /> {pinned ? '고정됨' : '고정'}
-        </button>
-        <button aria-label="위젯 삭제" title="삭제 (Delete)" onClick={() => st.removeWidget(widgetId)} data-testid="overlay-delete">
-          <IconTrash width={13} height={13} />
-        </button>
+        {btn('pin', pinned ? '고정 해제' : '현재 위치에 고정', () => st.togglePin(widgetId), <PinIcon />, pinned)}
+        {btn('duplicate', '복제 (⌘D)', () => st.duplicateWidget(widgetId), <CtxIcon d="M6.5 6.5h7v7h-7zM4.5 11.5h-1v-8h8v1" />)}
+        {btn('replace', '디자인 교체', () => window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type, replace: widgetId } })), <CtxIcon d="M9 3.5a5.5 5.5 0 100 11c.9 0 1.3-.6 1.3-1.2 0-.8-.7-1-.7-1.8 0-.6.5-1 1.1-1h1.6a2.2 2.2 0 002.2-2.2c0-2.7-2.5-4.8-5.5-4.8z" />)}
+        {btn(
+          'data',
+          '데이터 수정',
+          () => {
+            if (!useProjectStore.getState().inspectorOpen) st.toggleInspector();
+            setTimeout(() => window.dispatchEvent(new Event('ds:focus-data')), 60);
+          },
+          <CtxIcon d="M3.5 4.5h11M3.5 9h11M3.5 13.5h7M12.5 12l2 2" />,
+        )}
+        {btn('delete', '삭제 (Delete)', () => st.removeWidget(widgetId), <IconTrash width={15} height={15} />)}
       </motion.div>
     </>
+  );
+}
+
+function CtxIcon({ d }: { d: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
   );
 }

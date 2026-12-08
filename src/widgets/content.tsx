@@ -217,8 +217,17 @@ export function TextWidget({ widget, width, height, theme }: WidgetRenderProps<W
   const bodyH = height - PAD * 2 - TITLE_H;
   const len = Math.max(8, d.text.length);
   if (widget.variant === 'headline') {
-    // 글자 수와 상자 크기로 글자 크기를 정한다(줄바꿈 포함 대략적 맞춤)
-    const size = Math.max(22, Math.min(96, Math.sqrt((bodyW * bodyH) / len) * 0.95));
+    // 글자가 상자를 넘지 않는 가장 큰 크기: 한 글자 폭 ≈ 0.98em(한글)/0.6em(라틴), 줄 높이 1.08
+    const noteH = d.note ? 30 : 0;
+    const em = [...d.text].reduce((a, ch) => a + (/[\u3131-\uD79D]/.test(ch) ? 0.98 : ch === ' ' ? 0.3 : 0.62), 0);
+    const words = d.text.split(/\s+/).map((w) => [...w].reduce((a, ch) => a + (/[\u3131-\uD79D]/.test(ch) ? 0.98 : 0.62), 0));
+    let size = 96;
+    while (size > 20) {
+      const perLine = bodyW / size;
+      const lines = Math.max(Math.ceil(em / perLine), words.some((w) => w > perLine) ? 99 : 1) + d.text.split('\n').length - 1;
+      if (lines * size * 1.1 <= bodyH - noteH) break;
+      size -= 2;
+    }
     return (
       <WidgetFrame theme={theme} title={widget.title}>
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 10 }}>
@@ -381,6 +390,45 @@ export function CalendarWidget({ widget, width, height, theme }: WidgetRenderPro
   }
   const weeks = Math.ceil((first + days) / 7);
   const headH = 22;
+  if (widget.variant === 'minimal') {
+    // 미니멀: 숫자만, 일정 있는 날은 아래 점. 넓으면 오른쪽에 다가오는 일정
+    const side = bodyW > bodyH * 1.5 && events.length > 0;
+    const gw = side ? bodyW * 0.56 : bodyW;
+    const mcw = gw / 7;
+    const mch = (bodyH - headH) / weeks;
+    return (
+      <WidgetFrame theme={theme} title={widget.title} aside={title}>
+        <div style={{ position: 'absolute', inset: '6px 0 0 0', ...tabular }}>
+          {WEEK.map((w, i) => (
+            <div key={w} style={{ position: 'absolute', left: i * mcw, top: 0, width: mcw, textAlign: 'center', fontSize: 11.5, letterSpacing: '0.04em', color: theme.color.muted }}>
+              {w}
+            </div>
+          ))}
+          {Array.from({ length: days }, (_, k) => {
+            const day = k + 1;
+            const idx = first + k;
+            const ev = marked.get(day);
+            return (
+              <div key={day} style={{ position: 'absolute', left: (idx % 7) * mcw, top: headH + Math.floor(idx / 7) * mch, width: mcw, height: mch, display: 'grid', placeItems: 'center' }}>
+                <span style={{ fontSize: Math.min(16, mch * 0.42), fontWeight: ev ? 700 : 400, color: ev ? theme.color.ink : theme.color.inkSoft }}>{day}</span>
+                {ev ? <i style={{ position: 'absolute', bottom: Math.max(2, mch * 0.12), width: 5, height: 5, borderRadius: '50%', background: ramp.solid }} /> : null}
+              </div>
+            );
+          })}
+          {side ? (
+            <div style={{ position: 'absolute', left: gw + 24, right: 0, top: 0, bottom: 0, borderLeft: `1px solid ${theme.color.hairline}`, paddingLeft: 20, display: 'grid', alignContent: 'start', gap: 12 }}>
+              {events.slice(0, Math.max(1, Math.floor(bodyH / 44))).map((e, i) => (
+                <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'baseline', minWidth: 0 }}>
+                  <span style={{ fontSize: 18, fontWeight: theme.numberWeight, color: ramp.ink, minWidth: 26 }}>{e.value}</span>
+                  <span style={{ fontSize: 14, color: theme.color.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.label}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </WidgetFrame>
+    );
+  }
   const cw = bodyW / 7;
   const ch = (bodyH - headH) / weeks;
   const big = ch > 54 && cw > 70;

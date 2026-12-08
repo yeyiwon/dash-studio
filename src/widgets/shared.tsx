@@ -26,40 +26,62 @@ export function WidgetFrame({
   children: ReactNode;
   style?: CSSProperties;
 }) {
+  const f = theme.frame;
+  const titleEl =
+    f.titleStyle === 'index' ? (
+      // Swiss Editorial: 두꺼운 괘선 + 두 자리 번호 + 자간 넓힌 제목
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, fontSize: f.titleSize, fontWeight: f.titleWeight, color: f.titleColor, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800 }}>{String(f.index).padStart(2, '0')}</span>
+        <span style={{ width: 18, height: 1.5, background: f.titleColor, alignSelf: 'center', flex: 'none' }} />
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
+      </div>
+    ) : f.titleStyle === 'label' ? (
+      // Chromatic·Orbital: 작은 점 + 굵은 라벨
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: f.titleSize, fontWeight: f.titleWeight, color: f.titleColor, letterSpacing: '-0.005em' }}>
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: f.titleColor, opacity: 0.9, flex: 'none' }} />
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
+      </div>
+    ) : (
+      <div style={{ fontSize: f.titleSize, fontWeight: f.titleWeight, color: f.titleColor, letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+    );
   return (
     <div
       style={{
         position: 'absolute',
         inset: 0,
-        background: theme.color.surface,
+        background: f.background,
+        border: f.border,
+        borderTop: f.titleStyle === 'index' ? `4px solid ${f.titleColor}` : f.border,
+        boxSizing: 'border-box',
         borderRadius: theme.radius.widget,
         boxShadow: theme.shadow.widget,
         padding: PAD,
+        paddingTop: f.titleStyle === 'index' ? PAD - 4 : PAD,
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
         ...style,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, height: TITLE_H, flex: 'none' }}>
-        <div
-          style={{
-            fontSize: 17,
-            fontWeight: 600,
-            color: theme.color.ink,
-            letterSpacing: '-0.01em',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {title}
-        </div>
+      {f.sheen !== 'none' ? <div aria-hidden style={{ position: 'absolute', inset: 0, background: f.sheen, pointerEvents: 'none' }} /> : null}
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, height: TITLE_H, flex: 'none' }}>
+        {titleEl}
         {aside ? <div style={{ fontSize: 13, color: theme.color.muted, whiteSpace: 'nowrap', flex: 'none' }}>{aside}</div> : null}
       </div>
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>{children}</div>
     </div>
   );
+}
+
+/** 그래프 토큰 → 막대 모서리 반지름 */
+export function barRadius(theme: DashboardTheme, bw: number) {
+  return theme.chart.barEnd === 'capsule' ? bw / 2 : theme.chart.barEnd === 'round' ? Math.min(6, bw / 2) : 0;
+}
+
+/** 그래프 토큰 → 격자선 속성 (none이면 null) */
+export function gridLine(theme: DashboardTheme, isZero: boolean) {
+  if (theme.chart.grid === 'none') return isZero ? { stroke: theme.color.hairline } : null;
+  return { stroke: theme.color.hairline, strokeDasharray: theme.chart.grid === 'dashed' && !isZero ? '3 5' : undefined };
 }
 
 /** 실제 값 범위에서 0을 포함하는 눈금 */

@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import { usePngExport } from '@/export-engine/useExport';
 import { Toolbar } from './Toolbar';
+import { TEMPLATES } from '@/project-store/templates';
 import { WidgetLibrary } from './WidgetLibrary';
 import { CanvasView } from './CanvasView';
 import { Inspector } from './Inspector';
@@ -12,6 +13,13 @@ import { IconClose } from './icons';
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
 export function Editor() {
+  // ?template=<id> 로 템플릿을 바로 연다 (디자인 비교 링크). 기록은 비운다
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('template');
+    const t = TEMPLATES.find((x) => x.id === id);
+    if (t) useProjectStore.setState({ project: t.make(), past: [], future: [], selectedId: null });
+  }, []);
+
   const project = useProjectStore((s) => s.project);
   const libOpen = useProjectStore((s) => s.libraryOpen);
   const inspOpen = useProjectStore((s) => s.inspectorOpen);
@@ -36,6 +44,13 @@ export function Editor() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         s.redo();
+      } else if (mod && e.key.toLowerCase() === 'd' && s.selectedId) {
+        e.preventDefault();
+        s.duplicateWidget(s.selectedId);
+      } else if (!mod && e.key.toLowerCase() === 'v') {
+        s.setTool('select');
+      } else if (!mod && e.key.toLowerCase() === 'h') {
+        s.setTool('hand');
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedId) {
         e.preventDefault();
         s.removeWidget(s.selectedId);

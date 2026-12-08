@@ -45,7 +45,12 @@ export interface WidgetPlacement {
 }
 
 /** 대시보드 테마 팔레트의 키. 실제 색상값은 theme-engine이 결정한다. */
-export type ColorKey = 'ice' | 'amethyst' | 'teal' | 'graphite' | 'coral';
+export type ColorKey = 'ice' | 'amethyst' | 'teal' | 'graphite' | 'coral' | 'lime' | 'orange' | 'yellow' | 'pink';
+
+/** 위젯 디자인 컬렉션. auto = 캔버스 테마의 기본 컬렉션을 따른다 */
+export type CollectionId = 'chromatic' | 'pearl' | 'swiss' | 'orbital';
+/** 표면 재질. auto = 컬렉션 기본 재질 */
+export type MaterialId = 'auto' | 'matte' | 'solid' | 'glass' | 'pearl' | 'dark';
 
 /** 금액 표시 단위. 저장값은 항상 원(KRW) 단위의 원본 숫자다. */
 export type CurrencyUnit = 'won' | 'thousand' | 'million' | 'hundredMillion';
@@ -161,6 +166,10 @@ export interface WidgetDataMap {
 
 export interface WidgetStyle {
   color: ColorKey;
+  /** 위젯 디자인 컬렉션 (없으면 캔버스 기본) */
+  design?: CollectionId | 'auto';
+  /** 표면 재질 (없으면 컬렉션 기본) */
+  material?: MaterialId;
   /** 금액 위젯의 표시 단위 */
   currencyUnit: CurrencyUnit;
 }
@@ -217,6 +226,8 @@ export interface DashboardStyle {
   gap: number;
   /** 큰 숫자의 굵기 */
   numberStyle: 'light' | 'regular' | 'semibold' | 'bold';
+  /** 디자인을 따로 정하지 않은 위젯이 쓰는 기본 컬렉션 */
+  collection?: CollectionId;
 }
 
 export interface DashboardMeta {

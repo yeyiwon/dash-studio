@@ -521,3 +521,114 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-new .menu p { margin: 4px 10px 4px; font-size: 11.5px; color: var(--ink-3); }
 .ds-empty-canvas { position: absolute; left: 50%; top: 55%; width: 360px; display: grid; gap: 6px; text-align: center; padding: 18px 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1px rgba(22,25,35,0.06); color: var(--ink-2); font-size: 13px; pointer-events: none; }
 .ds-empty-canvas b { font-size: 15px; color: var(--ink-1); }
+.ds-seg.wrap { flex-wrap: wrap; }
+.ds-collections { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ds-collections button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 8px; border: 1px solid var(--silver-1); border-radius: 9px; background: var(--pearl-0); font: inherit; font-size: 12px; color: var(--ink-2); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
+.ds-collections button[aria-pressed=true] { border-color: var(--ice); box-shadow: 0 0 0 2px rgba(63,132,236,0.18); color: var(--ink-1); font-weight: 600; }
+.ds-collections i { width: 16px; height: 16px; border-radius: 5px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); background: repeating-linear-gradient(45deg, #dfe4ee 0 3px, #f2f4f8 3px 6px); }
+.ds-collections .c-chromatic i { background: linear-gradient(135deg, #B7E34A 50%, #FF7A2F 50%); border-radius: 6px; }
+.ds-collections .c-pearl i { background: linear-gradient(145deg, #fff, #efe9fb 55%, #e6f0fb); border-radius: 6px; }
+.ds-collections .c-swiss i { background: #fff; border-top: 3px solid #151823; border-radius: 0; }
+.ds-collections .c-orbital i { background: radial-gradient(circle at 70% 70%, #B7E34A 0 2px, transparent 3px), #0E1017; }
+
+/* ── 갤러리: 컬렉션 · 교체 모드 ───────────────── */
+.ds-gallery h2 .mode { margin-left: 10px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; background: rgba(63,132,236,0.12); color: var(--ice); vertical-align: middle; }
+.ds-gallery .collections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+.ds-gallery .collections button { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; padding: 8px 10px; border: 1px solid var(--silver-1); border-radius: 12px; background: var(--pearl-0); cursor: pointer; font: inherit; }
+.ds-gallery .collections button i { grid-row: span 2; width: 22px; height: 22px; border-radius: 7px; align-self: center; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); background: repeating-linear-gradient(45deg, #e5e8ef 0 3px, #f4f5f8 3px 6px); }
+.ds-gallery .collections b { font-size: 12.5px; color: var(--ink-1); }
+.ds-gallery .collections span { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-gallery .collections button.on { border-color: var(--ice); box-shadow: 0 0 0 3px rgba(63,132,236,0.16); }
+.ds-gallery .collections button.planned { opacity: 0.5; cursor: not-allowed; }
+.ds-gallery .c-chromatic i, .ds-lib-collections .c-chromatic i { background: linear-gradient(135deg, #B7E34A 50%, #FF7A2F 50%) !important; }
+.ds-gallery .c-pearl i, .ds-lib-collections .c-pearl i { background: linear-gradient(145deg, #fff, #efe9fb 55%, #dbe9fb) !important; }
+.ds-gallery .c-swiss i, .ds-lib-collections .c-swiss i { background: #fff !important; border-top: 3px solid #151823; border-radius: 0 !important; }
+.ds-gallery .c-orbital i, .ds-lib-collections .c-orbital i { background: radial-gradient(circle at 70% 70%, #B7E34A 0 2px, transparent 3px), #0E1017 !important; }
+.ds-gallery .row2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 18px; }
+.ds-gallery .ds-swatches button.suggested { outline: 2px dashed rgba(63,132,236,0.35); outline-offset: 2px; }
+.ds-gallery footer { justify-content: space-between; align-items: center; }
+.ds-gallery footer .hint { font-size: 12px; color: var(--ink-3); }
+.ds-lib-collections { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+.ds-lib-collections button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; background: transparent; cursor: pointer; font: inherit; font-size: 11px; color: var(--ink-3); }
+.ds-lib-collections button[aria-checked=true] { border-color: var(--silver-1); background: var(--pearl-0); color: var(--ink-1); font-weight: 600; box-shadow: 0 1px 3px rgba(22,25,35,0.08); }
+.ds-lib-collections i { width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
+.ds-card .preview { border-radius: 12px; }
+.ds-card[draggable=true] { cursor: grab; }
+
+/* ══ 편집 조작 체계 v2: History Capsule · Floating Dock · Contextual Toolbar ══ */
+.ds-scroll-inner { padding: 58px 28px 80px; }
+.ds-scroll.hand, .ds-scroll.hand * { cursor: grab !important; }
+.ds-scroll.hand:active, .ds-scroll.hand:active * { cursor: grabbing !important; }
+.ds-scroll.drop .ds-sheet { outline: 2px dashed var(--ice); outline-offset: 8px; }
+
+/* 광학 재질: 반투명 진주 + 굴절 하이라이트 + 깊은 그림자 (편집기 UI 전용) */
+.ds-history, .ds-dock, .ds-pop, .ds-ctx {
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(246,247,251,0.82));
+  backdrop-filter: blur(22px) saturate(1.7); -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: 0 0 0 1px rgba(22,25,35,0.07), inset 0 1px 0 rgba(255,255,255,0.95), 0 1px 2px rgba(22,25,35,0.05), 0 18px 40px -18px rgba(40,56,110,0.45);
+}
+
+.ds-history { position: absolute; top: 12px; left: 14px; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; }
+.ds-history .hbtn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-1); cursor: pointer; font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; transition: background 120ms, color 120ms; }
+.ds-history .hbtn:hover:not(:disabled) { background: rgba(22,25,35,0.06); }
+.ds-history .hbtn:disabled { color: var(--silver-2); cursor: default; }
+.ds-history .hbtn.count { color: var(--ink-2); }
+.ds-history .sep, .ds-dock .grp + .grp::before { content: ''; }
+.ds-history .sep { width: 1px; height: 18px; background: var(--silver-1); margin: 0 2px; }
+.ds-hist-list { width: 268px; padding: 10px; display: grid; gap: 2px; }
+.ds-hist-list > b { font-size: 12px; color: var(--ink-3); font-weight: 650; padding: 2px 6px 6px; }
+.ds-hist-list button { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; font: inherit; font-size: 13px; color: var(--ink-1); cursor: pointer; }
+.ds-hist-list button:hover { background: rgba(22,25,35,0.05); }
+.ds-hist-list button.cur { background: rgba(63,132,236,0.1); color: var(--ice); font-weight: 600; }
+.ds-hist-list button.future { color: var(--silver-3); }
+.ds-hist-list button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-hist-list em { font-style: normal; font-size: 11px; color: var(--ink-3); }
+.ds-hist-list p, .ds-hist-list small { margin: 6px; font-size: 11.5px; color: var(--ink-3); }
+
+.ds-dock { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 6; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 18px; }
+.ds-dock .grp { display: flex; align-items: center; gap: 2px; padding: 0 2px; }
+.ds-dock .grp + .grp { border-left: 1px solid var(--silver-1); padding-left: 6px; margin-left: 2px; }
+.ds-dock .rel { position: relative; }
+.ds-dock button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; height: 36px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); cursor: pointer; font: inherit; font-size: 12.5px; transition: background 140ms, color 140ms; }
+.ds-dock button:hover { background: rgba(22,25,35,0.06); color: var(--ink-1); }
+.ds-dock button.on, .ds-dock button[aria-pressed=true], .ds-dock button[aria-checked=true] { background: var(--ink-1); color: #fff; }
+.ds-dock button.add { background: linear-gradient(180deg, #3d86ea, #2c6fd6); color: #fff; padding: 0 12px 0 10px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 6px 14px -6px rgba(44,111,214,0.7); }
+.ds-dock button.add:hover { background: linear-gradient(180deg, #4a90f0, #3378de); color: #fff; }
+.ds-dock button.txt { padding: 0 10px; }
+.ds-dock .pct { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--ink-1); }
+
+.ds-pop { position: absolute; z-index: 9; overflow: hidden; }
+.ds-pop.top { bottom: calc(100% + 12px); transform-origin: 50% 100%; }
+.ds-pop.bottom { top: calc(100% + 10px); transform-origin: 0 0; }
+.ds-pop.center { left: 50%; translate: -50% 0; }
+.ds-pop.left { left: 0; }
+.ds-dock-add { width: 420px; max-height: 360px; overflow: auto; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ds-dock .ds-dock-add button { display: grid; justify-items: start; gap: 1px; height: auto; padding: 8px 10px; border-radius: 10px; color: var(--ink-1); text-align: left; }
+.ds-dock-add b { font-size: 13px; }
+.ds-dock-add span { font-size: 11px; color: var(--ink-3); }
+.ds-dock-design { width: 300px; padding: 12px; display: grid; gap: 4px; }
+.ds-dock-design > b { font-size: 13px; }
+.ds-dock-design > p { margin: 0 0 6px; font-size: 11.5px; color: var(--ink-3); }
+.ds-dock .ds-dock-design button { justify-content: flex-start; height: auto; padding: 8px; gap: 10px; text-align: left; color: var(--ink-1); }
+.ds-dock .ds-dock-design button[aria-pressed=true] { background: rgba(63,132,236,0.1); color: var(--ink-1); box-shadow: inset 0 0 0 1px rgba(63,132,236,0.4); }
+.ds-dock-design button span { display: grid; font-size: 11.5px; color: var(--ink-3); }
+.ds-dock-design button span b { font-size: 13px; color: var(--ink-1); }
+.ds-dock-design i { width: 26px; height: 26px; border-radius: 8px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
+.ds-dock-design .c-chromatic i { background: linear-gradient(135deg, #B7E34A 50%, #FF7A2F 50%); }
+.ds-dock-design .c-pearl i { background: linear-gradient(145deg, #fff, #efe9fb 55%, #dbe9fb); }
+.ds-dock-design .c-swiss i { background: #fff; border-top: 3px solid #151823; border-radius: 0; }
+.ds-dock-design .c-orbital i { background: radial-gradient(circle at 70% 70%, #B7E34A 0 2px, transparent 3px), #0E1017; }
+
+/* 맥락 도구막대: 위치 자동 + 눌림 반응 */
+.ds-ctx { border-radius: 14px; padding: 4px; gap: 2px; }
+.ds-ctx button { min-width: 30px; height: 30px; justify-content: center; border-radius: 9px; }
+.ds-ctx[data-place=inside] { box-shadow: 0 0 0 1px rgba(63,132,236,0.35), 0 18px 40px -18px rgba(40,56,110,0.45); }
+@media (max-width: 960px) { .ds-dock, .ds-history { display: none; } }
+.ds-dock button, .ds-history .hbtn, .ds-ctx button { white-space: nowrap; flex: none; }
+.ds-app { --lib-w: 256px; --insp-w: 296px; }
+@media (max-width: 1360px) { .ds-app { --lib-w: 232px; --insp-w: 272px; } }
+.ds-app[data-lib='closed'] { --lib-w: 52px; }
+.ds-app[data-insp='closed'] { --insp-w: 52px; }
+.ds-dock .ds-dock-add button { justify-content: start; align-content: center; text-align: left; min-height: 44px; }
+.ds-dock .ds-dock-design button { justify-content: flex-start; }
+.ds-pop { background: linear-gradient(180deg, rgba(255,255,255,0.97), rgba(247,248,252,0.95)); }

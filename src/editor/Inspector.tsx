@@ -1,9 +1,11 @@
 'use client';
+import { useEffect, useRef } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import type { ColorKey, CurrencyUnit, Importance, SeriesPoint, ValueKind, WidgetInstance } from '@/shared-types';
 import { getDefinition, WIDGET_REGISTRY } from '@/widgets/registry';
 import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format';
 import { BACKGROUNDS, DEFAULT_STYLE, NUMBER_WEIGHT, STYLE_PRESETS, pearlReport } from '@/theme-engine';
+import { ACCENTS, COLLECTIONS, MATERIALS } from '@/design-system';
 import type { DashboardStyle } from '@/shared-types';
 import { ChecklistEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
 import { IconPanelRight, IconTrash } from './icons';
@@ -11,15 +13,19 @@ import { LAYOUT_LABEL } from './Toolbar';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import { resolveView } from '@/canvas';
 
-const COLORS: { key: ColorKey; label: string }[] = [
-  { key: 'ice', label: '아이스 블루' },
-  { key: 'amethyst', label: '아메시스트' },
-  { key: 'teal', label: '틸' },
-  { key: 'graphite', label: '그래파이트' },
-  { key: 'coral', label: '코랄' },
-];
 
 function WidgetInspector({ widget }: { widget: WidgetInstance }) {
+  // 맥락 도구막대의 '데이터 수정' → 데이터 영역으로 스크롤하고 첫 입력칸에 포커스
+  const dataRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const go = () => {
+      dataRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      dataRef.current?.querySelector<HTMLElement>('input, textarea, select')?.focus({ preventScroll: true });
+      dataRef.current?.animate([{ background: 'rgba(63,132,236,0.12)' }, { background: 'transparent' }], { duration: 900 });
+    };
+    window.addEventListener('ds:focus-data', go);
+    return () => window.removeEventListener('ds:focus-data', go);
+  }, []);
   const def = getDefinition(widget.type);
   const { updateWidget, updateWidgetData, removeWidget, setPlacement, togglePin } = useProjectStore.getState();
   const data = widget.data as unknown as Record<string, unknown>;
@@ -66,8 +72,33 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
 
       <div className="ds-section">
         <h3>디자인</h3>
-        <Field label="Variant" hint="데이터는 유지됩니다">
-          <div className="ds-seg full">
+        <Field label="컬렉션" hint="데이터·배치는 그대로">
+          <div className="ds-collections">
+            {[{ id: 'auto' as const, label: '캔버스 기본' }, ...COLLECTIONS].map((c) => (
+              <button
+                key={c.id}
+                aria-pressed={(widget.style.design ?? 'auto') === c.id}
+                onClick={() => updateWidget(widget.id, { style: { ...widget.style, design: c.id, material: 'auto' } })}
+                data-testid={`design-${c.id}`}
+                className={`c-${c.id}`}
+              >
+                <i />
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="재질">
+          <div className="ds-seg full wrap">
+            {MATERIALS.map((m) => (
+              <button key={m.id} aria-pressed={(widget.style.material ?? 'auto') === m.id} onClick={() => updateWidget(widget.id, { style: { ...widget.style, material: m.id } })} data-testid={`material-${m.id}`}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="그래프 표현" hint="Variant">
+          <div className="ds-seg full wrap">
             {def.variants.map((v) => (
               <button key={v.id} aria-pressed={widget.variant === v.id} onClick={() => updateWidget(widget.id, { variant: v.id })} data-testid={`variant-${v.id}`}>
                 {v.label}
@@ -75,23 +106,24 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
             ))}
           </div>
         </Field>
-        {widget.type !== 'donut' ? (
-          <Field label="색상">
-            <div className="ds-swatches">
-              {COLORS.map((c) => (
-                <button
-                  key={c.key}
-                  aria-label={c.label}
-                  title={c.label}
-                  aria-pressed={widget.style.color === c.key}
-                  style={{ background: pearlReport.palette[c.key].solid }}
-                  onClick={() => updateWidget(widget.id, { style: { ...widget.style, color: c.key } })}
-                  data-testid={`color-${c.key}`}
-                />
-              ))}
-            </div>
-          </Field>
-        ) : null}
+        <Field label="강조색">
+          <div className="ds-swatches wrap">
+            {ACCENTS.map((c) => (
+              <button
+                key={c.key}
+                aria-label={c.label}
+                title={c.label}
+                aria-pressed={widget.style.color === c.key}
+                style={{ background: pearlReport.palette[c.key].solid }}
+                onClick={() => updateWidget(widget.id, { style: { ...widget.style, color: c.key } })}
+                data-testid={`color-${c.key}`}
+              />
+            ))}
+          </div>
+        </Field>
+        <button className="ds-btn" style={{ width: '100%' }} onClick={() => window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: widget.type, replace: widget.id } }))} data-testid="open-replace">
+          갤러리에서 디자인 교체
+        </button>
         {def.usesCurrency && kind === 'currency' ? (
           <Field label="표시 단위">
             <select
@@ -110,7 +142,7 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
         ) : null}
       </div>
 
-      <div className="ds-section">
+      <div className="ds-section" id="insp-data" ref={dataRef}>
         <h3>데이터</h3>
         {def.fields.map((f) => {
           const v = data[f.key];
@@ -303,14 +335,24 @@ function StyleSection() {
   const isHex = /^#[0-9a-f]{6}$/i.test(style.background);
   return (
     <div className="ds-section">
-      <h3>대시보드 스타일</h3>
+      <h3>캔버스 테마</h3>
+      <Field label="기본 컬렉션" hint="디자인을 따로 고르지 않은 위젯">
+        <div className="ds-collections">
+          {COLLECTIONS.map((c) => (
+            <button key={c.id} aria-pressed={(style.collection ?? 'pearl') === c.id} onClick={() => set({ collection: c.id })} data-testid={`canvas-collection-${c.id}`} className={`c-${c.id}`}>
+              <i />
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </Field>
       <Field label="프리셋" hint="한 번에 바꾸기">
         <div className="ds-presets">
           {STYLE_PRESETS.map((p) => {
             const bg = BACKGROUNDS.find((b) => b.id === p.style.background)!;
-            const on = JSON.stringify(p.style) === JSON.stringify(style);
+            const on = (['background', 'radius', 'gap', 'numberStyle'] as const).every((k) => p.style[k] === style[k]);
             return (
-              <button key={p.id} aria-pressed={on} onClick={() => set(p.style)} data-testid={`preset-${p.id}`}>
+              <button key={p.id} aria-pressed={on} onClick={() => set({ ...p.style, collection: style.collection })} data-testid={`preset-${p.id}`}>
                 <i style={{ background: `${bg.glow}, ${bg.color}` }}>
                   <b style={{ borderRadius: Math.min(8, p.style.radius / 3) }} />
                   <b style={{ borderRadius: Math.min(8, p.style.radius / 3) }} />

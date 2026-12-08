@@ -5,6 +5,12 @@ import fs from 'node:fs';
 const canvasWidgets = (page: Page) => page.locator('[data-testid=canvas-sheet] [data-widget-id]');
 const ICE = [0x3f, 0x84, 0xec];
 
+/** 다른 위젯을 고르기 전에 선택을 해제한다(떠 있는 맥락 도구막대가 이웃 위젯을 덮을 수 있으므로) */
+async function pick(page: Page, id: string) {
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-testid=canvas-sheet] [data-widget-id=${id}]`).click();
+}
+
 async function open(page: Page) {
   await page.goto('/');
   await expect(canvasWidgets(page)).toHaveCount(7);
@@ -47,7 +53,7 @@ test('위젯 6종 추가·삭제', async ({ page }) => {
   }
   // 오버레이 삭제 버튼과 키보드 Delete
   await canvasWidgets(page).first().click();
-  await page.click('[data-testid=overlay-delete]');
+  await page.click('[data-testid=ctx-delete]');
   await expect(canvasWidgets(page)).toHaveCount(6);
   await canvasWidgets(page).first().click();
   await page.keyboard.press('Delete');
@@ -58,14 +64,14 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
   await open(page);
   // KPI: 12.8억 → 20억
   const kpi = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-1]');
-  await kpi.click();
+  await pick(page, 'w-1');
   await page.fill('[data-testid=field-value]', '20');
   await expect(kpi).toContainText('20.0');
   await expect(kpi).toContainText('66.7%'); // (20-12)/12
 
   // Bar: 막대 높이가 값에 비례
   const bar = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-7]');
-  await bar.click();
+  await pick(page, 'w-7');
   await page.fill('[data-testid=field-series-value-0]', '4.5');
   const heights = await bar.locator('rect').evaluateAll((rs) => rs.map((r) => Number(r.getAttribute('height'))));
   const values = [4.5, 9.32, 9.48, 9.7, 9.61, 9.24];
@@ -74,7 +80,7 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
 
   // Area: 경로가 바뀐다
   const area = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-5]');
-  await area.click();
+  await pick(page, 'w-5');
   const before = await area.locator('path').nth(1).getAttribute('d');
   await page.fill('[data-testid=field-series-value-10]', '20');
   await expect.poll(() => area.locator('path').nth(1).getAttribute('d')).not.toBe(before);
@@ -82,7 +88,7 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
 
   // Gauge: 채워진 분절 수가 진행률과 일치 (24분절)
   const gauge = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-3]');
-  await gauge.click();
+  await pick(page, 'w-3');
   await page.fill('[data-testid=field-percent]', '50');
   await expect(gauge).toContainText('50.0%');
   const filled = await gauge.locator('path[fill="#8A73E8"]').count();
@@ -90,14 +96,14 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
 
   // Progress: 단계 수 = 목표, 채움 = 현재
   const prog = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-4]');
-  await prog.click();
+  await pick(page, 'w-4');
   await page.fill('[data-testid=field-current]', '9');
   await expect(prog).toContainText('50.0%');
   expect(await prog.locator('rect[fill="#22A7A0"]').count()).toBe(9);
 
   // Donut: 항목 수 = 조각 수, 비율 텍스트
   const donut = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-6]');
-  await donut.click();
+  await pick(page, 'w-6');
   await expect(donut).toContainText('44.6%');
   await page.fill('[data-testid=field-segments-value-0]', '0.74');
   await expect(donut).toContainText('12.6%'); // 0.74 / (0.74+1.86+1.54+0.98+0.74) = 0.74 / 5.86
@@ -106,7 +112,7 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
 test('Variant 변경 시 데이터 보존', async ({ page }) => {
   await open(page);
   const kpi = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-1]');
-  await kpi.click();
+  await pick(page, 'w-1');
   await page.fill('[data-testid=field-value]', '15.5');
   await page.click('[data-testid=variant-sparkline]');
   await expect(kpi.locator('svg path')).toHaveCount(2); // 증감 화살표 + 추이선
@@ -116,7 +122,7 @@ test('Variant 변경 시 데이터 보존', async ({ page }) => {
   await expect(page.locator('[data-testid=field-value]')).toHaveValue('15.5');
 
   const bar = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-7]');
-  await bar.click();
+  await pick(page, 'w-7');
   await page.click('[data-testid=variant-horizontal]');
   await expect(bar).toContainText('9.7억');
   await page.click('[data-testid=variant-vertical]');
@@ -188,7 +194,7 @@ test('Capture Mode: 편집 UI 제거, 복귀 후 상태 유지', async ({ page }
   await open(page);
   await page.click('[data-testid=layout-hero]');
   const kpi = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-1]');
-  await kpi.click();
+  await pick(page, 'w-1');
   await page.fill('[data-testid=field-value]', '13.4');
   await page.click('[data-testid=variant-sparkline]');
   await page.waitForTimeout(800); // 배치 전환 애니메이션 종료
@@ -254,8 +260,9 @@ test('PNG Export: DPR·viewport·확대율과 무관하게 1920×1080, 편집 UI
     // 배경색 (#F2F3F7 근처) 과 위젯 표면 흰색
     const bg = px(1900, 600);
     expect(bg[0]).toBeGreaterThan(225);
-    const surface = px(hero.left + 30, hero.top + hero.height - 10);
-    expect(surface).toEqual([255, 255, 255]);
+    // 위젯 표면: Pearl Optical 진주광(거의 흰색)
+    const surface = px(hero.left + 120, hero.top + 14);
+    for (const c of surface) expect(c).toBeGreaterThan(232);
     await ctx.close();
   }
 });
@@ -433,6 +440,7 @@ test('드래그로 위치를 바꾸고, 핸들로 크기를 바꾸고, 고정한
 
 test('Capture 출력 비율: 비율마다 다시 배치하고 그 크기 그대로 PNG를 만든다, 편집 배치는 보존', async ({ page }) => {
   await open(page);
+  await page.waitForTimeout(800);
   const before = await boxes(page);
   await page.click('[data-testid=enter-capture]');
   for (const [id, w, h] of [
@@ -465,6 +473,7 @@ test('Capture 출력 비율: 비율마다 다시 배치하고 그 크기 그대�
   await expect(page.locator('[data-testid=capture-sheet]')).toHaveAttribute('data-output', '2400x1000');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-testid=capture-mode]')).toHaveCount(0);
+  await page.waitForTimeout(900);
   expect(await boxes(page)).toEqual(before);
 });
 
@@ -560,11 +569,123 @@ test('대시보드 스타일: 프리셋·곡률·간격·배경·숫자 굵기�
   expect(w).toBe('300');
   const { png } = await exportPng(page);
   expect([png.width, png.height]).toEqual([1920, 1080]);
-  // 모서리·아래 가장자리 = 흰 배경 (위젯 그림자가 닿지 않는 곳)
-  for (const [x, y] of [[5, 5], [1000, 1075]]) {
+  // 캔버스 위쪽 두 모서리 = 흰 배경 (위젯 그림자가 닿지 않는 곳)
+  for (const [x, y] of [[5, 5], [1915, 5]]) {
     const i = (y * png.width + x) * 4;
     expect([png.data[i], png.data[i + 1], png.data[i + 2]]).toEqual([255, 255, 255]);
   }
   await page.click('[data-testid=undo]');
   await page.screenshot({ path: 'artifacts/style-editorial.png' });
+});
+
+// ── Phase 03: 편집 조작 체계 · 디자인 컬렉션 · 갤러리 교체 · 혼합 출력 ─────────
+test('History Capsule: 기록 목록에서 원하는 시점으로 돌아간다', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('[data-testid=undo]')).toBeDisabled();
+  await page.click('[data-testid=add-kpi]');
+  await page.click('[data-testid=layout-hero]');
+  await page.click('[data-testid=history-open]');
+  const list = page.locator('[data-testid=history-list]');
+  await expect(list).toContainText('KPI Metric 추가');
+  await expect(list).toContainText('배치: 강조');
+  // 가장 오래된 항목(추가)으로 이동 → 강조 배치만 되돌아간다
+  await list.getByText('KPI Metric 추가').click();
+  await expect(page.locator('[data-testid=layout-balanced]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvasWidgets(page)).toHaveCount(8);
+  await expect(page.locator('[data-testid=redo]')).toBeEnabled();
+});
+
+test('Floating Dock: 도구 전환 · 위젯 추가 · 캔버스 기본 컬렉션 · 확대', async ({ page }) => {
+  await open(page);
+  await page.click('[data-testid=tool-hand]');
+  await expect(page.locator('[data-testid=canvas-scroll]')).toHaveClass(/hand/);
+  await page.keyboard.press('v');
+  await expect(page.locator('[data-testid=tool-select]')).toHaveAttribute('aria-checked', 'true');
+  await page.click('[data-testid=dock-add]');
+  await page.click('[data-testid=dock-add-progress]');
+  await expect(page.locator('[data-testid=gallery]')).toBeVisible();
+  await page.click('[data-testid=gallery-variant-orbit]');
+  await page.click('[data-testid=gallery-add]');
+  await expect(canvasWidgets(page)).toHaveCount(8);
+  // 캔버스 기본 컬렉션을 바꾸면 디자인을 따로 정하지 않은 위젯만 바뀐다 (데이터·배치 유지)
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(900);
+  const before = await boxes(page);
+  await page.click('[data-testid=dock-design]');
+  await page.click('[data-testid=dock-collection-swiss]');
+  await page.waitForTimeout(700);
+  await expect(page.locator('[data-testid=canvas-sheet] [data-widget-id=w-1]')).toContainText('01');
+  expect(await boxes(page)).toEqual(before);
+  const z0 = await page.textContent('[data-testid=zoom-fit]');
+  await page.click('[data-testid=zoom-in]');
+  expect(await page.textContent('[data-testid=zoom-fit]')).not.toBe(z0);
+});
+
+test('맥락 도구막대: 복제 · 디자인 교체(데이터 유지) · 데이터 수정', async ({ page }) => {
+  await open(page);
+  await pick(page, 'w-1');
+  await expect(page.locator('[data-testid=context-toolbar]')).toBeVisible();
+  await page.click('[data-testid=ctx-duplicate]');
+  await expect(canvasWidgets(page)).toHaveCount(8);
+  await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('당월 매출 사본');
+  // 교체: 같은 데이터(12.8억)를 Chromatic 라임 큰 숫자로
+  await pick(page, 'w-1');
+  await page.click('[data-testid=ctx-replace]');
+  await expect(page.locator('[data-testid=gallery]')).toContainText('디자인 교체');
+  await page.click('[data-testid=gallery-collection-chromatic]');
+  await page.click('[data-testid=gallery-color-lime]');
+  await page.click('[data-testid=gallery-variant-large]');
+  await page.click('[data-testid=gallery-add]');
+  const kpi = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-1]');
+  await expect(kpi).toContainText('12.8');
+  await expect(kpi).toContainText('당월 매출');
+  const bg = await kpi.locator('> div').first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(bg).toBe('rgb(183, 227, 74)');
+  await page.click('[data-testid=undo]');
+  await expect.poll(() => kpi.locator('> div').first().evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgb(183, 227, 74)');
+  // 데이터 수정 → 인스펙터 데이터 영역으로
+  await page.click('[data-testid=ctx-data]');
+  await expect(page.locator('#insp-data :focus')).toHaveCount(1);
+});
+
+test('갤러리 카드를 캔버스로 끌어다 놓아 추가한다', async ({ page }) => {
+  await open(page);
+  await page.click('[data-testid=browse-orbital]');
+  await page.locator('[data-testid=card-line]').dragTo(page.locator('[data-testid=canvas-sheet] [data-widget-id=w-3]'));
+  await expect(canvasWidgets(page)).toHaveCount(8);
+  const line = page.locator('[data-testid=canvas-sheet] [data-widget-type=line]');
+  await expect(line).toHaveCount(1);
+  const bg = await line.locator('> div').first().evaluate((e) => getComputedStyle(e).backgroundImage);
+  expect(bg).toContain('rgb(26, 29, 42)'); // Orbital Dark 표면
+});
+
+test('혼합 디자인 · 10개 위젯: 겹침 없음, 화면과 PNG의 색이 일치', async ({ page }) => {
+  await page.goto('/?template=mixed');
+  await expect(canvasWidgets(page)).toHaveCount(7);
+  for (const t of ['donut', 'gauge', 'checklist']) await page.click(`[data-testid=add-${t}]`);
+  await expect(canvasWidgets(page)).toHaveCount(10);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(900);
+  const b = await boxes(page);
+  for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(overlaps(b[i], b[j])).toBe(false);
+  await page.screenshot({ path: 'artifacts/mixed-10.png' });
+  const { png } = await exportPng(page);
+  // 각 위젯의 표면 색을 화면(DOM)에서 읽고, 같은 위치의 PNG 픽셀과 비교
+  const probes = await page.$$eval('[data-testid=canvas-sheet] [data-widget-id]', (els) =>
+    els.map((el) => {
+      const h = el as HTMLElement;
+      const card = h.firstElementChild as HTMLElement;
+      return { id: h.dataset.widgetId!, x: parseFloat(h.style.left) + 10, y: parseFloat(h.style.top) + parseFloat(h.style.height) / 2, bg: getComputedStyle(card).backgroundColor };
+    }),
+  );
+  let solid = 0;
+  for (const p of probes) {
+    const m = p.bg.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    if (!m) continue; // 그라디언트 표면은 단색 비교에서 제외
+    solid++;
+    const i = (Math.round(p.y) * png.width + Math.round(p.x)) * 4;
+    const d = Math.hypot(png.data[i] - +m[1], png.data[i + 1] - +m[2], png.data[i + 2] - +m[3]);
+    expect(d, `${p.id} ${p.bg}`).toBeLessThan(24);
+  }
+  expect(solid).toBeGreaterThanOrEqual(3); // 라임·오렌지·옐로 컬러 면
 });

@@ -1,9 +1,10 @@
 'use client';
 // Dashboard Renderer — 편집 화면, Capture Mode, PNG 출력이 모두 이 컴포넌트 하나를 쓴다.
 // 편집 전용 UI(선택 테두리, 핸들)는 여기에 넣지 않는다. 편집기가 별도 오버레이로 그린다.
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import type { LayoutItem, Project, WidgetInstance } from '@/shared-types';
+import type { CollectionId, LayoutItem, Project, WidgetInstance } from '@/shared-types';
+import { widgetTheme } from '@/design-system';
 import { cellRect } from '@/layout-engine';
 import { frameFor, type RenderView } from '@/canvas';
 import { resolveTheme, type DashboardTheme } from '@/theme-engine';
@@ -12,10 +13,29 @@ import { getDefinition } from '@/widgets/registry';
 export type RenderMode = 'edit' | 'capture' | 'export';
 
 
-export const WidgetView = memo(function WidgetView({ widget, width, height, theme }: { widget: WidgetInstance; width: number; height: number; theme: DashboardTheme }) {
+/**
+ * 위젯 하나를 그린다. theme은 캔버스 테마이고, 위젯의 컬렉션·재질·강조색을 반영한
+ * 위젯 전용 테마를 여기서 만든다. 편집·캡처·출력·갤러리 미리보기가 모두 이 컴포넌트를 쓴다.
+ */
+export const WidgetView = memo(function WidgetView({
+  widget,
+  width,
+  height,
+  theme,
+  collection = 'pearl',
+  index = 0,
+}: {
+  widget: WidgetInstance;
+  width: number;
+  height: number;
+  theme: DashboardTheme;
+  collection?: CollectionId;
+  index?: number;
+}) {
   const def = getDefinition(widget.type);
   const C = def.Component as React.ComponentType<{ widget: WidgetInstance; width: number; height: number; theme: DashboardTheme }>;
-  return <C widget={widget} width={width} height={height} theme={theme} />;
+  const wt = useMemo(() => widgetTheme(theme, widget, collection, index), [theme, widget, collection, index]);
+  return <C widget={widget} width={width} height={height} theme={wt} />;
 });
 
 const spring = { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 } as const;
@@ -78,6 +98,7 @@ export function DashboardRenderer({ project, view, mode, onSelect }: DashboardRe
   const reduce = useReducedMotion();
   const animate = mode === 'edit' && !reduce;
   const byId = new Map(project.widgets.map((w) => [w.id, w]));
+  const collection = project.dashboard.style?.collection ?? 'pearl';
   const items = view.layout.items.filter((it) => byId.has(it.widgetId));
 
   return (
@@ -107,7 +128,7 @@ export function DashboardRenderer({ project, view, mode, onSelect }: DashboardRe
             onPointerDown: mode === 'edit' ? (e: React.PointerEvent) => (e.stopPropagation(), onSelect?.(w.id)) : undefined,
             style: { position: 'absolute' as const, cursor: mode === 'edit' ? 'pointer' : undefined },
           };
-          const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} />;
+          const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={project.widgets.indexOf(w)} />;
           // 추가: 제자리에서 살짝 커지며 나타남 / 이동·크기 변경: 스프링 / 삭제: 줄어들며 사라짐
           return animate ? (
             <motion.div

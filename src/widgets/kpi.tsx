@@ -2,7 +2,7 @@ import { area, line, curveMonotoneX } from 'd3-shape';
 import { scaleLinear } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { formatFull, formatShort, formatValue, percentChange } from './format';
-import { PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
+import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
 
 /**
  * KPI — 크기에 따라 정보가 달라진다.
@@ -21,12 +21,13 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
   const bodyH = height - PAD * 2 - TITLE_H;
   const density = densityOf(width, height);
   const hasSeries = d.series.length >= 2;
-  const chart = hasSeries && (density === 'expanded' || (widget.variant === 'sparkline' && density === 'regular'));
+  const large = widget.variant === 'large';
+  const chart = !large && widget.variant !== 'comparison' && widget.variant !== 'delta' && hasSeries && (density === 'expanded' || (widget.variant === 'sparkline' && density === 'regular'));
   const chartH = !chart ? 0 : density === 'expanded' ? Math.max(90, bodyH * 0.5) : Math.max(36, bodyH * 0.34);
 
   const avail = bodyH - chartH - (change === null ? 0 : 40) - 12;
   const fitByWidth = bodyW / Math.max(4, f.number.length * 0.62 + (f.prefix ? 0.7 : 0) + (f.suffix ? 0.9 : 0));
-  const numberSize = Math.max(30, Math.min(avail * 0.92, fitByWidth, density === 'expanded' ? 132 : 104));
+  const numberSize = Math.max(30, Math.min(avail * 0.92, fitByWidth, large ? 260 : density === 'expanded' ? 132 : 104));
 
   const delta =
     change === null ? null : (
@@ -52,6 +53,70 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
       </div>
     );
 
+  // Delta Focus: 변화율이 주인공. 값은 보조로
+  if (widget.variant === 'delta' && change !== null) {
+    const size = Math.max(36, Math.min(bodyH * 0.5, bodyW / 4.6, 150));
+    return (
+      <WidgetFrame theme={theme} title={widget.title}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...tabular }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: size * 0.12, color: deltaColor, lineHeight: 0.9 }}>
+            <svg width={size * 0.42} height={size * 0.42} viewBox="0 0 10 10" aria-hidden>
+              <path d={change >= 0 ? 'M5 0.8L9.6 9.2H0.4Z' : 'M5 9.2L0.4 0.8H9.6Z'} fill={deltaColor} />
+            </svg>
+            <span style={{ fontSize: size, fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking }}>
+              {Math.abs(change).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+              <span style={{ fontSize: '0.45em', marginLeft: 3 }}>%</span>
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 18, alignItems: 'baseline', fontSize: 15, color: theme.color.muted, flexWrap: 'wrap' }}>
+            <span>
+              이번 <b style={{ color: theme.color.ink, fontWeight: 650 }}>{formatShort(d.value, d.kind, unit, d.countSuffix)}</b>
+            </span>
+            <span>
+              이전 <b style={{ color: theme.color.inkSoft, fontWeight: 500 }}>{formatShort(d.previous!, d.kind, unit, d.countSuffix)}</b>
+            </span>
+          </div>
+        </div>
+      </WidgetFrame>
+    );
+  }
+
+  // 비교: 이번 값과 이전 값을 같은 0 기준의 가로 막대로 (길이 = 실제 값 비율)
+  if (widget.variant === 'comparison' && d.previous !== null && Number.isFinite(d.previous)) {
+    const hi = Math.max(Math.abs(d.value), Math.abs(d.previous), 1);
+    const rowH = Math.max(14, Math.min(30, bodyH * 0.12));
+    const rows: [string, number, boolean][] = [
+      ['이번', d.value, true],
+      ['이전', d.previous, false],
+    ];
+    const cmpSize = Math.max(28, Math.min(bodyH * 0.34, fitByWidth, 96));
+    return (
+      <WidgetFrame theme={theme} title={widget.title}>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', ...tabular }}>
+            <span style={{ fontSize: cmpSize, fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink, lineHeight: 1 }}>
+              {f.prefix ? <span style={{ fontSize: '0.42em', color: theme.color.muted, marginRight: 4 }}>{f.prefix}</span> : null}
+              {f.number}
+              {f.suffix ? <span style={{ fontSize: '0.4em', marginLeft: 2 }}>{f.suffix}</span> : null}
+            </span>
+            {delta}
+          </div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {rows.map(([lbl, v, cur]) => (
+              <div key={lbl} style={{ display: 'grid', gridTemplateColumns: '40px 1fr auto', alignItems: 'center', gap: 10, fontSize: 13.5, ...tabular }}>
+                <span style={{ color: theme.color.muted }}>{lbl}</span>
+                <div style={{ height: rowH, borderRadius: theme.chart.barEnd === 'square' ? 0 : rowH / 2, background: theme.color.track, overflow: 'hidden' }}>
+                  <div style={{ width: `${(Math.abs(v) / hi) * 100}%`, height: '100%', borderRadius: 'inherit', background: cur ? ramp.solid : ramp.soft }} />
+                </div>
+                <span style={{ color: cur ? theme.color.ink : theme.color.muted, fontWeight: cur ? 650 : 450 }}>{formatShort(v, d.kind, unit, d.countSuffix)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </WidgetFrame>
+    );
+  }
+
   let chartEl = null;
   if (chart) {
     const vals = d.series.map((p) => p.value);
@@ -70,7 +135,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
             const last = i === n - 1;
             return (
               <g key={i}>
-                <rect x={i * (bw + gap)} y={ch - h} width={bw} height={h} rx={Math.min(8, bw / 3)} fill={last ? ramp.solid : ramp.soft} />
+                <rect x={i * (bw + gap)} y={ch - h} width={bw} height={h} rx={Math.min(barRadius(theme, bw), h / 2)} fill={last ? ramp.solid : ramp.soft} />
                 {last ? (
                   <text x={i * (bw + gap) + bw / 2} y={ch - h - 8} textAnchor="middle" fontSize={13} fontWeight={650} fill={ramp.ink} style={tabular}>
                     {formatShort(v, d.kind, unit, d.countSuffix)}
@@ -101,7 +166,8 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
             </linearGradient>
           </defs>
           {fill ? <path d={fill} fill={`url(#${gid})`} /> : null}
-          <path d={path} fill="none" stroke={ramp.solid} strokeWidth={2.5} strokeLinecap="round" />
+          {theme.chart.glow ? <path d={path} fill="none" stroke={ramp.solid} strokeWidth={theme.chart.stroke * 4} strokeOpacity={0.15} strokeLinecap="round" /> : null}
+          <path d={path} fill="none" stroke={ramp.solid} strokeWidth={theme.chart.stroke} strokeLinecap="round" />
           <circle cx={xs(vals.length - 1)} cy={ys(vals[vals.length - 1])} r={5} fill={theme.color.surface} stroke={ramp.solid} strokeWidth={2.5} />
           {labelH
             ? [0, vals.length - 1].map((i) => (
@@ -120,7 +186,7 @@ export function KpiWidget({ widget, width, height, theme }: WidgetRenderProps<Wi
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: chart ? 'flex-start' : 'flex-end', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, color: theme.color.ink, lineHeight: 1, marginTop: chart ? 10 : 0, whiteSpace: 'nowrap', ...tabular }}>
           {f.prefix ? <span style={{ fontSize: numberSize * 0.42, fontWeight: 500, color: theme.color.muted, marginRight: 4 }}>{f.prefix}</span> : null}
-          <span style={{ fontSize: numberSize, fontWeight: theme.numberWeight, letterSpacing: '-0.035em' }}>{f.number}</span>
+          <span style={{ fontSize: numberSize, fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking }}>{f.number}</span>
           {f.suffix ? <span style={{ fontSize: numberSize * 0.4, fontWeight: 600, color: theme.color.inkSoft, marginLeft: 2 }}>{f.suffix}</span> : null}
         </div>
         {delta}

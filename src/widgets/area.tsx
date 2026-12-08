@@ -2,7 +2,7 @@ import { area, line, curveMonotoneX, curveLinear } from 'd3-shape';
 import { scalePoint } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { formatShort, formatTick, unitLabel } from './format';
-import { EmptyState, PAD, TITLE_H, WidgetFrame, tabular, valueScale, type WidgetRenderProps } from './shared';
+import { gridLine, EmptyState, PAD, TITLE_H, WidgetFrame, tabular, valueScale, type WidgetRenderProps } from './shared';
 
 export function AreaWidget({ widget, width, height, theme }: WidgetRenderProps<WidgetInstance<'area'>>) {
   const d = widget.data;
@@ -46,14 +46,20 @@ export function AreaWidget({ widget, width, height, theme }: WidgetRenderProps<W
         </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} stroke={theme.color.hairline} strokeDasharray={t === 0 ? undefined : '3 5'} />
+            <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} {...(gridLine(theme, t === 0) ?? { stroke: 'transparent' })} />
             <text x={axisW - 10} y={y(t) + 4} textAnchor="end" fontSize={12.5} fill={theme.color.muted}>
               {formatTick(t, d.kind, unit, d.countSuffix)}
             </text>
           </g>
         ))}
-        <path d={areaPath} fill={`url(#${gid})`} />
-        <path d={linePath} fill="none" stroke={ramp.solid} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        {theme.chart.area === 'none' ? null : <path d={areaPath} fill={theme.chart.area === 'flat' ? ramp.soft : `url(#${gid})`} />}
+        {theme.chart.glow ? (
+          <>
+            <path d={linePath} fill="none" stroke={ramp.solid} strokeWidth={theme.chart.stroke * 5} strokeOpacity={0.12} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={linePath} fill="none" stroke={ramp.solid} strokeWidth={theme.chart.stroke * 2.4} strokeOpacity={0.25} strokeLinejoin="round" strokeLinecap="round" />
+          </>
+        ) : null}
+        <path d={linePath} fill="none" stroke={ramp.solid} strokeWidth={theme.chart.stroke} strokeLinejoin="round" strokeLinecap="round" />
         {!smooth &&
           vals.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill={theme.color.surface} stroke={ramp.solid} strokeWidth={2} />)}
         {d.series.map((p, i) =>

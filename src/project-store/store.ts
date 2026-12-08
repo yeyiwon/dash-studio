@@ -1,7 +1,7 @@
 // Project Store — 프로젝트 상태 + 실행 취소/다시 실행.
 // 선택·패널·확대율 같은 편집기 UI 상태는 히스토리에 넣지 않는다.
 import { create } from 'zustand';
-import type { CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetType } from '@/shared-types';
+import type { CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
 import { autoOrder, insertionIndex } from '@/layout-engine';
 import { editLayout } from '@/canvas';
 import { getDefinition } from '@/widgets/registry';
@@ -16,6 +16,8 @@ interface UiState {
   inspectorOpen: boolean;
   zoom: number | 'fit';
   captureMode: boolean;
+  /** 캔버스 도구: 선택(위젯 선택·이동) / 손(화면 이동) */
+  tool: 'select' | 'hand';
 }
 
 interface StoreState extends UiState {
@@ -24,7 +26,9 @@ interface StoreState extends UiState {
   future: Project[];
   lastCommit: { key: string; at: number } | null;
 
-  addWidget(type: WidgetType, opts?: { variant?: string; size?: SizeClass }): string;
+  addWidget(type: WidgetType, opts?: { variant?: string; size?: SizeClass; style?: Partial<WidgetStyle>; at?: number }): string;
+  /** 갤러리의 디자인 교체: 디자인·크기만 바꾸고 데이터는 유지. 한 번의 실행 취소 단위 */
+  applyDesign(id: string, patch: { variant?: string; style?: Partial<WidgetStyle>; size?: SizeClass }): void;
   removeWidget(id: string): void;
   /** 순서를 바꾼다(드래그). 순서가 곧 배치 우선순위다 */
   moveWidget(id: string, toIndex: number): void;
@@ -45,6 +49,10 @@ interface StoreState extends UiState {
   updateDashboard(patch: Partial<Project['dashboard']>, coalesceKey?: string): void;
   undo(): void;
   redo(): void;
+  /** 작업 기록에서 n단계 뒤로(음수) 또는 앞으로(양수) */
+  travel(steps: number): void;
+  duplicateWidget(id: string): void;
+  setTool(tool: 'select' | 'hand'): void;
   canUndo(): boolean;
   canRedo(): boolean;
   reset(project?: Project): void;
@@ -95,6 +103,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
     inspectorOpen: true,
     zoom: 'fit',
     captureMode: false,
+    tool: 'select',
 
     addWidget(type, opts = {}) {
       const { project } = get();
@@ -107,13 +116,31 @@ export const useProjectStore = create<StoreState>((set, get) => {
         importance: 2 as Importance,
         ...seed,
         variant: opts.variant && def.variants.some((v) => v.id === opts.variant) ? opts.variant : seed.variant,
+        style: { ...seed.style, ...opts.style },
         placement: { size: opts.size ?? 'auto' },
       } as WidgetInstance;
       const widgets = [...project.widgets];
-      widgets.splice(insertionIndex(widgets, widget), 0, widget);
+      const at = opts.at === undefined ? insertionIndex(widgets, widget) : Math.max(0, Math.min(widgets.length, opts.at));
+      widgets.splice(at, 0, widget);
       commit(withLayout({ ...project, widgets }));
       set({ selectedId: id });
       return id;
+    },
+
+    applyDesign(id, patch) {
+      const { project } = get();
+      const widgets = project.widgets.map((w) =>
+        w.id === id
+          ? ({
+              ...w,
+              variant: patch.variant ?? w.variant,
+              style: { ...w.style, ...patch.style },
+              placement: patch.size ? { ...placementOf(w), size: patch.size, span: null } : w.placement,
+            } as WidgetInstance)
+          : w,
+      );
+      const next = { ...project, widgets };
+      commit(patch.size ? withLayout(next) : next);
     },
 
     moveWidget(id, toIndex) {
@@ -215,6 +242,26 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const next = { ...project, dashboard: { ...project.dashboard, ...patch } };
       // 간격이 바뀌면 칸 크기가 달라지므로 다시 배치한다
       commit(patch.style && patch.style.gap !== project.dashboard.style?.gap ? withLayout(next) : next, coalesceKey);
+    },
+
+    travel(steps) {
+      for (let i = 0; i < Math.abs(steps); i++) (steps < 0 ? get().undo : get().redo)();
+    },
+
+    duplicateWidget(id) {
+      const { project } = get();
+      const i = project.widgets.findIndex((w) => w.id === id);
+      if (i < 0) return;
+      const src = project.widgets[i];
+      const copy = { ...structuredClone(src), id: nextWidgetId(project.widgets), title: `${src.title} 사본`, placement: { ...(src.placement ?? { size: 'auto' }), pin: null } } as WidgetInstance;
+      const widgets = [...project.widgets];
+      widgets.splice(i + 1, 0, copy);
+      commit(withLayout({ ...project, widgets }));
+      set({ selectedId: copy.id });
+    },
+
+    setTool(tool) {
+      set({ tool });
     },
 
     undo() {

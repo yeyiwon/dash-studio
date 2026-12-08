@@ -1,10 +1,10 @@
 // 숫자 표(MatrixData)를 쓰는 차트: 선 그래프 · 누적/비교 막대 · 히트맵
-import { line, curveMonotoneX, curveLinear } from 'd3-shape';
+import { area as areaShape, line, curveMonotoneX, curveLinear, curveStepAfter } from 'd3-shape';
 import { scaleBand, scalePoint } from 'd3-scale';
 import type { MatrixData, WidgetInstance } from '@/shared-types';
 import type { DashboardTheme } from '@/theme-engine';
 import { formatShort, formatTick, unitLabel } from './format';
-import { EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
+import { gridLine, barRadius, EmptyState, PAD, TITLE_H, WidgetFrame, densityOf, tabular, valueScale, type WidgetRenderProps } from './shared';
 
 /** 계열 색: 위젯 기본 색을 첫 계열로, 나머지는 테마의 범주형 색 */
 function seriesColors(theme: DashboardTheme, base: string, n: number) {
@@ -51,7 +51,8 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
   const bottom = 24;
   const { scale: y, ticks } = valueScale(all, [bodyH - bottom, 16], 4);
   const x = scalePoint<number>().domain(d.columns.map((_, i) => i)).range([axisW + 10, bodyW - 12]);
-  const curve = widget.variant === 'linear' ? curveLinear : curveMonotoneX;
+  const curve = widget.variant === 'step' ? curveStepAfter : widget.variant === 'linear' || widget.variant === 'dot' ? curveLinear : curveMonotoneX;
+  const base = y(Math.max(0, y.domain()[0]));
   const last = d.columns.length - 1;
   const every = Math.ceil(d.columns.length / Math.max(2, Math.floor((bodyW - axisW) / 64)));
   return (
@@ -65,7 +66,7 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
         {axisW
           ? ticks.map((t) => (
               <g key={t}>
-                <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} stroke={theme.color.hairline} strokeDasharray={t === 0 ? undefined : '3 5'} />
+                <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} {...(gridLine(theme, t === 0) ?? { stroke: 'transparent' })} />
                 <text x={axisW - 10} y={y(t) + 4} textAnchor="end" fontSize={12.5} fill={theme.color.muted}>
                   {formatTick(t, d.kind, unit, d.countSuffix)}
                 </text>
@@ -74,9 +75,22 @@ export function LineWidget({ widget, width, height, theme }: WidgetRenderProps<W
           : null}
         {d.rows.map((r, k) => {
           const path = line<number>().x((_, i) => x(i)!).y((v) => y(v)).curve(curve)(r.values) ?? '';
+          if (widget.variant === 'dot') {
+            // 점: 선 없이 값마다 점, 마지막 값만 크게
+            return (
+              <g key={k}>
+                {r.values.map((v, i) => (
+                  <circle key={i} cx={x(i)} cy={y(v)} r={i === last ? 6 : Math.max(3, theme.chart.stroke + 1)} fill={colors[k]} opacity={i === last ? 1 : 0.75} />
+                ))}
+              </g>
+            );
+          }
+          const fillPath = widget.variant === 'area' ? (areaShape<number>().x((_, i) => x(i)!).y0(base).y1((v) => y(v)).curve(curve)(r.values) ?? '') : '';
           return (
             <g key={k}>
-              <path d={path} fill="none" stroke={colors[k]} strokeWidth={k === 0 ? 3 : 2.25} strokeDasharray={widget.variant === 'dashed' && k > 0 ? '6 6' : undefined} strokeLinecap="round" />
+              {fillPath ? <path d={fillPath} fill={colors[k]} opacity={d.rows.length > 1 ? 0.14 : 0.2} /> : null}
+              {theme.chart.glow ? <path d={path} fill="none" stroke={colors[k]} strokeWidth={theme.chart.stroke * 4} strokeOpacity={0.14} strokeLinecap="round" /> : null}
+              <path d={path} fill="none" stroke={colors[k]} strokeWidth={k === 0 ? theme.chart.stroke + 0.5 : theme.chart.stroke - 0.25} strokeDasharray={widget.variant === 'dashed' && k > 0 ? '6 6' : undefined} strokeLinecap="round" />
               {widget.variant === 'linear' ? r.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill={theme.color.surface} stroke={colors[k]} strokeWidth={2} />) : null}
               <circle cx={x(last)} cy={y(r.values[last])} r={5} fill={theme.color.surface} stroke={colors[k]} strokeWidth={2.5} />
               {density !== 'compact' ? (
@@ -136,7 +150,7 @@ export function StackedWidget({ widget, width, height, theme }: WidgetRenderProp
         {axisW
           ? ticks.map((t) => (
               <g key={t}>
-                <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} stroke={theme.color.hairline} strokeDasharray={t === 0 ? undefined : '3 5'} />
+                <line x1={axisW} x2={bodyW} y1={y(t)} y2={y(t)} {...(gridLine(theme, t === 0) ?? { stroke: 'transparent' })} />
                 <text x={axisW - 10} y={y(t) + 4} textAnchor="end" fontSize={12.5} fill={theme.color.muted}>
                   {formatTick(t, d.kind, unit, d.countSuffix)}
                 </text>
@@ -153,13 +167,13 @@ export function StackedWidget({ widget, width, height, theme }: WidgetRenderProp
                 if (grouped) {
                   const w = inner.bandwidth();
                   const top = y(r.values[i]);
-                  return <rect key={k} x={bx + inner(k)!} y={Math.min(top, zero)} width={w} height={Math.max(1, Math.abs(zero - top))} rx={Math.min(5, w / 2)} fill={colors[k]} />;
+                  return <rect key={k} x={bx + inner(k)!} y={Math.min(top, zero)} width={w} height={Math.max(1, Math.abs(zero - top))} rx={barRadius(theme, w)} fill={colors[k]} />;
                 }
                 const y0 = y(acc);
                 acc += v;
                 const y1 = y(acc);
                 const isTop = k === d.rows.length - 1;
-                return <rect key={k} x={bx} y={y1} width={xb.bandwidth()} height={Math.max(0, y0 - y1 - (isTop ? 0 : 2))} rx={isTop ? Math.min(6, xb.bandwidth() / 3) : 2} fill={colors[k]} />;
+                return <rect key={k} x={bx} y={y1} width={xb.bandwidth()} height={Math.max(0, y0 - y1 - (isTop ? 0 : 2))} rx={isTop ? Math.min(barRadius(theme, xb.bandwidth()), xb.bandwidth() / 3) : theme.chart.barEnd === 'square' ? 0 : 2} fill={colors[k]} />;
               })}
               {!grouped && density !== 'compact' ? (
                 <text x={bx + xb.bandwidth() / 2} y={y(totals[i]) - 8} textAnchor="middle" fontSize={12.5} fontWeight={600} fill={theme.color.inkSoft}>

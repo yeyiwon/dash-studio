@@ -7,6 +7,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
+    actionTimeout: 15_000,
     baseURL: 'http://localhost:3100',
     launchOptions: { executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome' },
     acceptDownloads: true,

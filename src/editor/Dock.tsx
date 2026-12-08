@@ -1,0 +1,271 @@
+'use client';
+// 편집 조작 체계: History Capsule(작업 기록) · Floating Dock(핵심 도구). 캔버스 위에 떠 있고 결과물(PNG)에는 들어가지 않는다.
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useProjectStore } from '@/project-store/store';
+import type { LayoutMode, Project } from '@/shared-types';
+import { COLLECTIONS } from '@/design-system';
+import { WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
+
+const press = { scale: 0.92 };
+const spring = { type: 'spring', stiffness: 520, damping: 32, mass: 0.7 } as const;
+
+// ── 아이콘 (18px 기준 · 1.6 stroke) ─────────────────────────
+const I = {
+  undo: <path d="M7 5L3.5 8.5 7 12M4 8.5h7a4 4 0 010 8H9" />,
+  redo: <path d="M11 5l3.5 3.5L11 12M14 8.5H7a4 4 0 000 8h2" />,
+  history: <path d="M3.5 9a5.5 5.5 0 105.5-5.5A5.6 5.6 0 004.6 6M3.5 3.5V6.5h3M9 6v3.2l2.2 1.4" />,
+  select: <path d="M5 3.5l9 5-4 1.2L8.6 14 5 3.5z" />,
+  hand: <path d="M6.5 9V4.6a1.1 1.1 0 012.2 0V8.5m0-.5V3.6a1.1 1.1 0 012.2 0V8.5m0-.3V4.6a1.1 1.1 0 012.2 0v5.6c0 2.8-2 4.8-4.6 4.8-1.7 0-2.8-.8-3.7-2.1L3.4 9.8a1.1 1.1 0 011.8-1.3L6.5 10" />,
+  plus: <path d="M9 4v10M4 9h10" />,
+  layout: <path d="M3.5 3.5h5v6h-5zM10.5 3.5h4v3h-4zM10.5 8.5h4v6h-4zM3.5 11.5h5v3h-5z" />,
+  design: <path d="M9 3.5a5.5 5.5 0 100 11c.9 0 1.3-.6 1.3-1.2 0-.8-.7-1-.7-1.8 0-.6.5-1 1.1-1h1.6a2.2 2.2 0 002.2-2.2c0-2.7-2.5-4.8-5.5-4.8zM6 8.2h.01M8 6h.01M11 6.2h.01" />,
+  minus: <path d="M4 9h10" />,
+  capture: <path d="M3.5 6.5v-3h3M11.5 3.5h3v3M14.5 11.5v3h-3M6.5 14.5h-3v-3" />,
+  check: <path d="M4 9.5l3 3 7-7.5" />,
+};
+function Icon({ d, size = 18 }: { d: React.ReactNode; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {d}
+    </svg>
+  );
+}
+
+// ── 작업 기록: 연속된 두 상태를 비교해 사람이 읽을 이름을 붙인다 ─────────
+export function describeChange(a: Project, b: Project): string {
+  if (a.id !== b.id) return `템플릿: ${b.name}`;
+  if (a.widgets.length < b.widgets.length) {
+    const added = b.widgets.find((w) => !a.widgets.some((x) => x.id === w.id));
+    return `${added ? WIDGET_REGISTRY[added.type].label : '위젯'} 추가`;
+  }
+  if (a.widgets.length > b.widgets.length) {
+    const gone = a.widgets.find((w) => !b.widgets.some((x) => x.id === w.id));
+    return `${gone?.title ?? '위젯'} 삭제`;
+  }
+  if (a.layoutMode !== b.layoutMode) return `배치: ${({ balanced: '균형', hero: '강조', compact: '밀집' } as const)[b.layoutMode]}`;
+  if (a.widgets.map((w) => w.id).join() !== b.widgets.map((w) => w.id).join()) return '순서 변경';
+  for (let i = 0; i < a.widgets.length; i++) {
+    const x = a.widgets[i];
+    const y = b.widgets[i];
+    if (x === y) continue;
+    if (JSON.stringify(x.placement) !== JSON.stringify(y.placement)) return y.placement?.pin && !x.placement?.pin ? `${y.title} 고정` : `${y.title} 크기`;
+    if (x.variant !== y.variant || JSON.stringify(x.style) !== JSON.stringify(y.style)) return `${y.title} 디자인`;
+    if (x.title !== y.title) return '제목 변경';
+    return `${y.title} 데이터`;
+  }
+  if (JSON.stringify(a.dashboard.style) !== JSON.stringify(b.dashboard.style)) return '캔버스 테마';
+  if (JSON.stringify(a.dashboard) !== JSON.stringify(b.dashboard)) return '대시보드 정보';
+  if (JSON.stringify(a.capture) !== JSON.stringify(b.capture)) return '출력 비율';
+  return '변경';
+}
+
+/** 버튼에서 자라나듯 열리는 팝오버 (같은 자리에서 연속적으로 확장) */
+function Pop({ open, children, align = 'center', placement = 'top', testId }: { open: boolean; children: React.ReactNode; align?: 'left' | 'center'; placement?: 'top' | 'bottom'; testId?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          className={`ds-pop ${placement} ${align}`}
+          data-testid={testId}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6, borderRadius: 999, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, scale: 1, borderRadius: 16, filter: 'blur(0px)' }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.7, borderRadius: 999, filter: 'blur(3px)', transition: { duration: 0.14 } }}
+          transition={spring}
+        >
+          {children}
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+function useOutside(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && close();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('pointerdown', h);
+    window.addEventListener('keydown', k);
+    return () => {
+      window.removeEventListener('pointerdown', h);
+      window.removeEventListener('keydown', k);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = isMac ? '⌘' : 'Ctrl+';
+
+// ── History Capsule ──────────────────────────────────────
+export function HistoryCapsule() {
+  const past = useProjectStore((s) => s.past);
+  const future = useProjectStore((s) => s.future);
+  const project = useProjectStore((s) => s.project);
+  const { undo, redo, travel } = useProjectStore.getState();
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  // 시간순 목록: 과거 … 현재 … (되돌린) 미래
+  const states = [...past, project, ...[...future].reverse()];
+  const cur = past.length;
+  const items = states.slice(1).map((st, i) => ({ label: describeChange(states[i], st), step: i + 1 - cur }));
+  const shown = items.slice(-12).reverse();
+  return (
+    <div className="ds-history" ref={ref} role="group" aria-label="작업 기록">
+      <motion.button whileTap={press} className="hbtn" onClick={undo} disabled={!past.length} title={`실행 취소 (${MOD}Z)`} aria-label="실행 취소" data-testid="undo">
+        <Icon d={I.undo} />
+      </motion.button>
+      <motion.button whileTap={press} className="hbtn" onClick={redo} disabled={!future.length} title={`다시 실행 (${isMac ? '⇧⌘Z' : 'Ctrl+Y'})`} aria-label="다시 실행" data-testid="redo">
+        <Icon d={I.redo} />
+      </motion.button>
+      <span className="sep" />
+      <motion.button whileTap={press} className="hbtn count" onClick={() => setOpen((v) => !v)} aria-expanded={open} title="작업 기록" aria-label="작업 기록 보기" data-testid="history-open">
+        <Icon d={I.history} size={16} />
+        <span>{past.length}</span>
+      </motion.button>
+      <Pop open={open} placement="bottom" align="left" testId="history-list">
+        <div className="ds-hist-list">
+          <b>작업 기록</b>
+          {shown.length ? (
+            shown.map((it, k) => (
+              <button
+                key={k}
+                className={it.step === 0 ? 'cur' : it.step > 0 ? 'future' : undefined}
+                onClick={() => {
+                  travel(it.step);
+                }}
+                data-testid={`history-item-${k}`}
+              >
+                <i>{it.step === 0 ? <Icon d={I.check} size={14} /> : null}</i>
+                <span>{it.label}</span>
+                <em>{it.step === 0 ? '현재' : it.step > 0 ? '되돌림' : `${-it.step}단계 전`}</em>
+              </button>
+            ))
+          ) : (
+            <p>아직 기록이 없습니다</p>
+          )}
+          <small>
+            {MOD}Z 실행 취소 · {isMac ? '⇧⌘Z' : 'Ctrl+Y'} 다시 실행
+          </small>
+        </div>
+      </Pop>
+    </div>
+  );
+}
+
+// ── Floating Dock ────────────────────────────────────────
+const LAYOUTS: { id: LayoutMode; label: string; hint: string }[] = [
+  { id: 'balanced', label: '균형', hint: '중요도와 비율을 고르게' },
+  { id: 'hero', label: '강조', hint: '핵심 위젯을 크게' },
+  { id: 'compact', label: '밀집', hint: '정보 밀도를 높게' },
+];
+
+export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: (dir: 1 | -1) => void; onFit: () => void }) {
+  const tool = useProjectStore((s) => s.tool);
+  const mode = useProjectStore((s) => s.project.layoutMode);
+  const collection = useProjectStore((s) => s.project.dashboard.style?.collection ?? 'pearl');
+  const st = useProjectStore.getState();
+  const [menu, setMenu] = useState<null | 'add' | 'design'>(null);
+  const ref = useOutside(menu !== null, () => setMenu(null));
+
+  return (
+    <motion.div className="ds-dock" ref={ref} role="toolbar" aria-label="편집 도구" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
+      <div className="grp" role="radiogroup" aria-label="도구">
+        {(['select', 'hand'] as const).map((t) => (
+          <motion.button
+            key={t}
+            whileTap={press}
+            role="radio"
+            aria-checked={tool === t}
+            className={tool === t ? 'on' : undefined}
+            onClick={() => st.setTool(t)}
+            title={t === 'select' ? '선택 · 이동 (V)' : '화면 이동 (H, Space 누른 채 드래그)'}
+            aria-label={t === 'select' ? '선택 도구' : '손 도구'}
+            data-testid={`tool-${t}`}
+          >
+            <Icon d={t === 'select' ? I.select : I.hand} />
+          </motion.button>
+        ))}
+      </div>
+      <div className="grp rel">
+        <motion.button whileTap={press} className={`add${menu === 'add' ? ' on' : ''}`} onClick={() => setMenu(menu === 'add' ? null : 'add')} aria-expanded={menu === 'add'} title="위젯 추가" data-testid="dock-add">
+          <Icon d={I.plus} />
+          <span>위젯</span>
+        </motion.button>
+        <Pop open={menu === 'add'} testId="dock-add-menu">
+          <div className="ds-dock-add">
+            {WIDGET_ORDER.map((t) => (
+              <button
+                key={t}
+                onClick={() => {
+                  setMenu(null);
+                  window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
+                }}
+                data-testid={`dock-add-${t}`}
+              >
+                <b>{WIDGET_REGISTRY[t].label}</b>
+                <span>{WIDGET_REGISTRY[t].category}</span>
+              </button>
+            ))}
+          </div>
+        </Pop>
+      </div>
+      <div className="grp" role="group" aria-label="자동 배치">
+        {LAYOUTS.map((l) => (
+          <motion.button key={l.id} whileTap={press} aria-pressed={mode === l.id} className={`txt${mode === l.id ? ' on' : ''}`} onClick={() => st.setLayoutMode(l.id)} title={`${l.label} 배치 — ${l.hint}`} data-testid={`layout-${l.id}`}>
+            {l.label}
+          </motion.button>
+        ))}
+        <motion.button whileTap={press} onClick={() => st.autoArrange()} title="직접 바꾼 순서·크기·고정을 풀고 처음부터 자동 배치" aria-label="자동 정렬" data-testid="auto-arrange">
+          <Icon d={I.layout} />
+        </motion.button>
+      </div>
+      <div className="grp rel">
+        <motion.button whileTap={press} className={menu === 'design' ? 'on' : undefined} onClick={() => setMenu(menu === 'design' ? null : 'design')} aria-expanded={menu === 'design'} title="캔버스 기본 디자인" aria-label="디자인" data-testid="dock-design">
+          <Icon d={I.design} />
+        </motion.button>
+        <Pop open={menu === 'design'} testId="dock-design-menu">
+          <div className="ds-dock-design">
+            <b>캔버스 기본 컬렉션</b>
+            <p>디자인을 따로 고르지 않은 위젯에 적용됩니다</p>
+            {COLLECTIONS.map((c) => (
+              <button
+                key={c.id}
+                aria-pressed={collection === c.id}
+                className={`c-${c.id}`}
+                onClick={() => st.updateDashboard({ style: { ...{ background: 'pearl', radius: 22, gap: 24, numberStyle: 'semibold' as const }, ...st.project.dashboard.style, collection: c.id } })}
+                data-testid={`dock-collection-${c.id}`}
+              >
+                <i />
+                <span>
+                  <b>{c.label}</b>
+                  {c.description}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Pop>
+      </div>
+      <div className="grp" role="group" aria-label="확대 및 축소">
+        <motion.button whileTap={press} onClick={() => onZoom(-1)} aria-label="축소" data-testid="zoom-out">
+          <Icon d={I.minus} />
+        </motion.button>
+        <motion.button whileTap={press} className="pct" onClick={onFit} title="화면에 맞추기" data-testid="zoom-fit">
+          {Math.round(scale * 100)}%
+        </motion.button>
+        <motion.button whileTap={press} onClick={() => onZoom(1)} aria-label="확대" data-testid="zoom-in">
+          <Icon d={I.plus} />
+        </motion.button>
+      </div>
+      <div className="grp">
+        <motion.button whileTap={press} className="txt" onClick={() => st.setCaptureMode(true)} title="캡처 모드" data-testid="dock-capture">
+          <Icon d={I.capture} />
+          <span>캡처</span>
+        </motion.button>
+      </div>
+    </motion.div>
+  );
+}

@@ -38,6 +38,34 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
 
   const pieGen = pie<SeriesPoint>().value((s) => s.value).sort(null);
 
+  // 비율 막대: 하나의 100% 막대를 구성비대로 나눈다 (가로 길이 = 비율)
+  if (widget.variant === 'stackbar') {
+    const barH = Math.max(18, Math.min(54, bodyH * 0.2));
+    let acc = 0;
+    return (
+      <WidgetFrame theme={theme} title={widget.title} aside={aside}>
+        <div style={{ position: 'absolute', inset: '8px 0 0 0', display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, ...tabular }}>
+            <span style={{ fontSize: 13, color: theme.color.muted }}>합계</span>
+            <span style={{ fontSize: Math.max(24, Math.min(44, bodyH * 0.16)), fontWeight: theme.numberWeight, letterSpacing: theme.numberTracking, color: theme.color.ink }}>
+              {totalF.number}
+              <span style={{ fontSize: '0.5em', marginLeft: 2 }}>{totalF.suffix}</span>
+            </span>
+          </div>
+          <svg width={bodyW} height={barH} aria-hidden>
+            {segs.map((s, i) => {
+              const x = (acc / total) * bodyW;
+              const w = (s.value / total) * bodyW;
+              acc += s.value;
+              return <rect key={i} x={x + (i ? 1.5 : 0)} y={0} width={Math.max(0, w - (i ? 1.5 : 0))} height={barH} rx={theme.chart.barEnd === 'square' ? 0 : i === 0 || i === segs.length - 1 ? Math.min(barH / 2, 10) : 2} fill={colors[i % colors.length]} />;
+            })}
+          </svg>
+          {legend(bodyW > 520 ? 2 : 1, 10, 13.5)}
+        </div>
+      </WidgetFrame>
+    );
+  }
+
   if (semi) {
     const legendRows = Math.ceil(segs.length / 2);
     const legendH = legendRows * 26;
@@ -56,7 +84,7 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
         </svg>
         <div style={{ position: 'absolute', left: 0, right: 0, top: r - inner * 0.55, textAlign: 'center', ...tabular }}>
           <div style={{ fontSize: 13, color: theme.color.muted }}>합계</div>
-          <div style={{ fontSize: Math.max(22, inner * 0.34), fontWeight: 650, color: theme.color.ink, letterSpacing: '-0.02em' }}>
+          <div style={{ fontSize: Math.max(22, inner * 0.34), fontWeight: theme.numberWeight, color: theme.color.ink, letterSpacing: theme.numberTracking }}>
             <span style={{ fontSize: '0.55em', color: theme.color.muted, fontWeight: 500 }}>{totalF.prefix}</span>
             {totalF.number}
             <span style={{ fontSize: '0.5em', marginLeft: 2 }}>{totalF.suffix}</span>
@@ -78,15 +106,39 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
         <div style={{ position: 'relative', width: donutW, height: donutW, flex: 'none' }}>
           <svg width={donutW} height={donutW}>
             <g transform={`translate(${donutW / 2}, ${donutW / 2})`}>
-              {arcs.map((a, i) => (
-                <path key={i} d={gen(a) ?? ''} fill={colors[i % colors.length]} />
-              ))}
+              {widget.variant === 'segmented'
+                ? // 분절: 원을 72칸으로 나누고 각 칸의 중심 각도가 속한 항목 색으로 칠한다(비율 그대로)
+                  Array.from({ length: 72 }, (_, k) => {
+                    const a0 = (k / 72) * Math.PI * 2;
+                    const a1 = ((k + 0.72) / 72) * Math.PI * 2;
+                    const mid = (a0 + a1) / 2;
+                    const owner = arcs.findIndex((a) => mid >= a.startAngle && mid < a.endAngle);
+                    const seg = arc<unknown>().innerRadius(inner).outerRadius(r).cornerRadius(1.5)({ startAngle: a0, endAngle: a1 } as never);
+                    return <path key={k} d={seg ?? ''} fill={owner >= 0 ? colors[owner % colors.length] : theme.color.track} />;
+                  })
+                : widget.variant === 'multi'
+                  ? // 다중 링: 항목마다 한 바퀴 = 합계 100%. 바깥 링부터 큰 항목
+                    segs.map((sg, i) => {
+                      const n = segs.length;
+                      const band = (r - inner * 0.55) / n;
+                      const ro = r - i * band;
+                      const ri = ro - band * 0.72;
+                      const full = arc<unknown>().innerRadius(ri).outerRadius(ro);
+                      const val = arc<unknown>().innerRadius(ri).outerRadius(ro).cornerRadius(band);
+                      return (
+                        <g key={i}>
+                          <path d={full({ startAngle: 0, endAngle: Math.PI * 2 } as never) ?? ''} fill={theme.color.track} />
+                          <path d={val({ startAngle: 0, endAngle: (sg.value / total) * Math.PI * 2 } as never) ?? ''} fill={colors[i % colors.length]} />
+                        </g>
+                      );
+                    })
+                  : arcs.map((a, i) => <path key={i} d={gen(a) ?? ''} fill={colors[i % colors.length]} />)}
             </g>
           </svg>
-          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center', ...tabular }}>
+          <div style={{ position: 'absolute', inset: 0, display: widget.variant === 'multi' ? 'none' : 'grid', placeItems: 'center', textAlign: 'center', ...tabular }}>
             <div>
               <div style={{ fontSize: 13, color: theme.color.muted }}>합계</div>
-              <div style={{ fontSize: Math.max(18, inner * 0.36), fontWeight: 650, color: theme.color.ink, letterSpacing: '-0.02em' }}>
+              <div style={{ fontSize: Math.max(18, inner * 0.36), fontWeight: theme.numberWeight, color: theme.color.ink, letterSpacing: theme.numberTracking }}>
                 {totalF.number}
                 <span style={{ fontSize: '0.5em', marginLeft: 2 }}>{totalF.suffix}</span>
               </div>
