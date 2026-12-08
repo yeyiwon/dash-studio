@@ -1,5 +1,5 @@
-import { Editor } from '@/editor/Editor';
+import { App } from '@/studio/App';
 
 export default function Page() {
-  return <Editor />;
+  return <App />;
 }

@@ -8,3 +8,4 @@ next-env.d.ts
 *.tsbuildinfo
 public/fonts/PretendardVariable.woff2
 artifacts/
+scratch/

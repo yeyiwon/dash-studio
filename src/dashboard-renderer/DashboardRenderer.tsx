@@ -9,6 +9,7 @@ import { cellRect } from '@/layout-engine';
 import { frameFor, type RenderView } from '@/canvas';
 import { resolveTheme, type DashboardTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
+import { boundWidget } from '@/data-engine';
 
 export type RenderMode = 'edit' | 'capture' | 'export';
 
@@ -99,7 +100,9 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift }: Dashb
   const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
   const animate = mode === 'edit' && !reduce;
-  const byId = new Map(project.widgets.map((w) => [w.id, w]));
+  // 데이터 소스에 연결된 위젯은 여기서 값을 계산한다 → 편집·캡처·PNG가 같은 값을 그린다
+  const bound = useMemo(() => project.widgets.map((w) => boundWidget(w, project.dataSources)), [project.widgets, project.dataSources]);
+  const byId = new Map(bound.map((w) => [w.id, w]));
   const collection = project.dashboard.style?.collection ?? 'pearl';
   const items = view.layout.items.filter((it) => byId.has(it.widgetId));
 
@@ -130,7 +133,7 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift }: Dashb
             onPointerDown: mode === 'edit' ? (e: React.PointerEvent) => (e.stopPropagation(), onSelect?.(w.id)) : undefined,
             style: { position: 'absolute' as const, cursor: mode === 'edit' ? 'pointer' : undefined },
           };
-          const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={project.widgets.indexOf(w)} />;
+          const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={bound.indexOf(w)} />;
           // 추가: 제자리에서 살짝 커지며 나타남 / 이동·크기 변경: 스프링 / 삭제: 줄어들며 사라짐
           const lifted = lift?.id === w.id;
           return animate ? (

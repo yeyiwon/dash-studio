@@ -3,27 +3,21 @@ import { useEffect, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import { usePngExport } from '@/export-engine/useExport';
 import { Toolbar } from './Toolbar';
-import { TEMPLATES } from '@/project-store/templates';
 import { WidgetLibrary } from './WidgetLibrary';
 import { CanvasView } from './CanvasView';
 import { Inspector } from './Inspector';
 import { CaptureMode } from './CaptureMode';
 import { IconClose } from './icons';
+import { DataStudio } from '@/data-studio/DataStudio';
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 
 export function Editor() {
-  // ?template=<id> 로 템플릿을 바로 연다 (디자인 비교 링크). 기록은 비운다
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('template');
-    const t = TEMPLATES.find((x) => x.id === id);
-    if (t) useProjectStore.setState({ project: t.make(), past: [], future: [], selectedId: null });
-  }, []);
-
   const project = useProjectStore((s) => s.project);
   const libOpen = useProjectStore((s) => s.libraryOpen);
   const inspOpen = useProjectStore((s) => s.inspectorOpen);
   const capture = useProjectStore((s) => s.captureMode);
+  const dataOpen = useProjectStore((s) => s.dataStudio.open);
   const { status, start, dismiss, stage } = usePngExport(project);
   const exporting = status.state === 'working';
   const notice = useProjectStore((s) => s.notice);
@@ -39,6 +33,7 @@ export function Editor() {
     const onKey = (e: KeyboardEvent) => {
       const s = useProjectStore.getState();
       const mod = e.metaKey || e.ctrlKey;
+      if (s.dataStudio.open) return; // 데이터 스튜디오가 자체 단축키를 쓴다
       if (e.key === 'Escape') {
         if (s.captureMode) s.setCaptureMode(false);
         else s.select(null);
@@ -86,6 +81,7 @@ export function Editor() {
       <CanvasView />
       <Inspector />
       {capture ? <CaptureMode onExport={() => start({ download: true, target: "capture" })} exporting={exporting} /> : null}
+      {dataOpen ? <DataStudio /> : null}
       {stage}
       {status.state === 'done' || status.state === 'error' ? (
         <div className={`ds-toast ${status.state === 'error' ? 'error' : ''}`} role={status.state === 'error' ? 'alert' : 'status'} data-testid={`export-${status.state}`}>

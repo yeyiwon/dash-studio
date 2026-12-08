@@ -176,6 +176,47 @@ export interface WidgetStyle {
   currencyUnit: CurrencyUnit;
 }
 
+// ── 데이터 소스와 위젯 연결 ────────────────────────────────
+export type ColumnType = 'number' | 'currency' | 'percent' | 'date' | 'text';
+export interface DataColumn {
+  key: string;
+  name: string;
+  type: ColumnType;
+}
+/** 숫자 열의 문자열 값 = 해석하지 못한 값(오류로 안내). 날짜는 YYYY-MM-DD 문자열 */
+export type Cell = string | number | null;
+export interface DataSource {
+  id: string;
+  name: string;
+  columns: DataColumn[];
+  rows: Cell[][];
+  updatedAt: number;
+  /** 가져온 파일 이름 등 */
+  origin?: string;
+}
+export type Aggregate = 'none' | 'sum' | 'avg' | 'count' | 'max' | 'min';
+export interface DataFilter {
+  col: string;
+  op: 'eq' | 'neq' | 'gt' | 'lt' | 'contains';
+  value: string;
+}
+/** 위젯 ↔ 데이터 소스 연결. 디자인·배치와 독립적이다 */
+export interface DataBinding {
+  sourceId: string;
+  /** 항목(가로축) 열 */
+  x?: string | null;
+  /** 값 열(여러 개면 계열) */
+  y: string[];
+  agg: Aggregate;
+  filter?: DataFilter | null;
+  /** 소수점 자릿수(표시 단위 기준). null이면 위젯 기본 */
+  decimals?: number | null;
+  /** 진행률·게이지의 목표값 */
+  target?: number | null;
+  /** 항목이 많을 때 마지막 N개만 */
+  limit?: number | null;
+}
+
 export interface WidgetInstance<T extends WidgetType = WidgetType> {
   id: string;
   type: T;
@@ -185,6 +226,8 @@ export interface WidgetInstance<T extends WidgetType = WidgetType> {
   data: WidgetDataMap[T];
   style: WidgetStyle;
   placement?: WidgetPlacement;
+  /** 데이터 소스 연결. 있으면 data는 연결된 값으로 계산된다 (data는 연결이 끊겼을 때의 마지막 값) */
+  binding?: DataBinding | null;
 }
 
 // ── 배치 ────────────────────────────────────────────────────
@@ -255,4 +298,7 @@ export interface Project {
   widgets: WidgetInstance[];
   layout: LayoutResult;
   capture: CaptureSettings;
+  /** 이 프로젝트의 데이터 소스. 여러 위젯이 공유한다 */
+  dataSources?: DataSource[];
+  updatedAt?: number;
 }

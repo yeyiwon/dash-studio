@@ -1,12 +1,13 @@
 // Project Store — 프로젝트 상태 + 실행 취소/다시 실행.
 // 선택·패널·확대율 같은 편집기 UI 상태는 히스토리에 넣지 않는다.
 import { create } from 'zustand';
-import type { CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
+import type { DataBinding, DataSource, CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
 import { autoOrder, computeLayout, insertionIndex, placeNew, removeLocal, swapLocal, fitsRect, type EditContext } from '@/layout-engine';
 import { editArea, editLayout } from '@/canvas';
 import { DEFAULT_STYLE } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
+import { boundWidget } from '@/data-engine';
 
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 700;
@@ -61,6 +62,18 @@ interface StoreState extends UiState {
   travel(steps: number): void;
   duplicateWidget(id: string): void;
   setTool(tool: 'select' | 'hand'): void;
+  /** 데이터 소스 추가·수정 (id가 같으면 교체). 연결된 위젯은 다음 렌더에서 함께 바뀐다. 배치는 건드리지 않는다 */
+  upsertSource(source: DataSource, coalesceKey?: string): void;
+  /** 소스 삭제. 연결된 위젯은 마지막 값을 고정해 그대로 남긴다 */
+  removeSource(id: string): void;
+  /** 위젯 연결 설정/해제. 해제하면 마지막 연결 값을 위젯 데이터로 보존한다 */
+  setBinding(widgetId: string, binding: DataBinding | null, coalesceKey?: string): void;
+  /** 다른 프로젝트로 전환 (기록 초기화) */
+  openProject(project: Project): void;
+  /** 데이터 스튜디오 열기 (소스 id 지정 가능) */
+  dataStudio: { open: boolean; sourceId: string | null };
+  openDataStudio(sourceId?: string | null): void;
+  closeDataStudio(): void;
   canUndo(): boolean;
   canRedo(): boolean;
   reset(project?: Project): void;
@@ -360,6 +373,39 @@ export const useProjectStore = create<StoreState>((set, get) => {
     setTool(tool) {
       set({ tool });
     },
+
+    upsertSource(source, coalesceKey) {
+      const { project } = get();
+      const list = project.dataSources ?? [];
+      const stamped = { ...source, updatedAt: Date.now() };
+      const dataSources = list.some((s) => s.id === source.id) ? list.map((s) => (s.id === source.id ? stamped : s)) : [...list, stamped];
+      commit({ ...project, dataSources }, coalesceKey);
+    },
+
+    removeSource(id) {
+      const { project } = get();
+      const widgets = project.widgets.map((w) => (w.binding?.sourceId === id ? ({ ...boundWidget(w, project.dataSources), binding: null } as WidgetInstance) : w));
+      commit({ ...project, widgets, dataSources: (project.dataSources ?? []).filter((s) => s.id !== id) });
+    },
+
+    setBinding(widgetId, binding, coalesceKey) {
+      const { project } = get();
+      const widgets = project.widgets.map((w) => {
+        if (w.id !== widgetId) return w;
+        // 연결을 끊을 때는 지금 보이는 값을 그대로 남긴다
+        if (!binding) return { ...boundWidget(w, project.dataSources), binding: null } as WidgetInstance;
+        return { ...w, binding } as WidgetInstance;
+      });
+      commit({ ...project, widgets }, coalesceKey);
+    },
+
+    openProject(p) {
+      set({ project: p, past: [], future: [], lastCommit: null, selectedId: null, captureMode: false, dataStudio: { open: false, sourceId: null } });
+    },
+
+    dataStudio: { open: false, sourceId: null },
+    openDataStudio: (sourceId = null) => set({ dataStudio: { open: true, sourceId } }),
+    closeDataStudio: () => set({ dataStudio: { open: false, sourceId: null } }),
 
     undo() {
       const { past, project, future, selectedId } = get();

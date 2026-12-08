@@ -1,0 +1,99 @@
+/* My Studio — 라이트박스 위에 놓인 시트들. 편집기와 같은 재료(진주 회색·잉크)지만 더 넓고 조용하게 */
+.ms {
+  --surface: #eceef3;
+  --sheet: #ffffff;
+  --ink-1: #14171f;
+  --ink-2: #4a4f5e;
+  --ink-3: #868b99;
+  --rule: rgba(20, 23, 31, 0.09);
+  --ice: #3f84ec;
+  --danger: #c9473f;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background:
+    radial-gradient(1200px 520px at 78% -8%, rgba(255, 255, 255, 0.9), transparent 70%),
+    var(--surface);
+  color: var(--ink-1);
+  font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+.ms button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.ms-top {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 22px;
+  height: 60px; padding: 0 40px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-bottom: 1px solid var(--rule);
+}
+.ms-top .spacer { flex: 1; }
+.ms-brand { display: flex; align-items: center; gap: 10px; }
+.ms-brand b { font-size: 12px; letter-spacing: 0.16em; font-weight: 700; }
+.ms-local { color: var(--ink-3); font-size: 12px; }
+.ms-link { color: var(--ink-2); font-weight: 500; padding: 6px 0; border-bottom: 1px solid transparent; }
+.ms-link:hover { color: var(--ink-1); border-bottom-color: var(--ink-1); }
+
+.ms-main { padding: 40px 40px 120px; max-width: 1640px; margin: 0 auto; }
+.ms-hero { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.2fr); align-items: end; gap: 40px; padding-bottom: 36px; border-bottom: 1px solid var(--rule); }
+.ms-hero h1 { margin: 0; font-size: clamp(48px, 6vw, 92px); font-weight: 250; letter-spacing: -0.045em; line-height: 0.9; }
+.ms-hero h1 sup { font-size: 0.2em; font-weight: 500; letter-spacing: 0; vertical-align: top; margin-left: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ms-starters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.ms-starter { display: grid; gap: 9px; text-align: left; }
+.ms-starter b { font-weight: 500; font-size: 12.5px; color: var(--ink-2); }
+.ms-starter-sheet {
+  display: block; position: relative; overflow: hidden; border-radius: 6px; background: var(--sheet);
+  box-shadow: 0 1px 0 rgba(20, 23, 31, 0.06), 0 6px 14px -8px rgba(20, 23, 31, 0.25);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms;
+}
+.ms-starter-sheet.blank { aspect-ratio: 16 / 9; display: grid; place-items: center; background: transparent; box-shadow: inset 0 0 0 1px rgba(20, 23, 31, 0.18); }
+.ms-starter-sheet.blank i { font-style: normal; font-size: 28px; font-weight: 200; color: var(--ink-2); }
+.ms-starter:hover .ms-starter-sheet { transform: translateY(-3px); box-shadow: 0 1px 0 rgba(20, 23, 31, 0.06), 0 16px 28px -14px rgba(20, 23, 31, 0.35); }
+
+.ms-projects { padding-top: 40px; }
+.ms-projects h2 { margin: 0 0 20px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); }
+.ms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 40px 28px; align-items: start; }
+.ms-grid.small { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.ms-card { position: relative; display: grid; gap: 12px; }
+.ms-card.big { grid-column: span 2; }
+.ms-card-hit { display: block; padding: 0; border-radius: 8px; }
+.ms-thumb {
+  position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: var(--sheet);
+  box-shadow: 0 1px 0 rgba(20, 23, 31, 0.05), 0 10px 24px -16px rgba(20, 23, 31, 0.4);
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 260ms;
+}
+.ms-card-hit:hover .ms-thumb, .ms-card-hit:focus-visible .ms-thumb { transform: translateY(-4px); box-shadow: 0 1px 0 rgba(20, 23, 31, 0.05), 0 26px 40px -22px rgba(20, 23, 31, 0.45); }
+.ms-card-hit:focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
+.ms-card-meta { display: grid; gap: 3px; min-width: 0; }
+.ms-card-meta input, .ms-card-meta b { font: inherit; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-1); border: 0; background: transparent; padding: 2px 0; border-bottom: 1px solid transparent; min-width: 0; }
+.ms-card.big .ms-card-meta input { font-size: 20px; }
+.ms-card-meta input:hover { border-bottom-color: var(--rule); }
+.ms-card-meta input:focus { outline: none; border-bottom-color: var(--ink-1); }
+.ms-card-meta span { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ms-card-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ms-card-actions button { color: var(--ink-3); font-size: 12px; font-weight: 500; padding: 2px 0; }
+.ms-card-actions button:hover { color: var(--ink-1); }
+.ms-card-actions button:last-child:hover { color: var(--danger); }
+.ms-empty { color: var(--ink-3); max-width: 560px; line-height: 1.6; }
+.ms-error { margin-top: 24px; display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-left: 2px solid var(--danger); background: rgba(201, 71, 63, 0.07); color: #7c2a25; }
+.ms-error button { margin-left: auto; font-weight: 600; }
+
+.ms-dialog-back { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(20, 23, 31, 0.24); }
+.ms-dialog { width: min(420px, 90vw); background: var(--sheet); border-radius: 10px; padding: 24px; box-shadow: 0 30px 60px -20px rgba(20, 23, 31, 0.45); }
+.ms-dialog h3 { margin: 0 0 8px; font-size: 16px; }
+.ms-dialog p { margin: 0 0 20px; color: var(--ink-2); line-height: 1.6; }
+.ms-dialog div { display: flex; justify-content: flex-end; gap: 8px; }
+.ms-dialog button { padding: 8px 14px; border-radius: 6px; font-weight: 600; }
+.ms-dialog button:hover { background: rgba(20, 23, 31, 0.06); }
+.ms-dialog button.danger { background: var(--danger); color: #fff; }
+.ms-flash { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 11px 18px; border-radius: 8px; background: var(--ink-1); color: #fff; font-weight: 500; box-shadow: 0 18px 40px -16px rgba(20, 23, 31, 0.5); }
+
+@media (max-width: 980px) {
+  .ms-hero { grid-template-columns: 1fr; }
+  .ms-starters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ms-card.big { grid-column: auto; }
+  .ms-main, .ms-top { padding-left: 20px; padding-right: 20px; }
+  .ms-local { display: none; }
+}
+.ms-thumb > div { position: absolute; top: 0; left: 0; }

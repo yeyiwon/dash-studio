@@ -4,6 +4,8 @@ import { useProjectStore } from '@/project-store/store';
 import { TEMPLATES } from '@/project-store/templates';
 import type { LayoutMode } from '@/shared-types';
 import { IconCapture, IconDownload, LogoMark } from './icons';
+import { useWorkspace, createFrom } from '@/persistence/workspace';
+import { download, listTemplates, makeBackup, safeName, saveTemplate, uid, type TemplateRecord } from '@/persistence';
 
 export const LAYOUT_LABEL: Record<LayoutMode, string> = { balanced: '균형', hero: '강조', compact: '밀집' };
 
@@ -13,14 +15,15 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
 
   return (
     <header className="ds-top">
-      <div className="ds-brand">
+      <button className="ds-brand" onClick={() => useWorkspace.getState().goStudio()} title="My Studio — 내 프로젝트" data-testid="go-studio">
         <LogoMark />
-        <div style={{ display: 'grid', lineHeight: 1.15 }}>
+        <div style={{ display: 'grid', lineHeight: 1.15, textAlign: 'left' }}>
           <b>DASH STUDIO</b>
-          <small className="hide-narrow">From data to design.</small>
+          <small className="hide-narrow">My Studio로</small>
         </div>
-      </div>
+      </button>
       <NewMenu />
+      <ProjectMenu />
       <span className="ds-divider hide-narrow" />
       <input
         className="ds-name hide-narrow"
@@ -29,7 +32,11 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
         onChange={(e) => setProjectName(e.target.value)}
         data-testid="project-name"
       />
+      <SaveStatus />
       <span className="spacer" />
+      <button className="ds-btn" onClick={() => useProjectStore.getState().openDataStudio()} data-testid="open-data-studio">
+        데이터
+      </button>
       <span className="ds-divider hide-narrow" />
       <div className="group">
         <button className="ds-btn" onClick={() => setCaptureMode(true)} data-testid="enter-capture">
@@ -43,8 +50,25 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
   );
 }
 
-/** 새로 만들기: 빈 화면 또는 템플릿. 바꾼 뒤에도 실행 취소로 되돌릴 수 있다 */
-function NewMenu() {
+function SaveStatus() {
+  const save = useWorkspace((s) => s.save);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const label =
+    save.state === 'saving' ? '저장 중…' : save.state === 'error' ? '저장 실패' : save.state === 'saved' ? '이 브라우저에 저장됨' : '';
+  return (
+    <span className={`ds-save ${save.state}`} role={save.state === 'error' ? 'alert' : 'status'} title={save.message ?? (save.at ? new Date(save.at).toLocaleString('ko-KR') : '')} data-testid="save-status" data-state={save.state}>
+      <i aria-hidden />
+      {label}
+      {save.state === 'error' && save.message ? <em> — {save.message}</em> : null}
+    </span>
+  );
+}
+
+function useMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,6 +82,16 @@ function NewMenu() {
       window.removeEventListener('keydown', esc);
     };
   }, [open]);
+  return { open, setOpen, ref };
+}
+
+/** 새로 만들기: 언제나 새 프로젝트로 만든다. 지금 프로젝트는 그대로 저장되어 남는다 */
+function NewMenu() {
+  const { open, setOpen, ref } = useMenu();
+  const [mine, setMine] = useState<TemplateRecord[]>([]);
+  useEffect(() => {
+    if (open) listTemplates().then(setMine, () => setMine([]));
+  }, [open]);
   return (
     <div className="ds-new hide-narrow" ref={ref}>
       <button className="ds-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="new-menu">
@@ -70,7 +104,7 @@ function NewMenu() {
               key={t.id}
               role="menuitem"
               onClick={() => {
-                useProjectStore.getState().loadProject(t.make());
+                void useWorkspace.getState().create({ ...t.make(), id: uid('p') });
                 setOpen(false);
               }}
               data-testid={`template-${t.id}`}
@@ -79,7 +113,58 @@ function NewMenu() {
               <span>{t.description}</span>
             </button>
           ))}
-          <p>지금 화면은 실행 취소(⌘Z)로 되돌릴 수 있습니다</p>
+          {mine.length ? <h4>내 템플릿</h4> : null}
+          {mine.map((t) => (
+            <button key={t.id} role="menuitem" onClick={() => (void createFrom(t.project, t.name), setOpen(false))} data-testid="menu-user-template">
+              <b>{t.name}</b>
+              <span>위젯 {t.project.widgets.length} · 데이터 {t.project.dataSources?.length ?? 0}</span>
+            </button>
+          ))}
+          <p>새 프로젝트로 열립니다 · 지금 프로젝트는 My Studio에 저장되어 있습니다</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ProjectMenu() {
+  const { open, setOpen, ref } = useMenu();
+  const run = (fn: () => unknown) => () => (fn(), setOpen(false));
+  const p = () => useProjectStore.getState().project;
+  return (
+    <div className="ds-new hide-narrow" ref={ref}>
+      <button className="ds-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="project-menu">
+        프로젝트
+      </button>
+      {open ? (
+        <div className="menu" role="menu">
+          <button role="menuitem" onClick={run(() => createFrom(p()))} data-testid="menu-duplicate">
+            <b>복제해서 열기</b>
+            <span>데이터까지 복사한 독립된 새 프로젝트</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={run(async () => {
+              try {
+                await saveTemplate(p(), p().name);
+                useProjectStore.getState().notify(`‘${p().name}’를 내 템플릿에 저장했습니다`);
+              } catch (e) {
+                useProjectStore.getState().notify(`템플릿 저장 실패 — ${e instanceof Error ? e.message : String(e)}`);
+              }
+            })}
+            data-testid="menu-save-template"
+          >
+            <b>템플릿으로 저장</b>
+            <span>디자인·배치·데이터 구조를 재사용</span>
+          </button>
+          <button role="menuitem" onClick={run(() => download(`${safeName(p().name)}.dashstudio.json`, JSON.stringify(makeBackup([p()]))))} data-testid="menu-backup">
+            <b>JSON 백업 내보내기</b>
+            <span>My Studio의 ‘백업 불러오기’로 복원</span>
+          </button>
+          <button role="menuitem" onClick={run(() => useWorkspace.getState().goStudio())}>
+            <b>My Studio</b>
+            <span>모든 프로젝트 보기</span>
+          </button>
         </div>
       ) : null}
     </div>

@@ -12,6 +12,7 @@ import { IconPanelRight, IconTrash } from './icons';
 import { LAYOUT_LABEL } from './Toolbar';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import { resolveView } from '@/canvas';
+import { BindingPanel, BOUND_FIELDS } from './BindingPanel';
 
 
 function WidgetInspector({ widget }: { widget: WidgetInstance }) {
@@ -33,6 +34,11 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
   const div = unitDivisor(kind, widget.style.currencyUnit);
   const unitHint = kind === 'currency' ? `${unitLabel(kind, widget.style.currencyUnit)} 단위로 입력` : undefined;
   const key = (k: string) => `${widget.id}:${k}`;
+  const widgetWidth = useProjectStore((s) => {
+    const it = s.project.layout.items.find((i) => i.widgetId === widget.id);
+    const view = resolveView(s.project, 'edit');
+    return it ? (it.w / s.project.layout.grid.cols) * view.canvas.width : 600;
+  });
 
   return (
     <>
@@ -148,8 +154,12 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
 
       <div className="ds-section" id="insp-data" ref={dataRef}>
         <h3>데이터</h3>
+        <BindingPanel widget={widget} width={widgetWidth} />
         {def.fields.map((f) => {
           const v = data[f.key];
+          // 데이터 소스에서 계산되는 값은 직접 입력을 숨긴다
+          if (widget.binding && BOUND_FIELDS.has(f.key)) return null;
+          if (widget.binding && widget.type === 'progress' && f.key === 'target' && widget.binding.target) return null;
           if (f.kind === 'select')
             return (
               <Field key={f.key} label={f.label}>

@@ -36,7 +36,8 @@ function Icon({ d, size = 18 }: { d: React.ReactNode; size?: number }) {
 
 // ── 작업 기록: 연속된 두 상태를 비교해 사람이 읽을 이름을 붙인다 ─────────
 export function describeChange(a: Project, b: Project): string {
-  if (a.id !== b.id) return `템플릿: ${b.name}`;
+  if (a.id !== b.id) return `프로젝트: ${b.name}`;
+  if (a.name !== b.name) return '이름 변경';
   if (a.widgets.length < b.widgets.length) {
     const added = b.widgets.find((w) => !a.widgets.some((x) => x.id === w.id));
     return `${added ? WIDGET_REGISTRY[added.type].label : '위젯'} 추가`;
@@ -54,7 +55,14 @@ export function describeChange(a: Project, b: Project): string {
     if (JSON.stringify(x.placement) !== JSON.stringify(y.placement)) return y.placement?.pin && !x.placement?.pin ? `${y.title} 고정` : `${y.title} 크기`;
     if (x.variant !== y.variant || JSON.stringify(x.style) !== JSON.stringify(y.style)) return `${y.title} 디자인`;
     if (x.title !== y.title) return '제목 변경';
+    if (JSON.stringify(x.binding ?? null) !== JSON.stringify(y.binding ?? null)) return y.binding && !x.binding ? `${y.title} 데이터 연결` : !y.binding ? `${y.title} 연결 해제` : `${y.title} 연결 설정`;
     return `${y.title} 데이터`;
+  }
+  if (a.dataSources !== b.dataSources) {
+    const n = (a.dataSources ?? []).length;
+    const m = (b.dataSources ?? []).length;
+    const changed = (b.dataSources ?? []).find((s) => !(a.dataSources ?? []).includes(s));
+    return m > n ? `데이터 추가: ${changed?.name ?? ''}` : m < n ? '데이터 삭제' : `데이터 수정: ${changed?.name ?? ''}`;
   }
   if (JSON.stringify(a.dashboard.style) !== JSON.stringify(b.dashboard.style)) return '캔버스 테마';
   if (JSON.stringify(a.dashboard) !== JSON.stringify(b.dashboard)) return '대시보드 정보';

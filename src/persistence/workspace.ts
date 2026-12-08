@@ -1,0 +1,137 @@
+// Workspace — 어떤 화면(My Studio / 편집기)인지, 지금 프로젝트의 저장 상태, 자동 저장.
+import { create } from 'zustand';
+import type { Project } from '@/shared-types';
+import { useProjectStore } from '@/project-store/store';
+import { demoProject } from '@/project-store/demo';
+import { TEMPLATES } from '@/project-store/templates';
+import { cloneProject, getProject, listProjects, saveProject, uid } from './index';
+
+export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+interface WorkspaceState {
+  screen: 'loading' | 'studio' | 'editor';
+  save: { state: SaveState; at: number | null; message?: string };
+  boot(): Promise<void>;
+  goStudio(): void;
+  open(id: string): Promise<boolean>;
+  /** 새 프로젝트를 저장하고 연다 (기존 프로젝트는 건드리지 않는다) */
+  create(p: Project): Promise<void>;
+  /** 지금 상태를 즉시 저장 */
+  flush(): Promise<void>;
+}
+
+const AUTOSAVE_MS = 450;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let lastSaved: Project | null = null;
+let unsub: (() => void) | null = null;
+
+const setHash = (h: string) => {
+  if (typeof window !== 'undefined' && window.location.hash !== h) history.replaceState(null, '', `${window.location.pathname}${h}`);
+};
+
+export const useWorkspace = create<WorkspaceState>((set, get) => {
+  async function persist(p: Project) {
+    set({ save: { state: 'saving', at: get().save.at } });
+    try {
+      await saveProject(p);
+      lastSaved = p;
+      // 저장하는 사이 다른 프로젝트로 바뀌었으면 상태를 덮지 않는다
+      if (useProjectStore.getState().project.id === p.id) set({ save: { state: 'saved', at: Date.now() } });
+    } catch (e) {
+      // 저장 실패는 숨기지 않는다
+      const msg = e instanceof Error ? e.message : String(e);
+      set({ save: { state: 'error', at: get().save.at, message: /quota/i.test(msg) ? '저장 공간이 부족합니다. 큰 이미지나 데이터를 줄이거나 백업 후 다른 프로젝트를 삭제해 주세요.' : msg } });
+    }
+  }
+
+  function watch() {
+    unsub?.();
+    unsub = useProjectStore.subscribe((s, prev) => {
+      if (s.project === prev.project || s.project === lastSaved || get().screen !== 'editor') return;
+      if (s.project.id !== prev.project.id) return; // 프로젝트 전환은 저장 대상이 아니다
+      set({ save: { state: 'saving', at: get().save.at } });
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => persist(useProjectStore.getState().project), AUTOSAVE_MS);
+    });
+  }
+
+  function show(p: Project) {
+    lastSaved = p;
+    useProjectStore.getState().openProject(p);
+    set({ screen: 'editor', save: { state: 'saved', at: p.updatedAt ?? Date.now() } });
+    setHash(`#/p/${p.id}`);
+    try {
+      localStorage.setItem('ds:last', p.id);
+    } catch {}
+  }
+
+  return {
+    screen: 'loading',
+    save: { state: 'idle', at: null },
+
+    async boot() {
+      watch();
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const tpl = TEMPLATES.find((t) => t.id === params.get('template'));
+        if (tpl) {
+          // 템플릿 링크는 언제나 새 프로젝트로 연다
+          history.replaceState(null, '', window.location.pathname);
+          return get().create({ ...tpl.make(), id: uid('p') });
+        }
+        const m = window.location.hash.match(/^#\/p\/(.+)$/);
+        if (m && (await get().open(decodeURIComponent(m[1])))) return;
+        if (window.location.hash === '#/studio') return get().goStudio();
+        const list = await listProjects();
+        if (!list.length) return get().create({ ...demoProject(), id: uid('p') });
+        let last: string | null = null;
+        try {
+          last = localStorage.getItem('ds:last');
+        } catch {}
+        const rec = list.find((r) => r.id === last) ?? list[0];
+        show(rec.project);
+      } catch (e) {
+        // 저장소를 쓸 수 없어도 편집은 할 수 있게 하고, 저장되지 않는다는 사실을 알린다
+        useProjectStore.getState().openProject({ ...demoProject(), id: uid('p') });
+        set({ screen: 'editor', save: { state: 'error', at: null, message: `로컬 저장소를 열 수 없어 저장되지 않습니다 — ${e instanceof Error ? e.message : String(e)}` } });
+      }
+    },
+
+    goStudio() {
+      void get().flush();
+      useProjectStore.getState().setCaptureMode(false);
+      set({ screen: 'studio' });
+      setHash('#/studio');
+    },
+
+    async open(id) {
+      await get().flush();
+      const rec = await getProject(id);
+      if (!rec) return false;
+      show(rec.project);
+      return true;
+    },
+
+    async create(p) {
+      await get().flush();
+      try {
+        const rec = await saveProject(p);
+        show(rec.project);
+      } catch (e) {
+        show(p);
+        set({ save: { state: 'error', at: null, message: e instanceof Error ? e.message : String(e) } });
+      }
+    },
+
+    async flush() {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = null;
+      const p = useProjectStore.getState().project;
+      if (p !== lastSaved) await persist(p);
+    },
+  };
+});
+
+/** 템플릿·프로젝트 복제로 새 프로젝트 만들기 */
+export const createFrom = (p: Project, name?: string) => useWorkspace.getState().create(cloneProject(p, name));

@@ -548,7 +548,7 @@ test('새 위젯 10종: 추가되고 겹치지 않으며, 데이터 수정이 �
   expect(errors).toEqual([]);
 });
 
-test('템플릿: 빈 화면 · 개인 업무 · 데이터 분석, 실행 취소로 되돌리기', async ({ page }) => {
+test('템플릿: 개인 업무 · 데이터 분석은 새 프로젝트로 열리고 기존 프로젝트는 남는다', async ({ page }) => {
   await open(page);
   await page.click('[data-testid=new-menu]');
   await page.click('[data-testid=template-personal]');
@@ -561,9 +561,10 @@ test('템플릿: 빈 화면 · 개인 업무 · 데이터 분석, 실행 취소�
   await expect(canvasWidgets(page)).toHaveCount(6);
   await page.waitForTimeout(800);
   await page.locator('[data-testid=canvas-sheet]').screenshot({ path: 'artifacts/template-analytics.png' });
-  await page.click('[data-testid=undo]');
-  await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('오늘의 작업 공간');
-  await page.click('[data-testid=undo]');
+  // 템플릿은 덮어쓰지 않는다: My Studio에 세 프로젝트가 모두 있다
+  await page.click('[data-testid=go-studio]');
+  await expect(page.locator('[data-testid=project-card]')).toHaveCount(3);
+  await page.locator('[data-testid=project-card]').filter({ has: page.locator('input[value*="재무"]') }).locator('[data-testid=open-project]').click();
   await expect(canvasWidgets(page)).toHaveCount(7);
   await expect(page.locator('[data-testid=canvas-sheet]')).toContainText('재무 월간 보고');
 });

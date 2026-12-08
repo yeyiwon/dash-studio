@@ -96,3 +96,24 @@ interface WidgetDefinition<T> {
 - 고정 위젯이 여러 개 서로 맞물리면 분할 불가 → 해당 고정을 무시하고 보고한다.
 - 드래그는 '다른 위젯 위에 놓아 순서 교환' 방식. 빈 칸에 자유 배치는 고정 위젯만 가능(Freeform 모드는 02-C 이후).
 - 위젯 내부 디자인은 아직 Pearl 테마 한 가지 재질.
+
+## Phase 04 — Data Studio & Project Persistence
+
+### 데이터 모델
+- `Project.dataSources: DataSource[]` — 열(`key`, `name`, `type: number|currency|percent|date|text`)과 행(`Cell[][]`). 해석하지 못한 값은 문자열로 남겨 오류로 표시하고 계산에서 뺀다.
+- `WidgetInstance.binding?: DataBinding` — `sourceId`, 항목 열 `x`, 값 열 `y[]`, `agg(none|sum|avg|count|max|min)`, `filter`, `decimals`, `target`, `limit`.
+- 렌더 시점에 `boundWidget()`이 연결된 값을 계산한다 → 편집·캡처·PNG가 같은 값을 그린다. `data`는 연결을 끊었을 때 남길 마지막 값.
+- 배치·크기·디자인은 바인딩과 독립. 데이터 변경은 레이아웃을 다시 계산하지 않는다. 항목이 많으면 인스펙터가 ‘최근 N개만 / 넓게 키우기’를 제안한다.
+- 열 key는 머리글 이름 기반 → 같은 머리글로 데이터를 교체하면 연결이 유지된다. 열 이름을 바꿔도 key는 그대로.
+- 연결 가능: KPI·영역·막대·선·누적·히트맵·도넛·게이지·진행률·표. 시계·메모·이미지·체크리스트·달력·타임라인은 자체 데이터 유지.
+
+### Data Studio
+- 표 편집(유형 선택, 오류/빈 값 칸 표시, 다음 오류로 이동, 행·열 추가/삭제, 여러 칸 붙여넣기), CSV·TSV·Excel(.xlsx) 가져오기, 붙여넣기, 미리보기(머리글·열 선택·이름·유형·시트), 기존 소스 데이터 교체(끊길 연결 경고).
+- 라이브러리: papaparse 5.5.3 (MIT), read-excel-file 9.3.25 (MIT, 지연 로드), idb 8.0.4 (ISC). write-excel-file은 테스트 샘플 생성용 dev 의존성.
+
+### 저장
+- IndexedDB `dash-studio` (projects, templates). 변경 후 450ms에 자동 저장, 화면 전환·탭 숨김 시 즉시 저장. 상단에 저장 상태, 실패 시 이유를 그대로 표시.
+- My Studio(`#/studio`): 실제 렌더 썸네일, 열기·이름 변경·복제·삭제(확인)·백업·템플릿으로. 새로 시작(빈 캔버스·기본 템플릿).
+- 새로 만들기·템플릿 사용·복원은 언제나 새 id → 기존 프로젝트를 덮어쓰지 않는다.
+- 백업 형식: `{ format: 'dash-studio-backup', version: 1, projects, templates }`. 복원 시 구조 검사 후 새 id로 추가.
+- 모든 처리는 브라우저 안에서 — 외부 서버·AI API로 보내지 않는다.
