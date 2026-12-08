@@ -2,8 +2,9 @@
 // 선택·패널·확대율 같은 편집기 UI 상태는 히스토리에 넣지 않는다.
 import { create } from 'zustand';
 import type { CaptureSettings, Importance, LayoutMode, Project, SizeClass, WidgetInstance, WidgetPlacement, WidgetStyle, WidgetType } from '@/shared-types';
-import { autoOrder, insertionIndex } from '@/layout-engine';
-import { editLayout } from '@/canvas';
+import { autoOrder, computeLayout, insertionIndex, placeNew, removeLocal, swapLocal, fitsRect, type EditContext } from '@/layout-engine';
+import { editArea, editLayout } from '@/canvas';
+import { DEFAULT_STYLE } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { demoProject } from './demo';
 
@@ -18,6 +19,13 @@ interface UiState {
   captureMode: boolean;
   /** 캔버스 도구: 선택(위젯 선택·이동) / 손(화면 이동) */
   tool: 'select' | 'hand';
+  /** 공간 부족 등 사용자에게 알릴 안내 (at으로 같은 문구도 다시 띄운다) */
+  notice: { text: string; at: number } | null;
+  notify(text: string): void;
+  /** 이 위젯을 지금 추가할 수 있는가 (배치를 바꾸지 않고 판단만) */
+  canAdd(type: WidgetType): boolean;
+  /** 다른 기능의 위젯으로 교체: 같은 칸에 최소 크기가 맞으면 그대로, 아니면 재배치, 그래도 안 되면 거부 */
+  replaceType(id: string, type: WidgetType): boolean;
 }
 
 interface StoreState extends UiState {
@@ -32,7 +40,7 @@ interface StoreState extends UiState {
   removeWidget(id: string): void;
   /** 순서를 바꾼다(드래그). 순서가 곧 배치 우선순위다 */
   moveWidget(id: string, toIndex: number): void;
-  swapWidgets(a: string, b: string): void;
+  swapWidgets(a: string, b: string): boolean | void;
   setPlacement(id: string, patch: Partial<WidgetPlacement>): void;
   /** 현재 자리에 고정/해제 */
   togglePin(id: string): void;
@@ -73,9 +81,20 @@ function nextWidgetId(widgets: WidgetInstance[]): string {
   return `w-${max + 1}`;
 }
 
+/** 고정되지 않은 위젯을 전체 재배치 (자동 배치 버튼·배치 방식 변경·템플릿) */
 function withLayout(p: Project): Project {
   return { ...p, layout: editLayout(p) };
 }
+
+/** 지금 크기를 최대한 유지하며 재배치. 캔버스 안에 들어가지 않으면 null */
+function withLayoutKeep(p: Project): Project | null {
+  const layout = editLayout(p, { prev: p.layout, keepSizes: true });
+  return layout.overflow.length ? null : { ...p, layout };
+}
+
+const ctxOf = (p: Project): EditContext => ({ widgets: p.widgets, layout: p.layout, mode: p.layoutMode, area: editArea(p) });
+
+export const FULL_MESSAGE = '대시보드 공간이 가득 찼습니다. 기존 위젯을 제거하거나 캔버스 크기를 변경해 주세요.';
 
 const placementOf = (w: WidgetInstance): WidgetPlacement => w.placement ?? { size: 'auto' };
 
@@ -104,6 +123,10 @@ export const useProjectStore = create<StoreState>((set, get) => {
     zoom: 'fit',
     captureMode: false,
     tool: 'select',
+    notice: null,
+    notify(text) {
+      set({ notice: { text, at: Date.now() } });
+    },
 
     addWidget(type, opts = {}) {
       const { project } = get();
@@ -121,10 +144,45 @@ export const useProjectStore = create<StoreState>((set, get) => {
       } as WidgetInstance;
       const widgets = [...project.widgets];
       const at = opts.at === undefined ? insertionIndex(widgets, widget) : Math.max(0, Math.min(widgets.length, opts.at));
+      // 놓은 위치(드롭 대상)의 칸을 먼저 나눠 본다
+      const prefer = opts.at !== undefined ? project.widgets[at]?.id : undefined;
+      const placed = placeNew(ctxOf(project), widget, prefer);
+      if (!placed) {
+        get().notify(FULL_MESSAGE);
+        return '';
+      }
       widgets.splice(at, 0, widget);
-      commit(withLayout({ ...project, widgets }));
+      commit({ ...project, widgets, layout: placed.layout });
       set({ selectedId: id });
       return id;
+    },
+
+    canAdd(type) {
+      const { project } = get();
+      const seed = getDefinition(type).create();
+      const probe = { id: '__probe__', type, importance: 2, ...seed, placement: { size: 'auto' } } as WidgetInstance;
+      return placeNew(ctxOf(project), probe) !== null;
+    },
+
+    replaceType(id, type) {
+      const { project } = get();
+      const old = project.widgets.find((w) => w.id === id);
+      if (!old) return false;
+      const seed = getDefinition(type).create();
+      const next = { id, type, importance: old.importance, ...seed, style: { ...seed.style, design: old.style.design, color: old.style.color, material: old.style.material }, placement: { ...placementOf(old), span: null } } as WidgetInstance;
+      const widgets = project.widgets.map((w) => (w.id === id ? next : w));
+      const item = project.layout.items.find((i) => i.widgetId === id)!;
+      if (fitsRect(ctxOf(project), next, item)) {
+        commit({ ...project, widgets });
+        return true;
+      }
+      const re = withLayoutKeep({ ...project, widgets });
+      if (!re) {
+        get().notify('이 자리에서는 선택한 위젯의 최소 크기를 지킬 수 없습니다. 다른 위젯을 줄이거나 제거해 주세요.');
+        return false;
+      }
+      commit(re);
+      return true;
     },
 
     applyDesign(id, patch) {
@@ -140,7 +198,10 @@ export const useProjectStore = create<StoreState>((set, get) => {
           : w,
       );
       const next = { ...project, widgets };
-      commit(patch.size ? withLayout(next) : next);
+      if (!patch.size) return commit(next);
+      const re = withLayoutKeep(next);
+      if (!re) return get().notify('공간이 부족해 이 크기로 바꿀 수 없습니다.');
+      commit(re);
     },
 
     moveWidget(id, toIndex) {
@@ -152,7 +213,8 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const widgets = [...project.widgets];
       const [w] = widgets.splice(from, 1);
       widgets.splice(to, 0, w);
-      commit(withLayout({ ...project, widgets }));
+      const re = withLayoutKeep({ ...project, widgets });
+      if (re) commit(re);
     },
 
     swapWidgets(a, b) {
@@ -160,15 +222,35 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const ia = project.widgets.findIndex((w) => w.id === a);
       const ib = project.widgets.findIndex((w) => w.id === b);
       if (ia < 0 || ib < 0 || ia === ib) return;
+      const layout = swapLocal(ctxOf(project), a, b);
+      if (!layout) {
+        get().notify('고정된 위젯이거나, 바꾼 자리에서 최소 크기를 지킬 수 없어 교환하지 않았습니다.');
+        return false;
+      }
       const widgets = [...project.widgets];
       [widgets[ia], widgets[ib]] = [widgets[ib], widgets[ia]];
-      commit(withLayout({ ...project, widgets }));
+      commit({ ...project, widgets, layout });
+      return true;
     },
 
     setPlacement(id, patch) {
       const { project } = get();
       const widgets = project.widgets.map((w) => (w.id === id ? { ...w, placement: { ...placementOf(w), ...patch } } : w));
-      commit(withLayout({ ...project, widgets }));
+      const next = { ...project, widgets };
+      // 고정·크기 고정 전환은 배치를 바꾸지 않는다
+      const onlyLocks = Object.keys(patch).every((k) => k === 'lockSize');
+      if (onlyLocks) return commit(next);
+      if (patch.pin !== undefined && Object.keys(patch).length === 1) {
+        // 고정 위젯 끌어 옮기기: 새 자리가 다른 위젯과 겹치면 나머지를 다시 배치
+        const re = withLayoutKeep(next);
+        if (!re) return get().notify('그 위치에는 놓을 공간이 없습니다.');
+        return commit(re);
+      }
+      const re = withLayoutKeep(next);
+      if (!re) return get().notify('공간이 부족해 더 크게 만들 수 없습니다. 다른 위젯을 줄이거나 제거해 주세요.');
+      const got = re.layout.items.find((i) => i.widgetId === id);
+      if (patch.span && got && got.w * got.h < patch.span.w * patch.span.h * 0.85) get().notify('남은 공간이 부족해 가능한 크기까지만 키웠습니다.');
+      commit(re);
     },
 
     togglePin(id) {
@@ -182,13 +264,15 @@ export const useProjectStore = create<StoreState>((set, get) => {
         if (p.pin || !item || item.y + item.h > g.baseRows) return { ...w, placement: { ...p, pin: null } };
         return { ...w, placement: { ...p, pin: { x: item.x, y: item.y, w: item.w, h: item.h, cols: g.cols, rows: g.baseRows } } };
       });
-      commit(withLayout({ ...project, widgets }));
+      commit({ ...project, widgets });
     },
 
     autoArrange() {
       const { project } = get();
-      const widgets = autoOrder(project.widgets).map((w) => ({ ...w, placement: { size: placementOf(w).size } }));
-      commit(withLayout({ ...project, widgets }));
+      // 고정·크기 고정은 유지하고, 나머지는 처음부터 최적화
+      const widgets = autoOrder(project.widgets).map((w) => ({ ...w, placement: { ...placementOf(w), span: null } }));
+      const next = { ...project, widgets };
+      commit({ ...next, layout: editLayout(next, { prev: project.layout }) });
     },
 
     loadProject(next) {
@@ -204,7 +288,11 @@ export const useProjectStore = create<StoreState>((set, get) => {
     removeWidget(id) {
       const { project, selectedId } = get();
       if (!project.widgets.some((w) => w.id === id)) return;
-      commit(withLayout({ ...project, widgets: project.widgets.filter((w) => w.id !== id) }));
+      const widgets = project.widgets.filter((w) => w.id !== id);
+      // 이웃이 빈 칸을 흡수. 안 되면 크기를 유지하며 다시 배치
+      const local = removeLocal(ctxOf(project), id);
+      const next = { ...project, widgets };
+      commit(local ? { ...next, layout: local } : (withLayoutKeep(next) ?? withLayout(next)));
       if (selectedId === id) set({ selectedId: null });
     },
 
@@ -213,7 +301,7 @@ export const useProjectStore = create<StoreState>((set, get) => {
       const widgets = project.widgets.map((w) => (w.id === id ? ({ ...w, ...patch, style: { ...w.style, ...patch.style } } as WidgetInstance) : w));
       const next = { ...project, widgets };
       // 중요도는 배치에 영향을 준다
-      commit(patch.importance !== undefined ? withLayout(next) : next, coalesceKey);
+      commit(patch.importance !== undefined ? (withLayoutKeep(next) ?? next) : next, coalesceKey);
     },
 
     updateWidgetData(id, data, coalesceKey) {
@@ -225,7 +313,8 @@ export const useProjectStore = create<StoreState>((set, get) => {
     setLayoutMode(mode) {
       const { project } = get();
       if (project.layoutMode === mode && project.layout.mode === mode) return;
-      commit(withLayout({ ...project, layoutMode: mode }));
+      const next = { ...project, layoutMode: mode };
+      commit({ ...next, layout: editLayout(next, { prev: project.layout }) });
     },
 
     relayout() {
@@ -240,8 +329,14 @@ export const useProjectStore = create<StoreState>((set, get) => {
     updateDashboard(patch, coalesceKey) {
       const { project } = get();
       const next = { ...project, dashboard: { ...project.dashboard, ...patch } };
-      // 간격이 바뀌면 칸 크기가 달라지므로 다시 배치한다
-      commit(patch.style && patch.style.gap !== project.dashboard.style?.gap ? withLayout(next) : next, coalesceKey);
+      // 간격·캔버스 크기가 바뀌면 칸이 달라지므로 크기를 최대한 유지하며 다시 배치. 들어가지 않으면 바꾸지 않는다
+      const cur = { ...DEFAULT_STYLE, ...project.dashboard.style };
+      const nxt = { ...cur, ...patch.style };
+      const geo = !!patch.style && (nxt.gap !== cur.gap || (nxt.canvas ?? 'hd') !== (cur.canvas ?? 'hd'));
+      if (!geo) return commit(next, coalesceKey);
+      const re = withLayoutKeep(next);
+      if (!re) return get().notify('이 크기·간격으로는 지금 위젯이 모두 들어가지 않습니다. 위젯을 줄이거나 제거해 주세요.');
+      commit(re, coalesceKey);
     },
 
     travel(steps) {
@@ -254,9 +349,11 @@ export const useProjectStore = create<StoreState>((set, get) => {
       if (i < 0) return;
       const src = project.widgets[i];
       const copy = { ...structuredClone(src), id: nextWidgetId(project.widgets), title: `${src.title} 사본`, placement: { ...(src.placement ?? { size: 'auto' }), pin: null } } as WidgetInstance;
+      const placed = placeNew(ctxOf(project), copy, id);
+      if (!placed) return get().notify(FULL_MESSAGE);
       const widgets = [...project.widgets];
       widgets.splice(i + 1, 0, copy);
-      commit(withLayout({ ...project, widgets }));
+      commit({ ...project, widgets, layout: placed.layout });
       set({ selectedId: copy.id });
     },
 

@@ -4,7 +4,7 @@ import { useProjectStore } from '@/project-store/store';
 import type { ColorKey, CurrencyUnit, Importance, SeriesPoint, ValueKind, WidgetInstance } from '@/shared-types';
 import { getDefinition, WIDGET_REGISTRY } from '@/widgets/registry';
 import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format';
-import { BACKGROUNDS, DEFAULT_STYLE, NUMBER_WEIGHT, STYLE_PRESETS, pearlReport } from '@/theme-engine';
+import { BACKGROUNDS, DEFAULT_STYLE, EDIT_CANVASES, NUMBER_WEIGHT, STYLE_PRESETS, pearlReport } from '@/theme-engine';
 import { ACCENTS, COLLECTIONS, MATERIALS } from '@/design-system';
 import type { DashboardStyle } from '@/shared-types';
 import { ChecklistEditor, Field, ImageField, MatrixEditor, NumberInput, SeriesEditor, TextTableEditor } from './fields';
@@ -67,6 +67,10 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
         <label className="ds-check">
           <span>현재 위치에 고정</span>
           <input type="checkbox" checked={!!widget.placement?.pin} onChange={() => togglePin(widget.id)} data-testid="insp-pin" />
+        </label>
+        <label className="ds-check">
+          <span>크기 고정 (자동 배치에서도 유지)</span>
+          <input type="checkbox" checked={!!widget.placement?.lockSize} onChange={() => setPlacement(widget.id, { lockSize: !widget.placement?.lockSize })} data-testid="insp-lock-size" />
         </label>
       </div>
 
@@ -345,6 +349,15 @@ function StyleSection() {
             </button>
           ))}
         </div>
+      </Field>
+      <Field label="캔버스 크기" hint="위젯이 들어갈 공간">
+        <select className="ds-input" value={style.canvas ?? 'hd'} onChange={(e) => set({ canvas: e.target.value as DashboardStyle['canvas'] })} data-testid="canvas-size">
+          {EDIT_CANVASES.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label="프리셋" hint="한 번에 바꾸기">
         <div className="ds-presets">

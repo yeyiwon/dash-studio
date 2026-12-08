@@ -90,9 +90,11 @@ export interface DashboardRendererProps {
   view: RenderView;
   mode: RenderMode;
   onSelect?: (id: string | null) => void;
+  /** 드래그 중 들어 올린 위젯: 원래 칸에서 (dx, dy)만큼 포인터를 따라간다 (편집 모드 전용) */
+  lift?: { id: string; dx: number; dy: number } | null;
 }
 
-export function DashboardRenderer({ project, view, mode, onSelect }: DashboardRendererProps) {
+export function DashboardRenderer({ project, view, mode, onSelect, lift }: DashboardRendererProps) {
   const theme = resolveTheme(project.dashboard);
   const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
@@ -130,14 +132,29 @@ export function DashboardRenderer({ project, view, mode, onSelect }: DashboardRe
           };
           const content = <WidgetView widget={w} width={r.width} height={r.height} theme={theme} collection={collection} index={project.widgets.indexOf(w)} />;
           // 추가: 제자리에서 살짝 커지며 나타남 / 이동·크기 변경: 스프링 / 삭제: 줄어들며 사라짐
+          const lifted = lift?.id === w.id;
           return animate ? (
             <motion.div
               key={w.id}
               {...common}
-              initial={{ left: r.left, top: r.top, width: r.width, height: r.height, opacity: 0, scale: 0.94 }}
-              animate={{ left: r.left, top: r.top, width: r.width, height: r.height, opacity: 1, scale: 1 }}
+              data-lifted={lifted || undefined}
+              style={{ ...common.style, zIndex: lifted ? 20 : undefined }}
+              initial={{ left: r.left, top: r.top, width: r.width, height: r.height, opacity: 0, scale: 0.94, x: 0, y: 0 }}
+              animate={{
+                left: r.left,
+                top: r.top,
+                width: r.width,
+                height: r.height,
+                opacity: 1,
+                // 들어 올림: 살짝 커지고 기울며 깊은 그림자 (실제 물체를 집어 든 느낌)
+                scale: lifted ? 1.04 : 1,
+                rotate: lifted ? -0.6 : 0,
+                x: lifted ? lift!.dx : 0,
+                y: lifted ? lift!.dy : 0,
+                filter: lifted ? 'drop-shadow(0 34px 40px rgba(20, 24, 40, 0.32))' : 'drop-shadow(0 0px 0px rgba(20, 24, 40, 0))',
+              }}
               exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.16 } }}
-              transition={spring}
+              transition={lifted ? { ...spring, x: { duration: 0 }, y: { duration: 0 } } : spring}
             >
               {content}
             </motion.div>

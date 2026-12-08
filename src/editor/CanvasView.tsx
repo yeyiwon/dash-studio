@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
-import { cellRect, type GridFrame } from '@/layout-engine';
+import { cellRect, swapLocal, type GridFrame } from '@/layout-engine';
+import { editArea } from '@/canvas';
 import { frameFor, resolveView } from '@/canvas';
 import { resolveTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
@@ -138,6 +139,7 @@ export function CanvasView() {
   };
 
   const rectOf = (it: LayoutItem) => cellRect(frame, it);
+  const ctxOf = () => ({ widgets: project.widgets, layout: project.layout, mode: project.layoutMode, area: editArea(project) });
   const itemOf = (id: string) => view.layout.items.find((i) => i.widgetId === id);
 
   const hitTest = (p: { x: number; y: number }, exclude: string) =>
@@ -187,8 +189,9 @@ export function CanvasView() {
         st.setPlacement(d.id, { pin: { ...pin, x: Math.max(0, Math.min(pin.cols - pin.w, c.x)), y: Math.max(0, Math.min(pin.rows - pin.h, c.y)) } });
         return;
       }
+      // 유효한 교환이면 하나의 작업으로 기록, 아니면 원래 칸으로 스프링 복귀
       const target = hitTest(d.cur, d.id);
-      if (target) st.swapWidgets(d.id, target.widgetId);
+      if (target && swapLocal(ctxOf(), d.id, target.widgetId)) st.swapWidgets(d.id, target.widgetId);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up, { once: true });
@@ -211,6 +214,9 @@ export function CanvasView() {
   // ── 드래그 미리보기 ──
   let ghost: { left: number; top: number; width: number; height: number } | null = null;
   let dropTarget: string | null = null;
+  let dropValid = false;
+  let lift: { id: string; dx: number; dy: number } | null = null;
+  let renderView = view;
   if (drag?.active) {
     const it = itemOf(drag.id);
     if (it) {
@@ -221,9 +227,17 @@ export function CanvasView() {
         const s = snapSize(frame, r.width + dx, r.height + dy);
         ghost = { left: r.left, top: r.top, ...(({ width, height }) => ({ width, height }))(cellRect(frame, { x: it.x, y: it.y, w: s.w, h: s.h })) };
       } else {
-        ghost = { left: r.left + dx, top: r.top + dy, width: r.width, height: r.height };
         const pinned = project.widgets.find((w) => w.id === drag.id)?.placement?.pin;
-        if (!pinned) dropTarget = hitTest(drag.cur, drag.id)?.widgetId ?? null;
+        if (pinned) {
+          ghost = { left: r.left + dx, top: r.top + dy, width: r.width, height: r.height };
+        } else {
+          // 위젯을 들어 올려 포인터를 따라가게 하고, 놓일 자리의 교환 결과를 미리 보여준다
+          lift = { id: drag.id, dx, dy };
+          dropTarget = hitTest(drag.cur, drag.id)?.widgetId ?? null;
+          const preview = dropTarget ? swapLocal(ctxOf(), drag.id, dropTarget) : null;
+          dropValid = !!preview;
+          if (preview) renderView = { ...view, layout: { ...preview, items: preview.items.map((i) => (i.widgetId === drag.id ? { ...it } : i)) } };
+        }
       }
     }
   }
@@ -285,7 +299,7 @@ export function CanvasView() {
                 if (el && !(e.target as HTMLElement).closest('[data-editor-only]')) beginDrag(e, el.dataset.widgetId!, 'move');
               }}
             >
-              <DashboardRenderer project={project} view={view} mode="edit" onSelect={select} />
+              <DashboardRenderer project={project} view={renderView} mode="edit" onSelect={select} lift={lift} />
               {project.widgets.length === 0 ? (
                 <div className="ds-empty-canvas" data-editor-only="" data-testid="empty-canvas" style={{ transform: `translate(-50%, -50%) scale(${Math.min(inv, 2.6)})` }}>
                   <b>빈 화면입니다</b>
@@ -295,8 +309,13 @@ export function CanvasView() {
               <div className="ds-overlay" data-editor-only="">
                 {dropTarget
                   ? (() => {
+                      // 놓일 자리 미리보기: 파랑 = 교환 가능 / 빨강 = 놓을 수 없음(원래 자리로 돌아감)
                       const r = rectOf(itemOf(dropTarget)!);
-                      return <div className="ds-drop" data-testid="drop-target" style={{ left: r.left - 4, top: r.top - 4, width: r.width + 8, height: r.height + 8 }} />;
+                      return (
+                        <div className={`ds-drop${dropValid ? '' : ' invalid'}`} data-testid="drop-target" data-valid={dropValid} style={{ left: r.left - 6, top: r.top - 6, width: r.width + 12, height: r.height + 12 }}>
+                          <span style={{ transform: `scale(${Math.min(inv, 2.6)})` }}>{dropValid ? '여기로 이동' : '놓을 수 없음'}</span>
+                        </div>
+                      );
                     })()
                   : null}
                 {ghost ? <div className={`ds-ghost ${drag?.kind}`} data-testid="drag-ghost" style={ghost} /> : null}
@@ -319,6 +338,7 @@ export function CanvasView() {
                     widgetId={selWidget.id}
                     size={selWidget.placement?.size ?? 'auto'}
                     pinned={!!selWidget.placement?.pin}
+                    sizeLocked={!!selWidget.placement?.lockSize}
                     manual={!!selWidget.placement?.span}
                     onResizeStart={(e) => (e.stopPropagation(), beginDrag(e, selWidget.id, 'resize'))}
                     type={selWidget.type}
@@ -358,6 +378,7 @@ function SelectionFrame({
   widgetId,
   size,
   pinned,
+  sizeLocked,
   manual,
   onResizeStart,
   type,
@@ -371,6 +392,7 @@ function SelectionFrame({
   widgetId: string;
   size: string;
   pinned: boolean;
+  sizeLocked: boolean;
   manual: boolean;
   onResizeStart: (e: React.PointerEvent) => void;
   type: string;
@@ -443,7 +465,8 @@ function SelectionFrame({
           {manual ? <span className="manual">직접 조절</span> : null}
         </div>
         <span className="sep" />
-        {btn('pin', pinned ? '고정 해제' : '현재 위치에 고정', () => st.togglePin(widgetId), <PinIcon />, pinned)}
+        {btn('pin', pinned ? '위치 고정 해제' : '위치 고정', () => st.togglePin(widgetId), <PinIcon />, pinned)}
+        {btn('lock-size', sizeLocked ? '크기 고정 해제' : '크기 고정 (자동 배치에서도 크기 유지)', () => st.setPlacement(widgetId, { lockSize: !sizeLocked }), <CtxIcon d="M3.5 6.5v-3h3M11.5 3.5h3v3M14.5 11.5v3h-3M6.5 14.5h-3v-3M7 9h4" />, sizeLocked)}
         {btn('duplicate', '복제 (⌘D)', () => st.duplicateWidget(widgetId), <CtxIcon d="M6.5 6.5h7v7h-7zM4.5 11.5h-1v-8h8v1" />)}
         {btn('replace', '디자인 교체', () => window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type, replace: widgetId } })), <CtxIcon d="M9 3.5a5.5 5.5 0 100 11c.9 0 1.3-.6 1.3-1.2 0-.8-.7-1-.7-1.8 0-.6.5-1 1.1-1h1.6a2.2 2.2 0 002.2-2.2c0-2.7-2.5-4.8-5.5-4.8z" />)}
         {btn(

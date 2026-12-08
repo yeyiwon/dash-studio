@@ -1,5 +1,5 @@
 // 대시보드(결과물) 디자인 시스템. 편집기 UI 토큰(src/editor/editor.css)과 분리되어 있다.
-import type { ColorKey, DashboardMeta, DashboardStyle } from '@/shared-types';
+import type { ColorKey, DashboardMeta, DashboardStyle, EditCanvasId } from '@/shared-types';
 
 export interface ColorRamp {
   solid: string;
@@ -123,6 +123,16 @@ export const BACKGROUNDS: { id: string; label: string; color: string; glow: stri
   { id: 'graphite', label: '그래파이트', color: '#1C1F27', glow: 'linear-gradient(180deg, rgba(255,255,255,0.04), transparent 60%)' },
 ];
 
+/** 편집 캔버스 크기. 클수록 위젯을 더 많이 넣을 수 있다 */
+export const EDIT_CANVASES: { id: EditCanvasId; label: string; size: { width: number; height: number } }[] = [
+  { id: 'hd', label: '16:9 · 1920×1080', size: { width: 1920, height: 1080 } },
+  { id: 'qhd', label: '16:9 · 2560×1440', size: { width: 2560, height: 1440 } },
+  { id: '4:3', label: '4:3 · 1920×1440', size: { width: 1920, height: 1440 } },
+  { id: '1:1', label: '1:1 · 1600×1600', size: { width: 1600, height: 1600 } },
+  { id: 'a4-landscape', label: 'A4 가로', size: { width: 2339, height: 1654 } },
+  { id: 'a4-portrait', label: 'A4 세로', size: { width: 1654, height: 2339 } },
+];
+
 /** 어두운 배경이면 머리글 글자를 밝게 */
 export const DARK_BACKGROUNDS = new Set(['night', 'graphite']);
 
@@ -161,8 +171,10 @@ export function resolveTheme(meta: Pick<DashboardMeta, 'themeId' | 'style'>): Da
   const preset = BACKGROUNDS.find((b) => b.id === st.background);
   const hex = /^#[0-9a-f]{6}$/i.test(st.background) ? st.background : null;
   const dark = DARK_BACKGROUNDS.has(st.background) || (!!hex && luminance(hex) < 0.35);
+  const canvas = EDIT_CANVASES.find((c) => c.id === st.canvas)?.size ?? base.canvas;
   return {
     ...base,
+    canvas,
     color: {
       ...base.color,
       ...(dark ? { ink: '#F2F4F8', inkSoft: '#C9CDD8', muted: '#8C92A4' } : {}),

@@ -153,7 +153,7 @@ describe('layout engine v0.2 — 개수 적응형 Bento', () => {
   });
 
   test('모든 Capture 비율에서 데모 7개 위젯이 겹침 없이 들어간다', () => {
-    for (const r of CAPTURE_RATIOS) {
+    for (const r of CAPTURE_RATIOS.filter((x) => x.id !== 'canvas')) {
       const res = computeLayout(widgets(7), 'balanced', area(r.size), { allowGrow: false });
       expect(validateLayout(res.items, res.grid), r.id).toEqual([]);
       expect(res.overflow, r.id).toEqual([]);

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import { usePngExport } from '@/export-engine/useExport';
 import { Toolbar } from './Toolbar';
@@ -26,6 +26,14 @@ export function Editor() {
   const capture = useProjectStore((s) => s.captureMode);
   const { status, start, dismiss, stage } = usePngExport(project);
   const exporting = status.state === 'working';
+  const notice = useProjectStore((s) => s.notice);
+  const [shownNotice, setShownNotice] = useState<typeof notice>(null);
+  useEffect(() => {
+    if (!notice) return;
+    setShownNotice(notice);
+    const t = setTimeout(() => setShownNotice((n) => (n?.at === notice.at ? null : n)), 4200);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,6 +76,11 @@ export function Editor() {
 
   return (
     <div className="ds-app" data-lib={libOpen ? 'open' : 'closed'} data-insp={inspOpen ? 'open' : 'closed'}>
+      {shownNotice ? (
+        <div className="ds-notice" role="alert" data-testid="notice" key={shownNotice.at}>
+          {shownNotice.text}
+        </div>
+      ) : null}
       <Toolbar onExport={() => start({ download: true, target: "edit" })} exporting={exporting} />
       <WidgetLibrary />
       <CanvasView />

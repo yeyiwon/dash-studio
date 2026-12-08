@@ -28,8 +28,11 @@ export interface LayoutArea {
 }
 
 export interface LayoutOptions {
-  /** 공간이 부족할 때 캔버스를 아래로 늘려도 되는가 (편집 화면: 예, 고정 비율 출력: 아니오) */
+  /** 공간이 부족할 때 캔버스를 아래로 늘려도 되는가. 기본 아니오 — 사용자 승인 없이 캔버스를 늘리지 않는다 */
   allowGrow?: boolean;
+  /** 이전 배치. keepSizes면 모든 위젯의 현재 크기를 부드럽게 유지하고, 크기 고정 위젯은 강하게 유지한다 */
+  prev?: LayoutResult;
+  keepSizes?: boolean;
 }
 
 export function gridFor(area: LayoutArea): { cols: number; rows: number } {
@@ -80,6 +83,8 @@ interface Spec {
   aspect: [number, number];
   target: number; // 목표 면적 px²
   span: { w: number; h: number } | null;
+  /** span을 얼마나 강하게 지킬지 (기본 2.5, 크기 고정 40, 현재 크기 유지 1) */
+  spanWeight: number;
 }
 
 interface Geometry {
@@ -105,7 +110,7 @@ function leafCost(s: Spec, gw: number, gh: number, g: Geometry, compact: boolean
   if (!compact && (pw < s.comfort.w || ph < s.comfort.h)) {
     c += 2 + 6 * Math.max(0, 1 - pw / s.comfort.w) + 6 * Math.max(0, 1 - ph / s.comfort.h);
   }
-  if (s.span) c += 2.5 * (Math.abs(Math.log(gw / s.span.w)) + Math.abs(Math.log(gh / s.span.h)));
+  if (s.span) c += s.spanWeight * (Math.abs(Math.log(gw / s.span.w)) + Math.abs(Math.log(gh / s.span.h)));
   return c;
 }
 
@@ -241,7 +246,7 @@ class Solver {
 }
 
 // ── 공개 API ────────────────────────────────────────────────
-function buildSpecs(widgets: WidgetInstance[], mode: LayoutMode, compact: boolean, totalPx: number): Spec[] {
+function buildSpecs(widgets: WidgetInstance[], mode: LayoutMode, compact: boolean, totalPx: number, opts: LayoutOptions = {}): Spec[] {
   const heroId = mode === 'hero' ? heroTarget(widgets) : null;
   const raw = widgets.map((w) => {
     const m = LAYOUT_META[w.type];
@@ -258,8 +263,17 @@ function buildSpecs(widgets: WidgetInstance[], mode: LayoutMode, compact: boolea
     comfort: mode === 'compact' ? m.floor : m.comfort,
     aspect: sc.aspect ?? m.aspect,
     target: (weight / sum) * totalPx,
-    span: w.placement?.span ?? null,
+    ...spanFor(w, opts),
   }));
+}
+
+function spanFor(w: WidgetInstance, opts: LayoutOptions): { span: { w: number; h: number } | null; spanWeight: number } {
+  const prev = opts.prev?.items.find((i) => i.widgetId === w.id);
+  // 크기 고정: 이전 크기를 거의 그대로
+  if (w.placement?.lockSize && prev) return { span: { w: prev.w, h: prev.h }, spanWeight: 40 };
+  if (w.placement?.span) return { span: w.placement.span, spanWeight: opts.keepSizes ? 14 : 2.5 };
+  if (opts.keepSizes && prev) return { span: { w: prev.w, h: prev.h }, spanWeight: 0.6 };
+  return { span: null, spanWeight: 0 };
 }
 
 function geometry(area: LayoutArea, cols: number, rows: number, baseRows: number): Geometry {
@@ -269,10 +283,10 @@ function geometry(area: LayoutArea, cols: number, rows: number, baseRows: number
   return { cols, rows, colPx, rowPx, gap: area.gap };
 }
 
-function attempt(widgets: WidgetInstance[], pinned: { w: WidgetInstance; r: GridRect }[], mode: LayoutMode, area: LayoutArea, cols: number, rows: number, baseRows: number, compact: boolean) {
+function attempt(widgets: WidgetInstance[], pinned: { w: WidgetInstance; r: GridRect }[], mode: LayoutMode, area: LayoutArea, cols: number, rows: number, baseRows: number, compact: boolean, opts: LayoutOptions = {}) {
   const g = geometry(area, cols, rows, baseRows);
   const totalPx = spanPx(cols, g.colPx, g.gap) * spanPx(rows, g.rowPx, g.gap) - pinned.reduce((a, p) => a + spanPx(p.r.w, g.colPx, g.gap) * spanPx(p.r.h, g.rowPx, g.gap), 0);
-  const specs = buildSpecs(widgets, mode, compact, Math.max(1, totalPx));
+  const specs = buildSpecs(widgets, mode, compact, Math.max(1, totalPx), opts);
   const solver = new Solver(specs, g, compact, pinned.map((p) => p.r));
   const n = specs.length;
   const res = solver.solveAt(0, n - 1, 0, 0, cols, rows);
@@ -314,7 +328,7 @@ export function computeLayout(widgets: WidgetInstance[], mode: LayoutMode, area:
   // 1) 편안한 크기 → 2) 압축 밀도(최소 크기)
   for (const compact of [false, true]) {
     if (compact && mode === 'compact') break; // 밀집 모드는 1)에서 이미 최소 크기를 쓴다
-    const r = attempt(free, pinned, mode, area, cols, baseRows, baseRows, compact);
+    const r = attempt(free, pinned, mode, area, cols, baseRows, baseRows, compact, opts);
     if (r) return done(r.items, baseRows, compact);
   }
   // 3) 캔버스를 아래로 확장 (압축 밀도 유지)
@@ -392,4 +406,126 @@ export function validateLayout(items: LayoutItem[], grid: { cols: number; rows: 
     for (let r = it.y; r < it.y + it.h; r++) for (let c = it.x; c < it.x + it.w; c++) cells[r][c] = true;
   }
   return errors;
+}
+
+// ── 국소 편집: 사용자가 만든 배치를 최대한 유지한다 ─────────────────────
+// 위젯을 추가·삭제·교환할 때 전체를 다시 계산하지 않고, 필요한 자리만 바꾼다.
+// 전체 재구성은 사용자가 '자동 배치'를 눌렀을 때만 한다.
+
+export interface EditContext {
+  widgets: WidgetInstance[];
+  layout: LayoutResult;
+  mode: LayoutMode;
+  area: LayoutArea;
+}
+
+function ctxSpecs(c: EditContext, widgets: WidgetInstance[], compact: boolean) {
+  const g = geometry(c.area, c.layout.grid.cols, c.layout.grid.rows, c.layout.grid.baseRows);
+  const totalPx = spanPx(g.cols, g.colPx, g.gap) * spanPx(g.rows, g.rowPx, g.gap);
+  const specs = buildSpecs(widgets, c.mode, compact, totalPx);
+  return { g, byId: new Map(specs.map((s) => [s.id, s])) };
+}
+
+const movable = (w: WidgetInstance | undefined) => !!w && !w.placement?.pin && !w.placement?.lockSize;
+
+/** 위젯이 이 칸에서 읽을 수 있는 최소 크기(압축 밀도)를 만족하는가 */
+export function fitsRect(c: EditContext, w: WidgetInstance, r: Pick<GridRect, 'w' | 'h'>): boolean {
+  const { g, byId } = ctxSpecs(c, [...c.widgets.filter((x) => x.id !== w.id), w], true);
+  return Number.isFinite(leafCost(byId.get(w.id)!, r.w, r.h, g, true));
+}
+
+/**
+ * 삽입: 기존 위젯 하나의 칸을 둘로 나눠 새 위젯을 넣는다. 다른 위젯은 움직이지 않는다.
+ * preferId가 있으면(드롭 위치·복제 원본) 그 위젯의 칸을 먼저 시도한다.
+ * 편안한 크기 → 최소 가독 크기 순으로 찾고, 없으면 null.
+ */
+export function insertLocal(c: EditContext, incoming: WidgetInstance, preferId?: string): LayoutResult | null {
+  const all = [...c.widgets, incoming];
+  const byWidget = new Map(all.map((w) => [w.id, w]));
+  for (const compact of [false, true]) {
+    const { g, byId } = ctxSpecs(c, all, compact);
+    const sNew = byId.get(incoming.id)!;
+    const pools = preferId ? [c.layout.items.filter((i) => i.widgetId === preferId), c.layout.items] : [c.layout.items];
+    for (const pool of pools) {
+      let best: { cost: number; items: LayoutItem[] } | null = null;
+      for (const it of pool) {
+        if (!movable(byWidget.get(it.widgetId))) continue;
+        const sOld = byId.get(it.widgetId)!;
+        const base = leafCost(sOld, it.w, it.h, g, compact);
+        for (const orient of [0, 1] as const) {
+          const len = orient === 0 ? it.w : it.h;
+          for (let cut = 1; cut < len; cut++) {
+            for (const newFirst of [false, true]) {
+              const a = orient === 0 ? { x: it.x, y: it.y, w: cut, h: it.h } : { x: it.x, y: it.y, w: it.w, h: cut };
+              const b = orient === 0 ? { x: it.x + cut, y: it.y, w: it.w - cut, h: it.h } : { x: it.x, y: it.y + cut, w: it.w, h: it.h - cut };
+              const [ro, rn] = newFirst ? [b, a] : [a, b];
+              const co = leafCost(sOld, ro.w, ro.h, g, compact);
+              const cn = leafCost(sNew, rn.w, rn.h, g, compact);
+              if (!Number.isFinite(co) || !Number.isFinite(cn)) continue;
+              const cost = co + cn - base;
+              if (!best || cost < best.cost - 1e-9) {
+                best = {
+                  cost,
+                  items: [...c.layout.items.map((x) => (x.widgetId === it.widgetId ? { ...x, ...ro } : x)), { widgetId: incoming.id, ...rn }],
+                };
+              }
+            }
+          }
+        }
+      }
+      if (best) return { ...c.layout, items: best.items, overflow: [], usedFallback: compact };
+    }
+  }
+  return null;
+}
+
+/**
+ * 삭제: 빈 칸의 한 변에 붙은 이웃들이 그 변을 정확히 덮으면, 그 이웃들을 늘려 빈 칸을 채운다.
+ * 가장 비용이 작은 변을 고르고, 가능한 변이 없으면 null.
+ */
+export function removeLocal(c: EditContext, id: string): LayoutResult | null {
+  const R = c.layout.items.find((i) => i.widgetId === id);
+  if (!R) return { ...c.layout };
+  const rest = c.layout.items.filter((i) => i.widgetId !== id);
+  const widgets = c.widgets.filter((w) => w.id !== id);
+  const byWidget = new Map(widgets.map((w) => [w.id, w]));
+  const { g, byId } = ctxSpecs({ ...c, widgets }, widgets, true);
+  let best: { cost: number; items: LayoutItem[] } | null = null;
+  const sides = [
+    { pick: (i: LayoutItem) => i.x + i.w === R.x && i.y >= R.y && i.y + i.h <= R.y + R.h, cover: (g2: LayoutItem[]) => g2.reduce((a, i) => a + i.h, 0) === R.h, grow: (i: LayoutItem) => ({ ...i, w: i.w + R.w }) },
+    { pick: (i: LayoutItem) => i.x === R.x + R.w && i.y >= R.y && i.y + i.h <= R.y + R.h, cover: (g2: LayoutItem[]) => g2.reduce((a, i) => a + i.h, 0) === R.h, grow: (i: LayoutItem) => ({ ...i, x: i.x - R.w, w: i.w + R.w }) },
+    { pick: (i: LayoutItem) => i.y + i.h === R.y && i.x >= R.x && i.x + i.w <= R.x + R.w, cover: (g2: LayoutItem[]) => g2.reduce((a, i) => a + i.w, 0) === R.w, grow: (i: LayoutItem) => ({ ...i, h: i.h + R.h }) },
+    { pick: (i: LayoutItem) => i.y === R.y + R.h && i.x >= R.x && i.x + i.w <= R.x + R.w, cover: (g2: LayoutItem[]) => g2.reduce((a, i) => a + i.w, 0) === R.w, grow: (i: LayoutItem) => ({ ...i, y: i.y - R.h, h: i.h + R.h }) },
+  ];
+  for (const side of sides) {
+    const group = rest.filter(side.pick);
+    if (!group.length || !side.cover(group) || group.some((i) => !movable(byWidget.get(i.widgetId)))) continue;
+    const grown = group.map(side.grow);
+    const cost = grown.reduce((a, i) => a + leafCost(byId.get(i.widgetId)!, i.w, i.h, g, true), 0);
+    if (!Number.isFinite(cost)) continue;
+    if (!best || cost < best.cost) best = { cost, items: rest.map((i) => grown.find((x) => x.widgetId === i.widgetId) ?? i) };
+  }
+  return best ? { ...c.layout, items: best.items, overflow: [] } : null;
+}
+
+/** 교환: 두 위젯의 칸을 맞바꾼다. 고정 위젯이거나 바뀐 칸에서 최소 크기를 못 지키면 null */
+export function swapLocal(c: EditContext, a: string, b: string): LayoutResult | null {
+  const A = c.layout.items.find((i) => i.widgetId === a);
+  const B = c.layout.items.find((i) => i.widgetId === b);
+  const wa = c.widgets.find((w) => w.id === a);
+  const wb = c.widgets.find((w) => w.id === b);
+  if (!A || !B || !wa || !wb || wa.placement?.pin || wb.placement?.pin) return null;
+  if (!fitsRect(c, wa, B) || !fitsRect(c, wb, A)) return null;
+  return { ...c.layout, items: c.layout.items.map((i) => (i.widgetId === a ? { ...B, widgetId: a } : i.widgetId === b ? { ...A, widgetId: b } : i)) };
+}
+
+/**
+ * 추가 가능 여부: 국소 삽입이 되거나, 고정되지 않은 위젯을 다시 배치하면 캔버스 안에 들어가는가.
+ * 위젯 개수가 아니라 실제 크기·비율·최소 가독 크기로 판단한다.
+ */
+export function placeNew(c: EditContext, incoming: WidgetInstance, preferId?: string): { layout: LayoutResult; local: boolean } | null {
+  const local = insertLocal(c, incoming, preferId);
+  if (local) return { layout: local, local: true };
+  const full = computeLayout([...c.widgets, incoming], c.mode, c.area, { prev: c.layout, keepSizes: true });
+  return full.overflow.length ? null : { layout: full, local: false };
 }

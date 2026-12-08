@@ -6,6 +6,8 @@ import { useProjectStore } from '@/project-store/store';
 import type { LayoutMode, Project } from '@/shared-types';
 import { COLLECTIONS } from '@/design-system';
 import { WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
+import { useCapacity } from './useCapacity';
+import { FULL_MESSAGE } from '@/project-store/store';
 
 const press = { scale: 0.92 };
 const spring = { type: 'spring', stiffness: 520, damping: 32, mass: 0.7 } as const;
@@ -170,6 +172,7 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
   const st = useProjectStore.getState();
   const [menu, setMenu] = useState<null | 'add' | 'design'>(null);
   const ref = useOutside(menu !== null, () => setMenu(null));
+  const cap = useCapacity();
 
   return (
     <motion.div className="ds-dock" ref={ref} role="toolbar" aria-label="편집 도구" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring}>
@@ -191,15 +194,26 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
         ))}
       </div>
       <div className="grp rel">
-        <motion.button whileTap={press} className={`add${menu === 'add' ? ' on' : ''}`} onClick={() => setMenu(menu === 'add' ? null : 'add')} aria-expanded={menu === 'add'} title="위젯 추가" data-testid="dock-add">
+        <motion.button
+          whileTap={press}
+          className={`add${menu === 'add' ? ' on' : ''}${cap.any ? '' : ' full'}`}
+          onClick={() => (cap.any ? setMenu(menu === 'add' ? null : 'add') : st.notify(FULL_MESSAGE))}
+          aria-expanded={menu === 'add'}
+          aria-disabled={!cap.any}
+          title={cap.any ? '위젯 추가' : FULL_MESSAGE}
+          data-testid="dock-add"
+          data-full={!cap.any}
+        >
           <Icon d={I.plus} />
-          <span>위젯</span>
+          <span>{cap.any ? '위젯' : '공간 부족'}</span>
         </motion.button>
         <Pop open={menu === 'add'} testId="dock-add-menu">
           <div className="ds-dock-add">
             {WIDGET_ORDER.map((t) => (
               <button
                 key={t}
+                disabled={!cap.can[t]}
+                title={cap.can[t] ? undefined : '이 위젯이 들어갈 공간이 없습니다'}
                 onClick={() => {
                   setMenu(null);
                   window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));

@@ -9,6 +9,8 @@ import { WidgetView } from '@/dashboard-renderer/DashboardRenderer';
 import { ACCENTS, COLLECTIONS, PLANNED_COLLECTIONS } from '@/design-system';
 import { pearlReport } from '@/theme-engine';
 import { IconPanelLeft, IconPlus, IconSearch } from './icons';
+import { useCapacity } from './useCapacity';
+import { FULL_MESSAGE } from '@/project-store/store';
 
 const CATEGORIES = ['전체', '최근', ...WIDGET_CATEGORIES] as const;
 export const DRAG_MIME = 'application/x-dash-widget';
@@ -127,6 +129,8 @@ function Gallery({ type, replace, initialLook, onClose }: { type: WidgetType; re
   }, [onClose]);
 
   const style = { design: look.collection, color: look.color, material: 'auto' as MaterialId };
+  const cap = useCapacity();
+  const blocked = !replace && !cap.can[type];
   const done = () => {
     const st = useProjectStore.getState();
     if (replace) st.applyDesign(replace.id, { variant, style, size: size !== (replace.placement?.size ?? 'auto') ? size : undefined });
@@ -240,8 +244,8 @@ function Gallery({ type, replace, initialLook, onClose }: { type: WidgetType; re
           </section>
         </div>
         <footer>
-          <span className="hint">{replace ? '실행 취소(⌘Z)로 되돌릴 수 있습니다' : '목록의 카드를 캔버스로 끌어다 놓아도 추가됩니다'}</span>
-          <button className="ds-btn primary" onClick={done} data-testid="gallery-add">
+          <span className="hint" style={blocked ? { color: '#C2413C' } : undefined}>{blocked ? FULL_MESSAGE : replace ? '실행 취소(⌘Z)로 되돌릴 수 있습니다' : '목록의 카드를 캔버스로 끌어다 놓아도 추가됩니다'}</span>
+          <button className="ds-btn primary" onClick={done} disabled={blocked} data-testid="gallery-add">
             {replace ? (
               '이 디자인으로 교체'
             ) : (
@@ -265,6 +269,7 @@ export function WidgetLibrary() {
   const [browse, setBrowse] = useState<CollectionId | null>(null);
   const [recent, setRecent] = useState<WidgetType[]>([]);
   const [gallery, setGallery] = useState<{ type: WidgetType; replace?: WidgetInstance } | null>(null);
+  const cap = useCapacity();
   const collection = browse ?? canvasCollection;
   const look = useMemo<Look>(() => ({ collection, color: COLLECTIONS.find((c) => c.id === collection)!.accents[0] }), [collection]);
 
@@ -311,6 +316,11 @@ export function WidgetLibrary() {
           <IconSearch />
           <input className="ds-input" placeholder="위젯 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="위젯 검색" data-testid="widget-search" />
         </div>
+        {!cap.any ? (
+          <div className="ds-full-banner" role="status" data-testid="full-banner">
+            {FULL_MESSAGE}
+          </div>
+        ) : null}
         <div className="ds-lib-collections" role="radiogroup" aria-label="컬렉션으로 둘러보기">
           {COLLECTIONS.map((c) => (
             <button key={c.id} role="radio" aria-checked={collection === c.id} className={`c-${c.id}`} title={c.label} onClick={() => setBrowse(c.id)} data-testid={`browse-${c.id}`}>
@@ -331,8 +341,9 @@ export function WidgetLibrary() {
           return (
             <div
               key={t}
-              className="ds-card"
-              draggable
+              className={`ds-card${cap.can[t] ? '' : ' full'}`}
+              title={cap.can[t] ? undefined : FULL_MESSAGE}
+              draggable={cap.can[t]}
               onDragStart={(e) => {
                 e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ type: t, collection: look.collection, color: look.color, explicit: !!browse }));
                 e.dataTransfer.effectAllowed = 'copy';
@@ -349,8 +360,10 @@ export function WidgetLibrary() {
                 </div>
                 <div className="desc">{d.description}</div>
               </button>
+              {cap.can[t] ? null : <span className="full-tag">공간 부족</span>}
               <button
                 className="quick"
+                disabled={!cap.can[t]}
                 onClick={() => {
                   addWidget(t, browse ? { style: { design: look.collection, color: look.color } } : {});
                   pushRecent(t);

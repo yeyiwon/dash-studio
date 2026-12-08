@@ -42,6 +42,8 @@ export interface WidgetPlacement {
   span?: { w: number; h: number } | null;
   /** 고정 위치. 같은 그리드(cols×rows)에서만 유효하며, 자동 배치가 이 칸을 건드리지 않는다 */
   pin?: (GridRect & { cols: number; rows: number }) | null;
+  /** 크기 고정: 자동 배치에서도 현재 크기를 유지한다 */
+  lockSize?: boolean;
 }
 
 /** 대시보드 테마 팔레트의 키. 실제 색상값은 theme-engine이 결정한다. */
@@ -208,7 +210,7 @@ export interface LayoutResult {
 }
 
 /** Capture Mode 출력 비율 */
-export type CaptureRatioId = '16:9' | '4:3' | '1:1' | '4:5' | 'a4-landscape' | 'a4-portrait' | 'custom';
+export type CaptureRatioId = 'canvas' | '16:9' | '4:3' | '1:1' | '4:5' | 'a4-landscape' | 'a4-portrait' | 'custom';
 
 export interface CaptureSettings {
   ratio: CaptureRatioId;
@@ -228,7 +230,11 @@ export interface DashboardStyle {
   numberStyle: 'light' | 'regular' | 'semibold' | 'bold';
   /** 디자인을 따로 정하지 않은 위젯이 쓰는 기본 컬렉션 */
   collection?: CollectionId;
+  /** 편집 캔버스 크기. 위젯이 들어갈 공간의 한계이며, 사용자가 직접 바꿀 때만 바뀐다 */
+  canvas?: EditCanvasId;
 }
+
+export type EditCanvasId = 'hd' | 'qhd' | '4:3' | '1:1' | 'a4-landscape' | 'a4-portrait';
 
 export interface DashboardMeta {
   title: string;
