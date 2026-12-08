@@ -92,6 +92,7 @@ export function usePngExport(project: Project) {
       const result: ExportResult = { ...first, blob, bytes: blob.size, format, pages: total, ms: shots.reduce((a, s) => a + s.ms, 0) };
       (window as unknown as { __lastExport?: unknown }).__lastExport = { width: first.width, height: first.height, bytes: blob.size, ms: result.ms, fileName, format, pages: total };
       setStatus({ state: 'done', result, fileName });
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ds:exported'));
     } catch (e) {
       const err = e instanceof ExportError ? e : new ExportError((e as Error).message, 'capture');
       console.error('[export]', err);

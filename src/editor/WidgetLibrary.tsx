@@ -50,6 +50,8 @@ export const PREVIEW_BG: Record<CollectionId, string> = {
   pearl: 'radial-gradient(420px 220px at 20% 10%, rgba(150,190,245,0.35), transparent 70%), radial-gradient(380px 240px at 90% 100%, rgba(180,164,245,0.32), transparent 70%), #EEF0F6',
   swiss: '#FFFFFF',
   orbital: 'radial-gradient(400px 260px at 20% 0%, rgba(70,90,200,0.3), transparent 70%), #0B0D13',
+  organic: '#EFE8DC',
+  modern: '#F4F1E8',
 };
 
 interface Look {

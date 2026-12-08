@@ -824,3 +824,34 @@ select.ds-input { appearance: none; padding-right: 28px; background-image: url("
 .ds-variants button:hover { background: rgba(22, 25, 35, 0.05); }
 .ds-variants button[aria-checked='true'] { background: var(--ice-soft); color: var(--ice-strong); font-weight: 650; }
 .ds-variants button[aria-checked='true'] .pv { box-shadow: 0 0 0 2px var(--ice); }
+.ds-collections .c-organic i, .ds-dock-design .c-organic i, .ds-gallery .c-organic i, .ds-lib-collections .c-organic i { background: radial-gradient(circle at 30% 30%, #D9A441 0 4px, transparent 5px), #F3EBDD !important; border-radius: 9px; }
+.ds-collections .c-modern i, .ds-dock-design .c-modern i, .ds-gallery .c-modern i, .ds-lib-collections .c-modern i { background: linear-gradient(90deg, #E63A2E 0 33%, #1F4FD8 33% 66%, #F2B705 66%) top / 100% 6px no-repeat, #fff !important; box-shadow: inset 0 0 0 2px #151823 !important; border-radius: 3px; }
+
+/* ── Phase 06: 빈 화면 빠른 추가 · 시작 안내 ───────── */
+.ds-empty-canvas { pointer-events: auto; width: 440px; gap: 10px; padding: 22px 22px 18px; background: rgba(255,255,255,0.86); box-shadow: 0 0 0 1px rgba(22,25,35,0.06), 0 24px 50px -30px rgba(22,25,35,0.35); }
+.ds-empty-canvas .quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+.ds-empty-canvas .quick button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--silver-1); background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-1); cursor: pointer; transition: border-color 140ms, transform 140ms; }
+.ds-empty-canvas .quick button:hover { border-color: var(--ice); color: var(--ice-strong); }
+.ds-empty-canvas .quick button:active { transform: scale(0.97); }
+.ds-empty-canvas .quick button:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+.ds-empty-canvas .tpl { font-size: 12.5px; color: var(--ink-3); text-decoration: none; margin-top: 2px; }
+.ds-empty-canvas .tpl:hover { color: var(--ice-strong); }
+
+.ds-onboard { position: absolute; right: 14px; top: 12px; z-index: 6; display: grid; gap: 8px; justify-items: end; }
+.ds-onboard-pill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 9px; border-radius: 12px; border: none; background: #fff; box-shadow: 0 0 0 1px rgba(22,25,35,0.07), 0 10px 24px -14px rgba(22,25,35,0.4); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-1); cursor: pointer; }
+.ds-onboard-pill svg { color: var(--ice); }
+.ds-onboard-pill b { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ds-onboard-pill:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+.ds-onboard-card { width: 284px; padding: 14px 14px 10px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(22,25,35,0.06), 0 26px 50px -28px rgba(22,25,35,0.45); }
+.ds-onboard-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ds-onboard-card li { display: grid; grid-template-columns: 20px 1fr; gap: 9px; align-items: start; }
+.ds-onboard-card li i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--silver-2); color: #fff; }
+.ds-onboard-card li.done i { background: var(--ice); box-shadow: none; }
+.ds-onboard-card li b { display: block; font-size: 13px; font-weight: 650; }
+.ds-onboard-card li.done b { color: var(--ink-3); font-weight: 550; }
+.ds-onboard-card li span { display: block; font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.ds-onboard-card .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--silver-1); }
+.ds-onboard-card .foot a, .ds-onboard-card .foot button { font: inherit; font-size: 12px; color: var(--ink-3); background: none; border: none; cursor: pointer; text-decoration: none; padding: 4px 2px; }
+.ds-onboard-card .foot a:hover, .ds-onboard-card .foot button:hover { color: var(--ink-1); }
+@media (max-width: 900px) { .ds-onboard { display: none; } }
+.ds-stage:has(.ds-onboard) > .ds-banner { right: 150px; }

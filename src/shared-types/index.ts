@@ -56,9 +56,9 @@ export interface WidgetPlacement {
 export type ColorKey = 'ice' | 'amethyst' | 'teal' | 'graphite' | 'coral' | 'lime' | 'orange' | 'yellow' | 'pink';
 
 /** 위젯 디자인 컬렉션. auto = 캔버스 테마의 기본 컬렉션을 따른다 */
-export type CollectionId = 'chromatic' | 'pearl' | 'swiss' | 'orbital';
+export type CollectionId = 'chromatic' | 'pearl' | 'swiss' | 'orbital' | 'organic' | 'modern';
 /** 표면 재질. auto = 컬렉션 기본 재질 */
-export type MaterialId = 'auto' | 'matte' | 'solid' | 'glass' | 'pearl' | 'dark';
+export type MaterialId = 'auto' | 'matte' | 'solid' | 'glass' | 'pearl' | 'dark' | 'soft' | 'block';
 
 /** 금액 표시 단위. 저장값은 항상 원(KRW) 단위의 원본 숫자다. */
 export type CurrencyUnit = 'won' | 'thousand' | 'million' | 'hundredMillion';

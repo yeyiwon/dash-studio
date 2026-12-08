@@ -8,7 +8,7 @@ const CSV = 'e2e/fixtures/sample-sales.csv';
 const XLSX = 'e2e/fixtures/sample-sales.xlsx';
 
 async function open(page: Page) {
-  await page.goto('/');
+  await page.goto('/app');
   await expect(canvasWidgets(page)).toHaveCount(7);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -197,7 +197,7 @@ test('저장·새로고침 복원 · 복제 후 데이터 교체해도 원본 �
 
   // 브라우저를 닫았다 연 것처럼 새 탭에서도 그대로
   const p2 = await page.context().newPage();
-  await p2.goto('/#/studio');
+  await p2.goto('/app#/studio');
   await expect(p2.locator('[data-testid=project-card]')).toHaveCount(3);
 });
 

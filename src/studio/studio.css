@@ -32,6 +32,8 @@
 .ms-brand { display: flex; align-items: center; gap: 10px; }
 .ms-brand b { font-size: 12px; letter-spacing: 0.16em; font-weight: 700; }
 .ms-local { color: var(--ink-3); font-size: 12px; }
+.ms-local a { color: inherit; text-underline-offset: 3px; }
+.ms-brand { text-decoration: none; color: inherit; }
 .ms-link { color: var(--ink-2); font-weight: 500; padding: 6px 0; border-bottom: 1px solid transparent; }
 .ms-link:hover { color: var(--ink-1); border-bottom-color: var(--ink-1); }
 

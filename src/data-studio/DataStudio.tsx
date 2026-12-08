@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Cell, ColumnType, DataSource } from '@/shared-types';
 import { useProjectStore } from '@/project-store/store';
-import { COLUMN_TYPES, cellIssue, emptySource, parseCell, parseDelimited, retypeColumn, sourceIssues } from '@/data-engine';
+import { COLUMN_TYPES, cellIssue, checkTable, emptySource, parseCell, parseDelimited, retypeColumn, sourceIssues } from '@/data-engine';
 import { ImportPanel, readFile } from './ImportPanel';
 import { IconClose } from '@/editor/icons';
 import './data-studio.css';
@@ -139,7 +139,13 @@ export function DataStudio() {
                 className="ds-btn primary"
                 disabled={!paste.text.trim()}
                 onClick={() => {
-                  const rows = parseDelimited(paste.text);
+                  let rows: string[][];
+                  try {
+                    rows = checkTable(parseDelimited(paste.text));
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : String(e));
+                    return;
+                  }
                   setImporting({ loaded: { name: paste.target?.name ?? '붙여넣은 데이터', sheets: [{ name: '붙여넣기', rows }] }, target: paste.target });
                   setPaste(null);
                 }}

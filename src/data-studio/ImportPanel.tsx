@@ -2,7 +2,7 @@
 // 가져오기: 파일(CSV·TSV·Excel) 또는 붙여넣기 → 미리보기(머리글·열 선택·유형) → 새 데이터 또는 교체
 import { useMemo, useState } from 'react';
 import type { ColumnType, DataSource, WidgetInstance } from '@/shared-types';
-import { COLUMN_TYPES, buildSource, cellIssue, parseCell, parseDelimited, planImport, type ImportPlan } from '@/data-engine';
+import { COLUMN_TYPES, buildSource, cellIssue, checkFileSize, checkTable, parseCell, parseDelimited, planImport, type ImportPlan } from '@/data-engine';
 
 type Raw = unknown[][];
 interface Loaded {
@@ -12,14 +12,17 @@ interface Loaded {
 
 export async function readFile(file: File): Promise<Loaded> {
   const base = file.name.replace(/\.[^.]+$/, '');
+  checkFileSize(file.size);
+  if (!/\.(xlsx|xls|csv|tsv|txt)$/i.test(file.name)) throw new Error('CSV·TSV·TXT·XLSX 파일만 가져올 수 있습니다.');
   if (/\.xlsx$/i.test(file.name)) {
     const { default: readXlsxFile } = await import('read-excel-file/browser');
     const sheets = await readXlsxFile(file);
-    return { name: base, sheets: sheets.map((s) => ({ name: s.sheet, rows: s.data as Raw })) };
+    return { name: base, sheets: sheets.map((s) => ({ name: s.sheet, rows: checkTable(s.data as Raw) })) };
   }
   if (/\.xls$/i.test(file.name)) throw new Error('예전 Excel 형식(.xls)은 읽을 수 없습니다. Excel에서 .xlsx 또는 CSV로 저장한 뒤 가져오세요.');
   const text = await file.text();
-  return { name: base, sheets: [{ name: base, rows: parseDelimited(text) }] };
+  if (text.includes('\u0000')) throw new Error('텍스트 표 파일이 아닙니다. CSV로 저장한 파일인지 확인해 주세요.');
+  return { name: base, sheets: [{ name: base, rows: checkTable(parseDelimited(text)) }] };
 }
 
 export function ImportPanel({

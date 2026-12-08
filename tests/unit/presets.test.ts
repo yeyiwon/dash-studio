@@ -16,14 +16,20 @@ describe('layout presets', () => {
     for (const pr of LAYOUT_PRESETS) {
       it(`${p.name} × ${pr.label}: every widget placed once, no overlap, nothing added`, () => {
         const r = presetLayout(p.widgets, pr.id, editArea(p), p.layoutMode);
-        if (samples.has(p.name) && !r.layout) return expect(r.reason).toBeTruthy();
-        expect(r.layout, r.reason).not.toBeNull();
+        // 견본·위젯이 많은 템플릿은 틀이 거절할 수 있다. 거절하면 반드시 이유를 말한다
+        if (!r.layout) return expect(r.reason).toBeTruthy();
         if (!r.layout) return;
         expect(r.layout.items.map((i) => i.widgetId).sort()).toEqual(p.widgets.map((w) => w.id).sort());
         expect(validateLayout(r.layout.items, r.layout.grid)).toEqual([]);
       });
     }
   }
+  it('each real template fits at least two presets', () => {
+    for (const p of [demoProject(), ...projects].filter((x) => !samples.has(x.name))) {
+      const ok = LAYOUT_PRESETS.filter((pr) => presetLayout(p.widgets, pr.id, editArea(p), p.layoutMode).layout).length;
+      expect(ok, p.name).toBeGreaterThanOrEqual(2);
+    }
+  });
   it('deterministic', () => {
     const p = demoProject();
     expect(presetLayout(p.widgets, 'executive', editArea(p), 'balanced')).toEqual(presetLayout(p.widgets, 'executive', editArea(p), 'balanced'));

@@ -5,7 +5,7 @@ import { PNG } from 'pngjs';
 const canvasWidgets = (page: Page) => page.locator('[data-testid=canvas-sheet] [data-widget-id]');
 const w = (page: Page, id: string) => page.locator(`[data-testid=canvas-sheet] [data-widget-id="${id}"]`);
 
-async function open(page: Page, path = '/') {
+async function open(page: Page, path = '/app') {
   await page.goto(path);
   await expect(canvasWidgets(page).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

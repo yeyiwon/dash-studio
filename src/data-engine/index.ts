@@ -104,6 +104,25 @@ export function detectType(values: unknown[]): ColumnType {
 
 // ── 가져오기 ─────────────────────────────────────────────
 /** CSV/TSV 텍스트 → 2차원 배열. 구분자는 자동 감지(붙여넣은 표는 탭) */
+/** 가져오기 한도: 브라우저가 멈추거나 저장 공간이 넘치지 않게 미리 거절한다 */
+export const IMPORT_LIMITS = { bytes: 10 * 1024 * 1024, rows: 50_000, cols: 200, cellChars: 2000 };
+
+/** 파일 크기 검사. 넘으면 이유를 담은 Error */
+export function checkFileSize(size: number) {
+  if (size > IMPORT_LIMITS.bytes) throw new Error(`파일이 ${(size / 1024 / 1024).toFixed(1)}MB로 너무 큽니다. ${IMPORT_LIMITS.bytes / 1024 / 1024}MB 이하로 나누거나 필요한 열만 남겨 주세요.`);
+}
+
+/**
+ * 표 크기·셀 길이 검사. 행·열이 한도를 넘으면 거절하고, 아주 긴 셀은 잘라 낸다.
+ * 셀 값은 언제나 문자열·숫자·날짜 값으로만 다룬다 — 수식(=…)은 실행하지 않고 글자 그대로 둔다.
+ */
+export function checkTable<T>(rows: T[][]): T[][] {
+  if (rows.length > IMPORT_LIMITS.rows + 1) throw new Error(`행이 ${rows.length.toLocaleString()}개로 너무 많습니다. ${IMPORT_LIMITS.rows.toLocaleString()}행 이하로 줄여 주세요. 대시보드에는 요약한 표가 더 잘 맞습니다.`);
+  const cols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+  if (cols > IMPORT_LIMITS.cols) throw new Error(`열이 ${cols}개로 너무 많습니다. ${IMPORT_LIMITS.cols}열 이하만 가져올 수 있습니다.`);
+  return rows.map((r) => r.map((c) => (typeof c === 'string' && c.length > IMPORT_LIMITS.cellChars ? (c.slice(0, IMPORT_LIMITS.cellChars) as T) : c)));
+}
+
 export function parseDelimited(text: string): string[][] {
   const res = Papa.parse<string[]>(text.replace(/^﻿/, ''), { skipEmptyLines: 'greedy', delimiter: text.includes('\t') ? '\t' : '' });
   return res.data.map((r) => r.map((c) => (c ?? '').toString()));

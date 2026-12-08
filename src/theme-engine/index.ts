@@ -194,6 +194,8 @@ export const DESIGN_THEMES: { id: string; label: string; description: string; st
   { id: 'monochrome', label: 'Monochrome Precision', description: '흰 바탕, 괘선과 번호 — 흑백 인쇄에도 또렷', style: { background: 'white', radius: 2, gap: 16, numberStyle: 'bold', collection: 'swiss' } },
   { id: 'editorial', label: 'Editorial Paper', description: '종이 질감, 굵은 숫자 — 공식 보고서', style: { background: 'paper', radius: 6, gap: 18, numberStyle: 'bold', collection: 'swiss' } },
   { id: 'chromatic', label: 'Chromatic Bento', description: '강조색 면과 큰 숫자 — 성과 공유', style: { background: 'paper', radius: 32, gap: 20, numberStyle: 'bold', collection: 'chromatic' } },
+  { id: 'organic', label: 'Soft Organic', description: '모래빛 바탕, 둥근 종이 면 — 개인·학습·웰니스', style: { background: 'sand', radius: 30, gap: 22, numberStyle: 'regular', collection: 'organic' } },
+  { id: 'modern', label: 'Graphic Modernism', description: '원색 블록과 단단한 그림자 — 발표·포스터', style: { background: 'paper', radius: 4, gap: 26, numberStyle: 'bold', collection: 'modern' } },
   { id: 'command', label: 'Command Center', description: '어두운 화면, 선명한 신호색 — 상황판', style: { background: 'night', radius: 20, gap: 18, numberStyle: 'light', collection: 'orbital' } },
 ];
 

@@ -20,17 +20,44 @@ export interface CollectionDef {
   material: Exclude<MaterialId, 'auto'>;
   /** 갤러리에서 이 컬렉션을 소개할 때 쓰는 강조색 */
   accents: ColorKey[];
+  /**
+   * 판매 단위 메타데이터. 지금은 모두 'core'(무료)이며, 향후 디자인 팩으로 분리할 때
+   * pack id만 바꾸면 된다. 실제 사용 권한은 서버가 발급한 권한(entitlement)으로만 판단한다.
+   */
+  pack: 'core' | 'pack-organic' | 'pack-modern';
+  /** 이 컬렉션을 대표하는 위젯 조합 (컬렉션 쇼케이스·미리보기용) */
+  showcase: { type: WidgetInstance['type']; variant: string; color: ColorKey }[];
 }
 
 export const COLLECTIONS: CollectionDef[] = [
-  { id: 'chromatic', label: 'Chromatic Bento', description: '강조색 면 위의 굵은 숫자, 캡슐 막대', material: 'solid', accents: ['lime', 'orange', 'yellow', 'ice', 'pink'] },
-  { id: 'pearl', label: 'Pearl Optical', description: '진주광 표면, 가는 숫자, 빛나는 그라디언트', material: 'pearl', accents: ['ice', 'amethyst', 'teal'] },
-  { id: 'swiss', label: 'Swiss Editorial', description: '번호 붙은 제목, 직각, 강한 숫자, 괘선', material: 'matte', accents: ['coral', 'graphite', 'ice'] },
-  { id: 'orbital', label: 'Orbital Dark', description: '검은 면 위 네온 곡선과 발광', material: 'dark', accents: ['lime', 'ice', 'pink', 'orange'] },
+  {
+    id: 'chromatic', label: 'Chromatic Bento', description: '강조색 면 위의 굵은 숫자, 캡슐 막대', material: 'solid', accents: ['lime', 'orange', 'yellow', 'ice', 'pink'], pack: 'core',
+    showcase: [{ type: 'kpi', variant: 'large', color: 'lime' }, { type: 'bar', variant: 'pill', color: 'orange' }, { type: 'gauge', variant: 'precision', color: 'yellow' }, { type: 'progress', variant: 'steps', color: 'ice' }],
+  },
+  {
+    id: 'pearl', label: 'Pearl Optical', description: '진주광 표면, 가는 숫자, 빛나는 그라디언트', material: 'pearl', accents: ['ice', 'amethyst', 'teal'], pack: 'core',
+    showcase: [{ type: 'kpi', variant: 'sparkline', color: 'ice' }, { type: 'line', variant: 'dual', color: 'ice' }, { type: 'donut', variant: 'ring', color: 'amethyst' }, { type: 'progress', variant: 'liquid', color: 'teal' }],
+  },
+  {
+    id: 'swiss', label: 'Swiss Editorial', description: '번호 붙은 제목, 직각, 강한 숫자, 괘선', material: 'matte', accents: ['coral', 'graphite', 'ice'], pack: 'core',
+    showcase: [{ type: 'kpi', variant: 'stacked', color: 'graphite' }, { type: 'area', variant: 'precision', color: 'graphite' }, { type: 'bar', variant: 'ranking', color: 'coral' }, { type: 'variance', variant: 'table', color: 'graphite' }],
+  },
+  {
+    id: 'orbital', label: 'Orbital Dark', description: '검은 면 위 네온 곡선과 발광', material: 'dark', accents: ['lime', 'ice', 'pink', 'orange'], pack: 'core',
+    showcase: [{ type: 'area', variant: 'luminous', color: 'lime' }, { type: 'donut', variant: 'radial', color: 'lime' }, { type: 'progress', variant: 'orbit', color: 'ice' }, { type: 'kpi', variant: 'delta', color: 'pink' }],
+  },
+  {
+    id: 'organic', label: 'Soft Organic', description: '따뜻한 종이색 면, 아주 둥근 모서리, 흙빛 팔레트', material: 'soft', accents: ['teal', 'orange', 'yellow', 'coral'], pack: 'core',
+    showcase: [{ type: 'kpi', variant: 'target', color: 'teal' }, { type: 'bar', variant: 'dotbar', color: 'orange' }, { type: 'progress', variant: 'waffle', color: 'teal' }, { type: 'treemap', variant: 'blocks', color: 'yellow' }],
+  },
+  {
+    id: 'modern', label: 'Graphic Modernism', description: '굵은 테두리와 단단한 그림자, 원색 블록', material: 'block', accents: ['coral', 'ice', 'yellow', 'graphite'], pack: 'core',
+    showcase: [{ type: 'kpi', variant: 'large', color: 'coral' }, { type: 'waterfall', variant: 'classic', color: 'ice' }, { type: 'bar', variant: 'highlight', color: 'yellow' }, { type: 'status', variant: 'grid', color: 'graphite' }],
+  },
 ];
 
-/** 아직 구현하지 않은 컬렉션 (갤러리에 '준비 중'으로만 보인다) */
-export const PLANNED_COLLECTIONS = ['Soft Organic', 'Graphic Modernism'];
+/** 아직 구현하지 않은 컬렉션 (없음 — 구현된 것만 노출) */
+export const PLANNED_COLLECTIONS: string[] = [];
 
 export const MATERIALS: { id: MaterialId; label: string }[] = [
   { id: 'auto', label: '기본' },
@@ -39,6 +66,8 @@ export const MATERIALS: { id: MaterialId; label: string }[] = [
   { id: 'glass', label: '유리' },
   { id: 'pearl', label: '진주' },
   { id: 'dark', label: '다크' },
+  { id: 'soft', label: '종이' },
+  { id: 'block', label: '블록' },
 ];
 
 export const ACCENTS: { key: ColorKey; label: string }[] = [
@@ -137,6 +166,28 @@ export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDef
       frame: { ...t.frame, titleStyle: 'label', titleSize: 14, titleWeight: 600 },
       chart: { barEnd: 'round', stroke: 2.5, area: 'gradient', grid: 'dashed', glow: true },
     };
+  } else if (collection === 'organic') {
+    t = {
+      ...t,
+      numberWeight: 520,
+      numberTracking: '-0.03em',
+      radius: { widget: r + 14, inner: 18 },
+      frame: { ...t.frame, titleStyle: 'plain', titleSize: 15, titleWeight: 600 },
+      chart: { barEnd: 'capsule', stroke: 3, area: 'flat', grid: 'none', glow: false },
+      // 흙빛 팔레트: 세이지 · 테라코타 · 오커 · 모스 · 더스티 로즈 · 모래
+      categorical: ['#5F8D78', '#C9714A', '#D9A441', '#7C8A4E', '#C48A8E', '#A99A86'],
+    };
+  } else if (collection === 'modern') {
+    t = {
+      ...t,
+      numberWeight: 860,
+      numberTracking: '-0.05em',
+      radius: { widget: Math.min(r, 6), inner: 0 },
+      frame: { ...t.frame, titleStyle: 'label', titleSize: 14, titleWeight: 800 },
+      chart: { barEnd: 'square', stroke: 3, area: 'flat', grid: 'none', glow: false },
+      // 원색: 빨강 · 파랑 · 노랑 · 검정 · 회색
+      categorical: ['#E63A2E', '#1F4FD8', '#F2B705', '#151823', '#8C909C', '#F08A7E'],
+    };
   }
 
   // 2) 재질: 표면 · 글자색 · 강조색 램프
@@ -199,6 +250,24 @@ export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDef
         { categorical: [n, '#8A7CFF', '#41D1C3', '#7D8497', '#FFB15E', '#FF7A7A'], shadow: { widget: '0 1px 0 rgba(255,255,255,0.04) inset, 0 24px 50px -26px rgba(0,0,0,0.7)' } },
       );
     }
+    case 'soft': {
+      // 종이: 강조색을 아주 옅게 섞은 따뜻한 크림 면, 테두리 없이 부드러운 그림자
+      const paper = mix(accent.solid, '#FBF7EF', 0.88);
+      return withColors(
+        { surface: paper, ink: '#2B2620', inkSoft: '#4E463C', muted: '#8C8172', hairline: 'rgba(80, 60, 30, 0.12)', track: 'rgba(80, 60, 30, 0.09)', positive: '#4E8B6A', negative: '#C0573B' },
+        { solid: mix(accent.solid, '#3A2E20', 0.18), soft: rgba(accent.solid, 0.28), ink: mix(accent.solid, '#2B2620', 0.35) },
+        { background: paper, border: 'none', sheen: 'radial-gradient(90% 60% at 0% 0%, rgba(255,255,255,0.55), transparent 60%)', titleColor: '#4E463C' },
+        { shadow: { widget: '0 1px 0 rgba(255,255,255,0.7) inset, 0 16px 34px -24px rgba(90, 60, 20, 0.35)' } },
+      );
+    }
+    case 'block':
+      // 블록: 흰 면 + 굵은 잉크 테두리 + 단단한 오프셋 그림자 (흐림 없음 → 출력과 동일)
+      return withColors(
+        { surface: '#FFFFFF', ink: '#151823', inkSoft: '#2A2E3A', muted: '#6B7080', hairline: 'rgba(21, 24, 35, 0.14)', track: '#EFEFEA' },
+        accent,
+        { background: '#FFFFFF', border: '2.5px solid #151823', sheen: `linear-gradient(${accent.solid}, ${accent.solid}) top left / 100% 8px no-repeat`, titleColor: '#151823' },
+        { shadow: { widget: '6px 6px 0 #151823' } },
+      );
     default: // matte
       return withColors(
         { surface: collection === 'swiss' ? '#FFFFFF' : '#FFFFFF' },

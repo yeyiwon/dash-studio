@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Onboarding } from './Onboarding';
+import type { WidgetType } from '@/shared-types';
 import { motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
@@ -13,6 +15,14 @@ import type { LayoutItem } from '@/shared-types';
 import { LAYOUT_LABEL } from './Toolbar';
 import { FloatingDock, HistoryCapsule } from './Dock';
 import { DRAG_MIME, pushRecent } from './WidgetLibrary';
+
+const QUICK: { type: WidgetType; variant?: string; label: string; icon: string }[] = [
+  { type: 'kpi', label: '핵심 숫자', icon: 'M4 18V6m0 12h16M8 14l3-3 3 2 5-6' },
+  { type: 'bar', variant: 'pill', label: '막대', icon: 'M6 19V11m6 8V5m6 14v-6' },
+  { type: 'area', variant: 'smooth', label: '추이', icon: 'M3 17c3-1 4-7 8-7s5 4 10-3' },
+  { type: 'donut', label: '구성', icon: 'M12 3a9 9 0 1 0 9 9h-9z' },
+  { type: 'checklist', label: '할 일', icon: 'M5 7l2 2 3-4M5 15l2 2 3-4M13 8h6M13 16h6' },
+];
 
 /** 컨테이너 크기에 맞춘 비율. 편집기 레이아웃과 독립적으로 원래 크기를 그린 뒤 축소한다. */
 export function useFitScale(ref: React.RefObject<HTMLElement | null>, w: number, h: number, pad: number | { x: number; y: number }) {
@@ -247,6 +257,7 @@ export function CanvasView() {
 
   return (
     <main className="ds-stage" aria-label="대시보드 캔버스">
+      <Onboarding />
       {overflow.length ? (
         <div className="ds-banner warn" role="alert" data-testid="overflow-banner">
           <b>공간 부족</b>
@@ -301,8 +312,21 @@ export function CanvasView() {
               <DashboardRenderer project={project} view={renderView} mode="edit" onSelect={select} lift={lift} />
               {project.widgets.length === 0 ? (
                 <div className="ds-empty-canvas" data-editor-only="" data-testid="empty-canvas" style={{ transform: `translate(-50%, -50%) scale(${Math.min(inv, 2.6)})` }}>
-                  <b>빈 화면입니다</b>
-                  <span>왼쪽 위젯 목록에서 카드를 눌러 디자인과 크기를 고르거나, + 로 바로 추가하세요. 몇 개를 넣든 자동으로 배치됩니다.</span>
+                  <b>첫 위젯을 골라 보세요</b>
+                  <span>몇 개를 넣든 빈 곳 없이 자동으로 배치됩니다. 나중에 끌어서 바꾸거나 크기를 고정할 수 있습니다.</span>
+                  <div className="quick" role="group" aria-label="빠른 추가">
+                    {QUICK.map((q) => (
+                      <button key={q.type} onClick={() => useProjectStore.getState().addWidget(q.type, { variant: q.variant })} data-testid={`quick-add-${q.type}`}>
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                          <path d={q.icon} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        {q.label}
+                      </button>
+                    ))}
+                  </div>
+                  <a className="tpl" href="/templates">
+                    또는 업무별 템플릿에서 시작 →
+                  </a>
                 </div>
               ) : null}
               <div className="ds-overlay" data-editor-only="">

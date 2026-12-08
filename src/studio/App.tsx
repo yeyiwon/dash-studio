@@ -9,7 +9,7 @@ export function App() {
   useEffect(() => {
     void useWorkspace.getState().boot();
     // 탭을 닫거나 숨길 때 남은 변경을 바로 저장
-    const flush = () => void useWorkspace.getState().flush();
+    const flush = () => useWorkspace.getState().flushSync();
     const onVis = () => document.visibilityState === 'hidden' && flush();
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', onVis);

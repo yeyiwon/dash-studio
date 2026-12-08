@@ -1,10 +1,13 @@
 // Workspace — 어떤 화면(My Studio / 편집기)인지, 지금 프로젝트의 저장 상태, 자동 저장.
 import { create } from 'zustand';
-import type { Project } from '@/shared-types';
+import type { ColorKey, Project, WidgetType } from '@/shared-types';
+import { WIDGET_REGISTRY } from '@/widgets/registry';
+import { ACCENTS, COLLECTIONS } from '@/design-system';
+import { DEFAULT_STYLE, DESIGN_THEMES } from '@/theme-engine';
 import { useProjectStore } from '@/project-store/store';
 import { demoProject } from '@/project-store/demo';
 import { TEMPLATES } from '@/project-store/templates';
-import { cloneProject, getProject, listProjects, saveProject, uid } from './index';
+import { cloneProject, getProject, listProjects, sanitizeProject, saveProject, uid, validateProject } from './index';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -18,9 +21,29 @@ interface WorkspaceState {
   create(p: Project): Promise<void>;
   /** 지금 상태를 즉시 저장 */
   flush(): Promise<void>;
+  /**
+   * 페이지를 떠날 때: 비동기 저장(IndexedDB)이 끝나기 전에 탭이 닫힐 수 있으므로
+   * 아직 저장 안 된 변경을 동기식 저장소(localStorage)에 잠시 적어 둔다. 다음 실행 때 복구한다.
+   */
+  flushSync(): void;
 }
 
 const AUTOSAVE_MS = 450;
+const PENDING = 'ds:pending';
+
+/** 지난번에 저장을 마치지 못한 변경이 있으면 꺼낸다 (한 번 쓰고 지운다) */
+function takePending(id: string): Project | null {
+  try {
+    const raw = localStorage.getItem(PENDING);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { id: string; project: Project };
+    if (v.id !== id) return null;
+    localStorage.removeItem(PENDING);
+    return v.project;
+  } catch {
+    return null;
+  }
+}
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastSaved: Project | null = null;
 let unsub: (() => void) | null = null;
@@ -79,6 +102,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           history.replaceState(null, '', window.location.pathname);
           return get().create({ ...tpl.make(), id: uid('p') });
         }
+        const add = params.get('add');
+        if (add && add in WIDGET_REGISTRY) {
+          // 컬렉션 페이지의 '이 디자인으로 시작': 빈 대시보드에 위젯 하나를 그 디자인으로 넣어 연다
+          history.replaceState(null, '', window.location.pathname);
+          const design = COLLECTIONS.find((c) => c.id === params.get('design'));
+          const blank = TEMPLATES.find((t) => t.id === 'blank')!.make();
+          const p: Project = design
+            ? { ...blank, dashboard: { ...blank.dashboard, style: { ...(DESIGN_THEMES.find((t) => t.style.collection === design.id)?.style ?? blank.dashboard.style ?? DEFAULT_STYLE), collection: design.id } } }
+            : blank;
+          await get().create({ ...p, id: uid('p') });
+          const type = add as WidgetType;
+          const variant = params.get('variant') ?? undefined;
+          const color = params.get('color') as ColorKey | null;
+          const ok = WIDGET_REGISTRY[type].variants.some((v) => v.id === variant);
+          useProjectStore.getState().addWidget(type, { variant: ok ? variant : undefined, style: color && ACCENTS.some((a) => a.key === color) ? { color } : undefined });
+          return;
+        }
         const m = window.location.hash.match(/^#\/p\/(.+)$/);
         if (m && (await get().open(decodeURIComponent(m[1])))) return;
         if (window.location.hash === '#/studio') return get().goStudio();
@@ -89,7 +129,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           last = localStorage.getItem('ds:last');
         } catch {}
         const rec = list.find((r) => r.id === last) ?? list[0];
-        show(rec.project);
+        if (!(await get().open(rec.id))) show(rec.project);
       } catch (e) {
         // 저장소를 쓸 수 없어도 편집은 할 수 있게 하고, 저장되지 않는다는 사실을 알린다
         useProjectStore.getState().openProject({ ...demoProject(), id: uid('p') });
@@ -108,6 +148,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       await get().flush();
       const rec = await getProject(id);
       if (!rec) return false;
+      const pending = takePending(id);
+      if (pending && validateProject(pending) === null) {
+        // 저장 직전에 페이지를 떠난 변경을 되살려 저장한다
+        const saved = await saveProject(sanitizeProject(pending));
+        show(saved.project);
+        return true;
+      }
       show(rec.project);
       return true;
     },
@@ -121,6 +168,17 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         show(p);
         set({ save: { state: 'error', at: null, message: e instanceof Error ? e.message : String(e) } });
       }
+    },
+
+    flushSync() {
+      const p = useProjectStore.getState().project;
+      if (!timer || p === lastSaved || get().screen !== 'editor') return;
+      try {
+        localStorage.setItem(PENDING, JSON.stringify({ id: p.id, at: Date.now(), project: p }));
+      } catch {
+        // 너무 크면(이미지가 많은 프로젝트) 적지 못한다 — 비동기 저장이 끝나기를 기대할 수밖에 없다
+      }
+      void get().flush();
     },
 
     async flush() {

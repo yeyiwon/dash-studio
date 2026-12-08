@@ -140,3 +140,13 @@ interface WidgetDefinition<T> {
 - **디자인 선택**: 인스펙터의 ‘그래프 디자인’에서 같은 위젯·같은 데이터로 모든 Variant를 실제 렌더 미리보기.
 - **편집 도구**: 맥락 도구막대를 한 그룹으로 정리(버튼 36px, 아이콘 18px·선 1.6, 삭제는 구분선 뒤 같은 크기·빨간 아이콘, 실제 폭을 재서 캔버스 경계 안으로 보정, 터치 42px). 뒤로가기는 작은 꺾쇠(36px), 실행 취소/다시 실행은 감기는 화살표로 구분. Capture 하단: 복귀 · 출력 비율/해상도/파일 형식 · 사양/다운로드 세 영역, 좁은 화면에서 두 줄 + 가로 스크롤.
 - SVG gradient id는 렌더마다 고유(useId) — 미리보기와 캔버스가 같은 문서에 있어도 서로 간섭하지 않음.
+
+## Phase 06 — Commercial Beta & Launch Preparation
+
+- 라우트: `/` 랜딩(라이브 Hero), `/app` 편집기, `/templates`, `/collections`, `/pricing`, `/privacy`(초안), `/terms`(초안), `/api/entitlements`.
+- 컬렉션 6종 모두 실제 구현: Soft Organic(재질 `soft`), Graphic Modernism(재질 `block`) 추가. `CollectionDef.pack`·`showcase`로 판매 단위 메타데이터 분리.
+- 템플릿 8종(빈·월간 재무·경영 실적·매출/영업·마케팅·프로젝트·개인·학습): 위젯 구성·컬렉션·레이아웃 틀이 서로 다르다.
+- 권한: `src/entitlements` — 무료 기능만 서버 응답 없이 허용, 그 밖은 서버 발급 권한(`source:'server'`)만 인정. 결제 미연결, 유료 요금제는 'planned'(구매 버튼 없음).
+- 보안: CSP·nosniff·frame-ancestors none 등 헤더, 가져오기 한도(10MB·5만 행·200열·셀 2000자), 형식 제한, 백업 복원 시 이미지 data URL만 허용·템플릿 검증, 새로 고침 직전 변경을 localStorage에 임시 기록 후 복구.
+- 온보딩: 빈 캔버스 빠른 추가, 상단 오른쪽 '시작하기' 진행 버튼(스스로 체크, 강제 팝업 없음).
+- 남은 과제: CSP의 'unsafe-inline' 제거(nonce), 실제 결제·계정, 유료 팩 자원의 서버 전달.

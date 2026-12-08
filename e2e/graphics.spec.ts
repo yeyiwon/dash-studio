@@ -9,7 +9,7 @@ async function boxes(page: Page) {
 const overlaps = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 
 test('그래프 견본: 같은 데이터로 8가지 구조, 겹침 없음, 값 일치, PNG 출력', async ({ page }) => {
-  await page.goto('/?template=chart-designs');
+  await page.goto('/app?template=chart-designs');
   await expect(canvasWidgets(page)).toHaveCount(8);
   await page.waitForTimeout(800);
   const bs = await boxes(page);
@@ -32,7 +32,7 @@ test('그래프 견본: 같은 데이터로 8가지 구조, 겹침 없음, 값 �
 });
 
 test('보고 위젯: 워터폴 누적 · 트리맵 비중 · 콤보 축 · 상태 집계 · 상세 값', async ({ page }) => {
-  await page.goto('/?template=report-designs');
+  await page.goto('/app?template=report-designs');
   await expect(canvasWidgets(page)).toHaveCount(9);
   const wf = page.locator('[data-testid=canvas-sheet] [data-widget-type=waterfall]');
   // 12.8 − 0.96 − 5.4 = 6.44억 → 6.4억, 6.44 − 3.8 + 0.42 = 3.06억 → 3.1억
@@ -56,7 +56,7 @@ test('보고 위젯: 워터폴 누적 · 트리맵 비중 · 콤보 축 · 상�
 });
 
 test('맥락 도구막대: 버튼 크기·세로 중앙 통일, 삭제 같은 크기, 캔버스 경계 안', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await expect(canvasWidgets(page)).toHaveCount(7);
   const sheet = await page.locator('[data-testid=canvas-sheet]').boundingBox();
   for (const id of ['w-1', 'w-3']) {
@@ -83,7 +83,7 @@ test('맥락 도구막대: 버튼 크기·세로 중앙 통일, 삭제 같은 �
 
 test('뒤로가기·실행 취소 구분, 캡처 도구 그룹이 좁은 화면에서도 잘리지 않음', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto('/');
+  await page.goto('/app');
   await expect(canvasWidgets(page)).toHaveCount(7);
   const back = await page.locator('[data-testid=go-studio]').boundingBox();
   expect(Math.round(back!.height)).toBe(36);

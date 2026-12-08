@@ -114,6 +114,21 @@ export function validateProject(p: unknown): string | null {
   return null;
 }
 
+const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+/**
+ * 외부에서 들어온 프로젝트를 정리한다: 이미지·로고는 브라우저에서 만든 data URL만 허용한다
+ * (원격 주소·javascript: 등은 지운다 → 복원한 파일이 외부로 요청을 보내거나 스크립트를 실행하지 못한다).
+ */
+export function sanitizeProject(p: Project): Project {
+  const img = (v: unknown) => (typeof v === 'string' && SAFE_IMAGE.test(v) ? v : '');
+  const rep = p.dashboard.report;
+  return {
+    ...p,
+    dashboard: rep?.logo !== undefined ? { ...p.dashboard, report: { ...rep, logo: img(rep.logo) } } : p.dashboard,
+    widgets: p.widgets.map((w) => (w.type === 'image' && w.data && typeof w.data === 'object' ? ({ ...w, data: { ...w.data, src: img((w.data as { src?: unknown }).src) } } as typeof w) : w)),
+  };
+}
+
 /** 백업 파일(또는 단일 프로젝트 JSON)을 읽는다. 복원은 항상 새 id로 만들어 기존 프로젝트를 덮어쓰지 않는다 */
 export function parseBackup(text: string): { projects: Project[]; templates: { name: string; project: Project }[] } {
   let json: unknown;
@@ -125,11 +140,19 @@ export function parseBackup(text: string): { projects: Project[]; templates: { n
   const o = json as Partial<Backup> & Partial<Project>;
   const projects = o.format === BACKUP_FORMAT ? (o.projects ?? []) : [o as Project];
   const templates = o.format === BACKUP_FORMAT ? (o.templates ?? []) : [];
+  if (!Array.isArray(projects) || !Array.isArray(templates)) throw new Error('백업 파일 형식이 잘못되었습니다.');
   projects.forEach((p, i) => {
     const err = validateProject(p);
     if (err) throw new Error(projects.length > 1 ? `${i + 1}번째 프로젝트: ${err}` : err);
   });
-  return { projects: projects.map((p) => ({ ...structuredClone(p), id: uid('p') })), templates };
+  templates.forEach((t, i) => {
+    const err = !t || typeof t.name !== 'string' ? '이름이 없습니다.' : validateProject(t.project);
+    if (err) throw new Error(`${i + 1}번째 템플릿: ${err}`);
+  });
+  return {
+    projects: projects.map((p) => sanitizeProject({ ...structuredClone(p), id: uid('p') })),
+    templates: templates.map((t) => ({ name: t.name.slice(0, 120), project: sanitizeProject(structuredClone(t.project)) })),
+  };
 }
 
 export function download(name: string, text: string) {

@@ -12,7 +12,7 @@ async function pick(page: Page, id: string) {
 }
 
 async function open(page: Page) {
-  await page.goto('/');
+  await page.goto('/app');
   await expect(canvasWidgets(page)).toHaveCount(7);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -42,7 +42,7 @@ async function exportPng(page: Page, selector = '[data-testid=export-png]') {
 test('위젯 6종 추가·삭제', async ({ page }) => {
   await open(page);
   for (const t of ['kpi', 'area', 'bar', 'donut', 'gauge', 'progress']) {
-    await page.goto('/');
+    await page.goto('/app');
     await page.click(`[data-testid=add-${t}]`);
     await expect(canvasWidgets(page)).toHaveCount(8);
     const added = page.locator(`[data-testid=canvas-sheet] [data-widget-type=${t}]`).last();
@@ -677,7 +677,7 @@ test('갤러리 카드를 캔버스로 끌어다 놓아 추가한다', async ({ 
 });
 
 test('혼합 디자인 · 10개 위젯: 겹침 없음, 화면과 PNG의 색이 일치', async ({ page }) => {
-  await page.goto('/?template=mixed');
+  await page.goto('/app?template=mixed');
   await expect(canvasWidgets(page)).toHaveCount(7);
   for (const t of ['donut', 'gauge', 'checklist']) await page.click(`[data-testid=add-${t}]`);
   await expect(canvasWidgets(page)).toHaveCount(10);

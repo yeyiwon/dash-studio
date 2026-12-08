@@ -56,6 +56,7 @@ export function MyStudio() {
 
   const restore = async (file: File) => {
     await guard(async () => {
+      if (file.size > 200 * 1024 * 1024) throw new Error('백업 파일이 200MB를 넘어 복원할 수 없습니다.');
       const { projects: ps, templates: ts } = parseBackup(await file.text());
       for (const p of ps) await saveProject(p);
       for (const t of ts) await saveTemplate({ ...t.project, id: uid('p') }, t.name);
@@ -75,11 +76,14 @@ export function MyStudio() {
   return (
     <div className="ms" data-testid="my-studio">
       <header className="ms-top">
-        <button className="ms-brand" onClick={() => projects?.[0] && open(projects[0].id)} aria-label="DASH STUDIO">
+        <a className="ms-brand" href="/" aria-label="DASH STUDIO 소개 페이지">
           <LogoMark />
           <b>DASH STUDIO</b>
-        </button>
-        <span className="ms-local">이 브라우저에만 저장 · 외부 전송 없음</span>
+        </a>
+        <span className="ms-local">
+          이 브라우저에만 저장됩니다. 브라우저 데이터를 지우면 함께 사라지니 백업해 두세요.{' '}
+          <a href="/privacy">데이터 처리 안내</a>
+        </span>
         <span className="spacer" />
         <button className="ms-link" onClick={() => fileRef.current?.click()} data-testid="restore-backup">
           백업 불러오기
