@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { CaptureRatioId, Project } from '@/shared-types';
 import { TEMPLATES } from '@/project-store/templates';
 import { COLLECTIONS } from '@/design-system';
@@ -8,7 +8,6 @@ import { presetLayout, LAYOUT_PRESETS, type PresetId } from '@/layout-engine/pre
 import { editArea, resolveView } from '@/canvas';
 import { WIDGET_REGISTRY } from '@/widgets/registry';
 import { MiniWidget, ScaledDashboard, type MiniSeed } from './parts';
-import { PLANS } from '@/entitlements/plans';
 
 export const CORE_TEMPLATES = TEMPLATES.filter((t) => !t.group);
 
@@ -69,11 +68,11 @@ export function LayoutDemo() {
   );
 }
 
-export function UseCases({ limit, group }: { limit?: number; group?: string }) {
-  const src = group ? TEMPLATES.filter((t) => t.group === group) : CORE_TEMPLATES;
+export function UseCases({ limit, group, ids }: { limit?: number; group?: string; ids?: string[] }) {
+  const src = ids ? ids.map((id) => TEMPLATES.find((t) => t.id === id)!) : group ? TEMPLATES.filter((t) => t.group === group) : CORE_TEMPLATES;
   const list = limit ? src.slice(0, limit) : src;
   return (
-    <ul className="ld-cases">
+    <ul className={`ld-cases${ids ? ' three' : ''}`}>
       {list.map((t) => (
         <TemplateCard key={t.id} id={t.id} />
       ))}
@@ -167,32 +166,79 @@ export function CaptureDemo() {
   );
 }
 
-export function Pricing() {
+/** 무료 이용 범위. 결제 기능은 없다 — 출시 예정 가격도 보여 주지 않는다(살 수 없는 것을 파는 것처럼 보이지 않게). */
+export const FREE_NOW = [
+  '위젯 25종, 그래프 디자인 96가지, 디자인 컬렉션 7종, 표면 재질 8가지',
+  '템플릿과 활용 사례 전부',
+  '자동 배치, 끌어서 자리 바꾸기, 크기·위치 고정',
+  '엑셀·CSV 가져오기와 데이터 표 편집',
+  'PNG·JPG·PDF·PowerPoint(PPTX) 출력, 4K·인쇄용 해상도 포함',
+  '출력물 바닥글의 DASH STUDIO 표기 끄기',
+];
+export const FREE_NOTES = [
+  { b: '가입·결제가 없습니다', t: '계정을 만들지 않고 씁니다. 결제 기능은 만들어져 있지 않습니다.' },
+  { b: '베타 서비스입니다', t: '기능과 화면이 바뀔 수 있습니다. 이용 조건이 바뀌면 이 페이지에 먼저 적습니다.' },
+  { b: '저장은 이 브라우저에', t: '프로젝트는 서버가 아니라 쓰는 기기의 브라우저에 저장됩니다. 다른 기기로 옮기려면 백업 파일을 쓰세요.' },
+];
+
+export function FreeScope() {
   return (
-    <div className="ld-price">
-      {PLANS.map((p) => (
-        <section key={p.id} className={`ld-plan ${p.status}`} aria-labelledby={`plan-${p.id}`} data-testid={`plan-${p.id}`}>
-          <h3 id={`plan-${p.id}`}>{p.label}</h3>
-          <p className="amt">
-            <b>{p.priceLabel}</b>
-            {p.cadence ? <span>{p.cadence}</span> : null}
-          </p>
-          <p className="desc">{p.description}</p>
-          <ul>
-            {p.includes.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-          {p.status === 'available' ? (
-            <a className="ld-btn primary" href="/app">
-              무료로 만들기
-            </a>
-          ) : (
-            <p className="soon" data-testid={`plan-${p.id}-soon`}>
-              출시 예정이며 지금은 결제할 수 없습니다
-            </p>
-          )}
-        </section>
+    <div className="ld-free" data-testid="free-scope">
+      <section aria-labelledby="free-now">
+        <h3 id="free-now">지금 무료로 쓰는 것</h3>
+        <ul>
+          {FREE_NOW.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+        <a className="ld-btn primary" href="/app?start">
+          무료로 시작하기
+        </a>
+      </section>
+      <section aria-labelledby="free-notes">
+        <h3 id="free-notes">알아 둘 점</h3>
+        <dl>
+          {FREE_NOTES.map((n) => (
+            <div key={n.b}>
+              <dt>{n.b}</dt>
+              <dd>{n.t}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}
+
+export const FEEDBACK_URL = 'https://github.com/yeyiwon/dash-studio/issues';
+
+const FAQ: { q: string; a: ReactNode }[] = [
+  { q: '정말 무료인가요?', a: '네. 지금 있는 모든 기능을 무료로 씁니다. 결제 기능은 만들어져 있지 않습니다.' },
+  { q: '가입해야 하나요?', a: '아니요. 바로 만들기를 누르면 편집기가 열립니다. 계정이나 로그인이 없습니다.' },
+  { q: '내 데이터는 어디로 가나요?', a: '엑셀·CSV와 이미지는 브라우저 안에서 읽고, 프로젝트는 이 기기의 브라우저 저장소에 둡니다. 서버나 외부 AI로 보내지 않습니다.' },
+  { q: '다른 기기에서 이어서 하려면?', a: '내 프로젝트에서 백업 파일을 내려받아 다른 기기의 내 프로젝트에서 불러옵니다.' },
+  { q: '휴대폰에서도 되나요?', a: '휴대폰에서는 소개 페이지와 템플릿을 둘러보고, 편집기에서 결과물을 미리 보고 이미지로 저장할 수 있습니다. 위젯을 넣고 배치하는 편집은 PC·태블릿처럼 넓은 화면에서 됩니다.' },
+  {
+    q: '오류를 찾았거나 제안이 있어요',
+    a: (
+      <>
+        <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer">
+          GitHub 이슈
+        </a>
+        에 남겨 주세요. 로그인한 GitHub 계정이 필요합니다. 회사 자료나 개인정보는 올리지 마세요.
+      </>
+    ),
+  },
+];
+
+export function Faq() {
+  return (
+    <div className="ld-faq" data-testid="faq">
+      {FAQ.map((f) => (
+        <details key={f.q}>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+        </details>
       ))}
     </div>
   );

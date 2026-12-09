@@ -16,9 +16,9 @@ test('landing: live hero adds/removes real widgets and relayouts', async ({ page
   await expect(page.getByTestId('hero-status')).toContainText('위젯 3개');
   await page.click('[data-testid=hero-chip-rev]');
   await expect(stage).toHaveCount(2);
-  await expect(page.locator('[data-testid=plan-design-pack-soon]')).toBeVisible();
-  // 유료 요금제에는 결제 버튼이 없다
-  await expect(page.locator('[data-testid=plan-studio-pro] a, [data-testid=plan-studio-pro] button')).toHaveCount(0);
+  // 무료 이용 범위만 보이고, 살 수 없는 가격은 보이지 않는다
+  await expect(page.getByTestId('free-scope')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('9,900원');
   expect(errors).toEqual([]);
 });
 
@@ -135,4 +135,42 @@ test('old editor links on / are forwarded to /app', async ({ page }) => {
   await page.goto('/#/studio');
   await expect(page).toHaveURL(/\/app#\/studio/);
   await expect(page.getByTestId('my-studio')).toBeVisible();
+});
+
+test('public experience: showcase opens editor, playground switches graph and design, share meta present', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  // 공유 미리보기·검색 메타데이터
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /opengraph-image/);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+  await expect(page.locator('link[rel=canonical]')).toHaveCount(1);
+  // 놀이터: 그래프 모양과 디자인을 바꿔도 위젯 수는 그대로
+  const stage = page.locator('.ld-stage [data-dashboard-root] [data-widget-id]');
+  await expect(stage).toHaveCount(2);
+  await page.click('[data-testid=hero-graph]');
+  await expect(page.getByTestId('hero-status')).toContainText('그래프로 바꿨습니다');
+  await page.click('[data-testid=hero-look]');
+  await expect(page.getByTestId('hero-look')).toContainText('Corporate');
+  await expect(stage).toHaveCount(2);
+  // FAQ와 피드백 경로
+  await expect(page.getByTestId('faq')).toContainText('GitHub 이슈');
+  // 활용 사례 → 편집기
+  await page.click('[data-testid=tpl-game-log]');
+  await expect(page).toHaveURL(/\/app#\/p\//);
+  await expect(canvasWidgets(page)).toHaveCount(5);
+  await expect(page.locator('[data-testid=overflow-banner]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+  for (const path of ['/robots.txt', '/sitemap.xml', '/opengraph-image.png', '/apple-icon.png', '/icon.svg', '/screens/editor.jpg']) {
+    expect((await request.get(path)).status(), path).toBe(200);
+  }
+});
+
+test('every showcase template fits without overflow', async ({ page }) => {
+  for (const id of ['spending', 'life-year', 'game-log', 'creator', 'habits']) {
+    await page.goto(`/app?template=${id}`);
+    await expect(canvasWidgets(page)).toHaveCount(5);
+    await expect(page.locator('[data-testid=overflow-banner]')).toHaveCount(0);
+  }
 });

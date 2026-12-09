@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Page } from '@/landing/parts';
 
-export const metadata: Metadata = { title: '개인정보 처리방침(초안) — DASH STUDIO', description: '데이터 처리 방식과 개인정보 처리방침 초안' };
+export const metadata: Metadata = { title: '개인정보 처리방침(초안)', alternates: { canonical: '/privacy' }, description: '데이터 처리 방식과 개인정보 처리방침 초안' };
 
 export default function Privacy() {
   return (

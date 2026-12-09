@@ -1,7 +1,7 @@
 'use client';
 // Dashboard Renderer — 편집 화면, Capture Mode, PNG 출력이 모두 이 컴포넌트 하나를 쓴다.
 // 편집 전용 UI(선택 테두리, 핸들)는 여기에 넣지 않는다. 편집기가 별도 오버레이로 그린다.
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { MaterialLayer, OpticsEnv } from '@/design-system/MaterialLayer';
 import { parseBackdrop } from '@/design-system/optics';
 import { DENSITIES } from '@/theme-engine';
@@ -12,6 +12,7 @@ import { cellRect } from '@/layout-engine';
 import { frameFor, type RenderView } from '@/canvas';
 import { resolveTheme, type DashboardTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
+import { MotionEnv } from '@/widgets/shared';
 import { boundWidget } from '@/data-engine';
 
 export type RenderMode = 'edit' | 'workspace' | 'capture' | 'export';
@@ -148,6 +149,21 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
   const frame = frameFor(theme, view.canvas, view.layout);
   const reduce = useReducedMotion();
   const animate = mode === 'edit' && !reduce;
+  // 그래프 모양·디자인이 바뀐 위젯은 새 모습이 부드럽게 떠오른다(자리·크기는 바깥 스프링이 맡는다). DOM 구조는 바꾸지 않는다
+  const nodes = useRef(new Map<string, HTMLDivElement>());
+  const looks = useRef(new Map<string, string>());
+  useEffect(() => {
+    const seen = new Set<string>();
+    for (const w of project.widgets) {
+      const sig = `${w.type}|${w.variant}|${w.style.design ?? ''}|${w.style.material ?? ''}|${w.style.color}`;
+      const prev = looks.current.get(w.id);
+      looks.current.set(w.id, sig);
+      seen.add(w.id);
+      const inner = nodes.current.get(w.id)?.firstElementChild as HTMLElement | null | undefined;
+      if (animate && prev !== undefined && prev !== sig && inner?.animate) inner.animate([{ opacity: 0.15, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+    }
+    for (const id of [...looks.current.keys()]) if (!seen.has(id)) looks.current.delete(id);
+  }, [project.widgets, animate]);
   // 데이터 소스에 연결된 위젯은 여기서 값을 계산한다 → 편집·캡처·PNG가 같은 값을 그린다
   const bound = useMemo(() => project.widgets.map((w) => boundWidget(w, project.dataSources)), [project.widgets, project.dataSources]);
   const byId = new Map(bound.map((w) => [w.id, w]));
@@ -157,6 +173,7 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
   const backdrop = useMemo(() => parseBackdrop(theme.color.background, theme.color.backgroundGlow, view.output.width, view.output.height), [theme.color.background, theme.color.backgroundGlow, view.output.width, view.output.height]);
 
   return (
+    <MotionEnv.Provider value={animate}>
     <div
       data-dashboard-root=""
       data-render-mode={mode}
@@ -200,6 +217,10 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
           return animate ? (
             <motion.div
               key={w.id}
+              ref={(el: HTMLDivElement | null) => {
+                if (el) nodes.current.set(w.id, el);
+                else nodes.current.delete(w.id);
+              }}
               {...common}
               data-lifted={lifted || undefined}
               style={{ ...common.style, zIndex: lifted ? 20 : undefined }}
@@ -252,5 +273,6 @@ export function DashboardRenderer({ project, view, mode, onSelect, lift, page }:
         </span>
       </div>
     </div>
+    </MotionEnv.Provider>
   );
 }

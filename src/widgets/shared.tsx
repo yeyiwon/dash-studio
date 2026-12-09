@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { scaleLinear } from 'd3-scale';
 import type { DashboardTheme } from '@/theme-engine';
 import type { WidgetInstance } from '@/shared-types';
@@ -8,6 +8,37 @@ export interface WidgetRenderProps<W extends WidgetInstance = WidgetInstance> {
   width: number;
   height: number;
   theme: DashboardTheme;
+}
+
+/** 화면에서 편집 중일 때만 true. 출력(PNG·PDF·PPTX)과 '동작 줄이기'에서는 항상 최종 값을 바로 그린다 */
+export const MotionEnv = createContext(false);
+
+/** 숫자가 바뀌면 이전 값에서 새 값으로 짧게 이어 준다 (처음 그릴 때는 바로 최종 값) */
+export function useTweened(value: number, ms = 650): number {
+  const live = useContext(MotionEnv);
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    if (!live || !Number.isFinite(value) || from.current === value) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const a = from.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      const v = a + (value - a) * e;
+      from.current = v;
+      setShown(k >= 1 ? value : v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, live, ms]);
+  return live ? shown : value;
 }
 
 export const PAD = 28;

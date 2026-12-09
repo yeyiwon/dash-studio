@@ -396,6 +396,112 @@ export const TEMPLATES: TemplateDef[] = [
         { background: 'white', radius: 2, gap: 16, numberStyle: 'bold', collection: 'swiss', material: 'matte', density: 'presentation' },
       ),
   },
+  // ── 활용 사례: 업무 밖에서도 같은 위젯으로 만드는 결과물 (모든 숫자는 가상 예시) ──
+  {
+    id: 'spending',
+    label: '개인 소비 기록',
+    group: '활용 사례',
+    description: '이번 달 지출, 카테고리 구성, 일별 소비, 예산 대비',
+    audience: '가계부',
+    make: () =>
+      build(
+        'spending',
+        '12월 소비 기록',
+        { title: '12월 소비 기록', period: '2026년 12월 1–9일', subtitle: '나의 가계부', showDemoBadge: true },
+        [
+          { type: 'kpi', variant: 'large', title: '이번 달 지출', importance: 3, color: 'orange', unit: 'won', data: { kind: 'currency', value: 864_000, previous: 1_012_000, polarity: 'down-good' } },
+          { type: 'gauge', title: '한 달 예산 사용', color: 'orange', data: { percent: 54, caption: '예산 160만 원 중 86.4만 원' } },
+          { type: 'donut', variant: 'ring', title: '어디에 썼나', unit: 'won', color: 'orange', data: { kind: 'currency', segments: [{ label: '식비', value: 312_000 }, { label: '카페', value: 98_000 }, { label: '교통', value: 74_000 }, { label: '쇼핑', value: 226_000 }, { label: '구독', value: 46_000 }, { label: '기타', value: 108_000 }] } },
+          { type: 'bar', title: '요일별 지출', unit: 'won', color: 'orange', data: { kind: 'currency', series: ser([42, 18, 65, 23, 88, 134, 71], ['월', '화', '수', '목', '금', '토', '일'], 1000) } },
+          { type: 'checklist', title: '이번 달 줄이기', color: 'yellow', data: { items: [{ text: '배달 주 2회 이하', done: true }, { text: '안 쓰는 구독 해지', done: true }, { text: '카페는 텀블러로', done: false }] } },
+        ],
+        { background: 'sand', radius: 26, gap: 20, numberStyle: 'bold', collection: 'organic' },
+      ),
+  },
+  {
+    id: 'life-year',
+    label: '연간 라이프 리포트',
+    group: '활용 사례',
+    description: '한 해의 운동, 독서, 여행, 기록한 날 — 연말 회고용',
+    audience: '연말 회고',
+    make: () =>
+      build(
+        'life-year',
+        '2026 라이프 리포트',
+        { title: '나의 2026년', period: '2026.01 – 2026.12', subtitle: '연간 라이프 리포트', showDemoBadge: true },
+        [
+          { type: 'kpi', variant: 'large', title: '달린 거리', importance: 3, color: 'lime', data: { kind: 'count', countSuffix: 'km', value: 612, previous: 438 } },
+          { type: 'progress', variant: 'big', title: '책 24권 읽기', color: 'lime', data: { current: 19, target: 24, unitLabel: '권' } },
+          { type: 'heatmap', title: '기록한 날', color: 'lime', data: { kind: 'count', countSuffix: '회', columns: ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'], rows: [{ label: '운동', values: [8, 10, 12, 14, 15, 13, 9, 11, 16, 17, 14, 6] }, { label: '독서', values: [3, 2, 4, 2, 1, 2, 3, 2, 1, 2, 1, 1] }, { label: '일기', values: [20, 18, 22, 25, 19, 17, 14, 21, 24, 26, 22, 8] }] } },
+          { type: 'bar', variant: 'ranking', title: '많이 간 도시', color: 'lime', data: { kind: 'count', countSuffix: '일', series: [{ label: '부산', value: 9 }, { label: '제주', value: 7 }, { label: '도쿄', value: 5 }, { label: '강릉', value: 3 }] } },
+          { type: 'text', variant: 'headline', title: '올해의 한 줄', color: 'lime', data: { text: '조금 느려도, 매주 나갔다.', note: '2026년을 돌아보며' } },
+        ],
+        { background: 'night', radius: 24, gap: 20, numberStyle: 'light', collection: 'orbital' },
+      ),
+  },
+  {
+    id: 'game-log',
+    label: '게임 플레이 기록',
+    group: '활용 사례',
+    description: '시즌 티어, 승률, 캐릭터별 판수, 주간 플레이 시간',
+    audience: '게임 기록',
+    make: () =>
+      build(
+        'game-log',
+        '시즌 플레이 기록',
+        { title: '시즌 3 플레이 기록', period: '2026.10.01 – 12.09', subtitle: '랭크 게임', showDemoBadge: true },
+        [
+          { type: 'kpi', variant: 'large', title: '승률', importance: 3, color: 'pink', data: { kind: 'percent', value: 56.4, previous: 51.2 } },
+          { type: 'progress', variant: 'steps', title: '다음 티어까지', color: 'pink', data: { current: 72, target: 100, unitLabel: '점' } },
+          { type: 'bar', variant: 'ranking', title: '캐릭터별 판수', color: 'ice', data: { kind: 'count', countSuffix: '판', series: [{ label: '아리아', value: 84 }, { label: '카이', value: 61 }, { label: '루나', value: 37 }, { label: '진', value: 22 }] } },
+          { type: 'area', title: '주간 플레이 시간', color: 'pink', data: { kind: 'count', countSuffix: '시간', series: ser([6, 9, 7, 12, 10, 8, 11, 9, 13, 7], ['1주', '2주', '3주', '4주', '5주', '6주', '7주', '8주', '9주', '10주']) } },
+          { type: 'donut', title: '경기 결과', color: 'pink', data: { kind: 'count', countSuffix: '판', segments: [{ label: '승', value: 115 }, { label: '패', value: 89 }] } },
+        ],
+        { background: 'night', radius: 22, gap: 18, numberStyle: 'semibold', collection: 'orbital' },
+      ),
+  },
+  {
+    id: 'creator',
+    label: '크리에이터 성과',
+    group: '활용 사례',
+    description: '구독자, 조회수 추이, 콘텐츠별 반응, 다음 업로드 일정',
+    audience: '크리에이터',
+    make: () =>
+      build(
+        'creator',
+        '채널 월간 성과',
+        { title: '11월 채널 성과', period: '2026년 11월', subtitle: '영상 · 쇼츠', showDemoBadge: true },
+        [
+          { type: 'kpi', variant: 'sparkline', title: '구독자', importance: 3, color: 'coral', data: { kind: 'count', countSuffix: '명', value: 18_420, previous: 16_980, series: ser([12.1, 13.4, 14.2, 15.6, 16.98, 18.42], months6, 1000) } },
+          { type: 'kpi', variant: 'delta', title: '평균 시청 시간', color: 'ice', data: { kind: 'count', countSuffix: '초', value: 214, previous: 188 } },
+          { type: 'area', variant: 'smooth', title: '일별 조회수', importance: 3, color: 'coral', data: { kind: 'count', countSuffix: '회', series: ser([3.1, 2.8, 4.6, 9.8, 7.2, 5.4, 4.9, 6.1, 12.4, 8.8, 6.3, 5.7], ['1일', '3일', '6일', '8일', '11일', '13일', '16일', '18일', '21일', '23일', '26일', '28일'], 1000) } },
+          { type: 'bar', variant: 'ranking', title: '반응 좋은 콘텐츠', color: 'coral', data: { kind: 'count', countSuffix: '회', series: [{ label: '책상 정리 루틴', value: 48_200 }, { label: '겨울 셋업 투어', value: 31_500 }, { label: '키보드 비교', value: 22_900 }, { label: '하루 브이로그', value: 15_100 }] } },
+          { type: 'calendar', title: '12월 업로드', color: 'coral', data: { year: 2026, month: 12, events: [{ label: '쇼츠', value: 3 }, { label: '본편', value: 7 }, { label: '쇼츠', value: 12 }, { label: '본편', value: 18 }, { label: '연말 결산', value: 28 }] } },
+        ],
+        { background: 'white', radius: 4, gap: 18, numberStyle: 'bold', collection: 'swiss' },
+      ),
+  },
+  {
+    id: 'habits',
+    label: '목표와 습관 기록',
+    group: '활용 사례',
+    description: '이번 달 습관 달성, 연간 목표 진척, 할 일, 다짐',
+    audience: '자기 관리',
+    make: () =>
+      build(
+        'habits',
+        '목표와 습관',
+        { title: '12월 목표와 습관', period: '2026년 12월', subtitle: '나의 기록', showDemoBadge: true },
+        [
+          { type: 'progress', variant: 'big', title: '연간 목표', importance: 3, color: 'teal', data: { current: 83, target: 100, unitLabel: '%' } },
+          { type: 'heatmap', variant: 'dots', title: '습관 체크', color: 'teal', data: { kind: 'count', countSuffix: '회', columns: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], rows: [{ label: '물 2L', values: [1, 1, 1, 0, 1, 1, 1, 1, 0] }, { label: '스트레칭', values: [1, 0, 1, 1, 1, 0, 1, 1, 1] }, { label: '영어 20분', values: [1, 1, 0, 1, 0, 1, 1, 0, 1] }, { label: '11시 취침', values: [0, 1, 1, 1, 0, 0, 1, 1, 1] }] } },
+          { type: 'kpi', title: '연속 기록', color: 'teal', data: { kind: 'count', countSuffix: '일', value: 26, previous: 19 } },
+          { type: 'checklist', title: '이번 주 할 일', color: 'teal', data: { items: [{ text: '헬스 3회', done: true }, { text: '책 50쪽', done: true }, { text: '자격증 모의고사', done: false }, { text: '방 정리', done: false }] } },
+          { type: 'text', variant: 'quote', title: '이번 달 다짐', color: 'yellow', data: { text: '완벽하게 말고, 매일 조금씩.', note: '12월의 나에게' } },
+        ],
+        { background: 'paper', radius: 30, gap: 22, numberStyle: 'regular', collection: 'organic' },
+      ),
+  },
   {
     id: 'mixed',
     label: '컬렉션 혼합',

@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { Page } from './parts';
 import { LiveStage } from './LiveStage';
-import { CaptureDemo, CollectionStrip, LayoutDemo, Pricing, Showcase, UseCases } from './sections';
+import { CaptureDemo, CollectionStrip, Faq, FreeScope, LayoutDemo, Showcase, UseCases } from './sections';
 
 const FLOW = [
   { t: '시작 방법 고르기', d: '템플릿, 엑셀 데이터, 빈 화면 중 하나로 시작합니다. 가입은 필요 없습니다.' },
@@ -12,6 +12,9 @@ const FLOW = [
   { t: '디자인 바꾸기', d: '위젯마다 그래프 모양, 컬렉션, 표면 재질을 따로 고릅니다.' },
   { t: '저장하고 출력', d: '자동 저장되고 PNG·JPG·PDF·PPTX로 내보냅니다. 지난달 보고서를 복제해 데이터만 바꿔도 됩니다.' },
 ];
+
+/** 활용 사례 쇼케이스: 업무 1 + 개인 5 */
+const SHOWCASE = ['finance', 'spending', 'life-year', 'game-log', 'creator', 'habits'];
 
 export function Landing() {
   // 편집기가 '/'에 있던 시절의 주소(#/p/…, #/studio, ?template=, ?add=)는 편집기로 보낸다 — 기존 링크·북마크 보존
@@ -36,7 +39,8 @@ export function Landing() {
               템플릿 둘러보기
             </a>
           </div>
-          <p className="ld-note">가입 없이 브라우저에서 바로 씁니다. 파일과 데이터는 서버로 보내지 않습니다.</p>
+          <p className="ld-note">가입 없이 무료로, 브라우저에서 바로 씁니다. 파일과 데이터는 서버로 보내지 않습니다.</p>
+          <p className="ld-note ld-only-narrow">편집은 PC·태블릿 화면에 맞춰져 있습니다. 휴대폰에서는 템플릿 미리보기와 이미지 저장까지 됩니다.</p>
         </div>
         <LiveStage />
       </section>
@@ -54,6 +58,10 @@ export function Landing() {
             </li>
           ))}
         </ol>
+        <figure className="ld-shot">
+          <img src="/screens/editor.jpg" width={1600} height={960} loading="lazy" decoding="async" alt="DASH STUDIO 편집기 화면: 왼쪽 위젯 갤러리, 가운데 재무 보고 대시보드, 오른쪽 위젯 속성" />
+          <figcaption>실제 편집기 화면입니다. 왼쪽에서 위젯을 고르고, 가운데에서 배치하고, 오른쪽에서 데이터와 디자인을 고칩니다.</figcaption>
+        </figure>
       </section>
 
       <section className="ld-sec" aria-labelledby="show-title">
@@ -74,10 +82,13 @@ export function Landing() {
 
       <section className="ld-sec" aria-labelledby="case-title">
         <div className="ld-head">
-          <h2 id="case-title">업무별 템플릿</h2>
-          <p>재무 보고는 숫자와 예산 대비가 먼저, 프로젝트 점검은 진척과 위험이 먼저입니다. 템플릿을 고르면 내 프로젝트로 복사되어 바로 고칠 수 있습니다.</p>
+          <h2 id="case-title">이렇게 쓸 수 있어요</h2>
+          <p>회사 보고서부터 가계부, 연말 회고, 게임 기록, 채널 성과, 습관 기록까지 같은 위젯으로 만든 결과물입니다. 숫자는 모두 가상 예시이고, 누르면 내 프로젝트로 복사되어 편집기에서 열립니다.</p>
         </div>
-        <UseCases />
+        <UseCases ids={SHOWCASE} />
+        <p className="ld-more">
+          <a href="/templates">템플릿 전체 보기</a>
+        </p>
       </section>
 
       <section className="ld-sec" aria-labelledby="col-title">
@@ -98,10 +109,10 @@ export function Landing() {
 
       <section className="ld-sec" aria-labelledby="price-title" id="pricing">
         <div className="ld-head">
-          <h2 id="price-title">요금</h2>
-          <p>유료 요금제는 출시를 준비하고 있으며 아직 결제를 받지 않습니다. 아래 가격은 출시 전에 바뀔 수 있습니다.</p>
+          <h2 id="price-title">무료 이용</h2>
+          <p>가입도 결제도 없이 모든 기능을 씁니다. 지금은 베타 서비스입니다.</p>
         </div>
-        <Pricing />
+        <FreeScope />
       </section>
 
       <section className="ld-sec ld-trust" aria-labelledby="trust-title">
@@ -121,6 +132,11 @@ export function Landing() {
           </li>
         </ul>
         <a href="/privacy">데이터를 어떻게 처리하는지 자세히 보기</a>
+      </section>
+
+      <section className="ld-sec" aria-labelledby="faq-title">
+        <h2 id="faq-title">자주 묻는 질문</h2>
+        <Faq />
       </section>
 
       <section className="ld-final" aria-labelledby="final-title">

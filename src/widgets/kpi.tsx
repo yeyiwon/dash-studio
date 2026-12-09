@@ -4,7 +4,7 @@ import { scaleLinear } from 'd3-scale';
 import type { WidgetInstance } from '@/shared-types';
 import { BASIS_LABEL, deltaOf, fmtDelta, formatFull, formatShort, formatValue, judge } from './format';
 import { KpiIconCard, KpiRing } from './enterprise';
-import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, type WidgetRenderProps } from './shared';
+import { barRadius, PAD, TITLE_H, WidgetFrame, densityOf, tabular, useTweened, type WidgetRenderProps } from './shared';
 
 /**
  * KPI — 크기에 따라 정보가 달라진다.
@@ -22,7 +22,9 @@ function KpiBase({ widget, width, height, theme }: WidgetRenderProps<WidgetInsta
   const d = widget.data;
   const ramp = theme.palette[widget.style.color];
   const unit = widget.style.currencyUnit;
-  const f = formatValue(d.value, d.kind, unit, d.countSuffix);
+  // 큰 숫자는 바뀔 때 이전 값에서 이어서 올라가거나 내려간다(편집 화면에서만)
+  const shownValue = useTweened(d.value);
+  const f = formatValue(shownValue, d.kind, unit, d.countSuffix);
   // 퍼센트 지표는 %p, 나머지는 증감률. 이전 값이 없거나 0이면 표시하지 않는다(임의로 만들지 않음)
   const dl = deltaOf(d.value, d.previous, d.kind);
   const change = dl ? dl.amount : null;

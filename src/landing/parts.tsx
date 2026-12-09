@@ -111,7 +111,7 @@ export function Mark({ size = 22 }: { size?: number }) {
 const NAV = [
   { href: '/templates', label: '템플릿' },
   { href: '/collections', label: '디자인 컬렉션' },
-  { href: '/pricing', label: '요금' },
+  { href: '/pricing', label: '무료 이용' },
   { href: '/privacy', label: '데이터 처리' },
 ];
 
@@ -148,7 +148,10 @@ export function SiteFooter() {
         <a href="/app">편집기</a>
         <a href="/templates">템플릿</a>
         <a href="/collections">디자인 컬렉션</a>
-        <a href="/pricing">요금</a>
+        <a href="/pricing">무료 이용 안내</a>
+        <a href="https://github.com/yeyiwon/dash-studio/issues" target="_blank" rel="noopener noreferrer">
+          문의·피드백 (GitHub)
+        </a>
         <a href="/privacy">개인정보 처리방침(초안)</a>
         <a href="/terms">이용약관(초안)</a>
       </nav>

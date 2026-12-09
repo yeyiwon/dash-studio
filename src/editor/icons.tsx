@@ -53,14 +53,17 @@ export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
 export const IconPalette = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="2.5" y="2.5" width="4.5" height="6" rx="1" /><rect x="9" y="2.5" width="4.5" height="3.5" rx="1" /><rect x="9" y="8" width="4.5" height="5.5" rx="1" /><rect x="2.5" y="10.5" width="4.5" height="3" rx="1" /></svg>
 );
+/** 앱 아이콘과 같은 마크(파비콘·공유 이미지·소개 페이지와 동일): 네 칸 중 한 칸이 커진 위젯 격자 */
 export function LogoMark({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 22 22" aria-label="DASH STUDIO">
-      <rect x="1" y="1" width="20" height="20" rx="6" fill="#161923" />
-      <rect x="5" y="11" width="2.6" height="6" rx="1.3" fill="#9fc3f7" />
-      <rect x="9.2" y="7.5" width="2.6" height="9.5" rx="1.3" fill="#cfd8ee" />
-      <circle cx="15.2" cy="8.2" r="2.6" fill="#b6a6f4" />
-      <rect x="13.9" y="12.5" width="2.6" height="4.5" rx="1.3" fill="#9fc3f7" />
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-label="DASH STUDIO">
+      <rect width="32" height="32" rx="8" fill="#191C24" />
+      <g transform="translate(4 4)" fill="#fff">
+        <rect x="2" y="2" width="12" height="12" rx="3.5" />
+        <rect x="16" y="2" width="6" height="6" rx="2" opacity="0.55" />
+        <rect x="16" y="10" width="6" height="12" rx="2" opacity="0.8" />
+        <rect x="2" y="16" width="12" height="6" rx="2" opacity="0.4" />
+      </g>
     </svg>
   );
 }

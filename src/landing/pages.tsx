@@ -3,7 +3,7 @@ import { COLLECTIONS } from '@/design-system';
 import { PREVIEW_BG } from '@/editor/WidgetLibrary';
 import { WIDGET_REGISTRY } from '@/widgets/registry';
 import { MiniWidget, Page } from './parts';
-import { Pricing, UseCases } from './sections';
+import { Faq, FreeScope, UseCases } from './sections';
 
 export function TemplatesPage() {
   return (
@@ -14,6 +14,13 @@ export function TemplatesPage() {
       </div>
       <section className="ld-sec" aria-label="템플릿 목록">
         <UseCases />
+      </section>
+      <section className="ld-sec" aria-labelledby="life-title">
+        <div className="ld-head">
+          <h2 id="life-title">활용 사례</h2>
+          <p>업무 보고에 쓰는 위젯 그대로 가계부, 연말 회고, 게임 기록, 채널 성과, 습관 기록을 만들 수 있습니다. 숫자는 모두 가상 예시입니다.</p>
+        </div>
+        <UseCases group="활용 사례" />
       </section>
       <section className="ld-sec" aria-labelledby="biz-title">
         <div className="ld-head">
@@ -70,11 +77,15 @@ export function PricingPage() {
   return (
     <Page current="/pricing">
       <div className="ld-pagehead">
-        <h1>요금</h1>
-        <p>베타 기간에는 모든 기능을 무료로 씁니다. 유료 요금제는 출시를 준비 중이며 아직 결제를 받지 않습니다. 가격은 출시 전 바뀔 수 있는 예정 가격입니다.</p>
+        <h1>무료 이용 안내</h1>
+        <p>DASH STUDIO의 모든 기능은 가입 없이 무료입니다. 결제 기능은 없으며, 유료 요금제도 판매하지 않습니다.</p>
       </div>
-      <section className="ld-sec" aria-label="요금제">
-        <Pricing />
+      <section className="ld-sec" aria-label="무료 이용 범위">
+        <FreeScope />
+      </section>
+      <section className="ld-sec" aria-labelledby="faq-title">
+        <h2 id="faq-title">자주 묻는 질문</h2>
+        <Faq />
       </section>
     </Page>
   );

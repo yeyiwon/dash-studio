@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { build, type Seed } from '@/project-store/templates';
+import type { CollectionId, DashboardStyle } from '@/shared-types';
 import { ScaledDashboard } from './parts';
 
 type Piece = Seed & { key: string; chip: string };
@@ -29,12 +30,29 @@ const NEXT: Record<string, Partial<Seed>> = {
   orders: { data: { kind: 'count', countSuffix: '건', series: [58, 51, 66, 73, 81, 92].map((v, i) => ({ label: `${i + 2}주`, value: v })) } },
 };
 
-function projectOf(keys: string[], next = false) {
+/** '그래프 바꾸기': 매출 추이 위젯의 그래프 모양을 차례로 바꾼다 (실제 위젯 디자인) */
+const TREND_LOOKS = [
+  { variant: 'smooth', label: '부드러운 곡선' },
+  { variant: 'dotline', label: '점과 선' },
+  { variant: 'precision', label: '정밀 선' },
+  { variant: 'linear', label: '직선 · 포인트' },
+];
+/** '디자인 바꾸기': 같은 위젯·데이터에 디자인 컬렉션만 바꾼다 */
+const LOOKS: { id: string; label: string; collection?: CollectionId; style: DashboardStyle }[] = [
+  { id: 'mix', label: '섞어서', style: { background: 'aurora', radius: 28, gap: 22, numberStyle: 'semibold', collection: 'pearl' } },
+  { id: 'corporate', label: 'Corporate', collection: 'corporate', style: { background: 'mist', radius: 14, gap: 18, numberStyle: 'semibold', collection: 'corporate' } },
+  { id: 'chromatic', label: 'Chromatic', collection: 'chromatic', style: { background: 'paper', radius: 30, gap: 18, numberStyle: 'bold', collection: 'chromatic' } },
+  { id: 'swiss', label: 'Swiss', collection: 'swiss', style: { background: 'white', radius: 2, gap: 16, numberStyle: 'bold', collection: 'swiss' } },
+  { id: 'orbital', label: 'Orbital', collection: 'orbital', style: { background: 'night', radius: 24, gap: 20, numberStyle: 'light', collection: 'orbital' } },
+];
+
+function projectOf(keys: string[], next = false, trend = 0, look = 0) {
+  const L = LOOKS[look];
   const seeds = keys.map((k) => {
     const p = PIECES.find((x) => x.key === k)!;
-    return { ...p, ...(next ? NEXT[k] : null), id: p.key } as Piece;
+    return { ...p, ...(next ? NEXT[k] : null), ...(k === 'trend' ? { variant: TREND_LOOKS[trend].variant } : null), ...(L.collection ? { design: L.collection, material: undefined } : null), id: p.key } as Piece;
   });
-  return build('hero', '이번 달 한눈에', { title: '이번 달 한눈에', period: '2026년 12월', subtitle: '', showDemoBadge: false }, seeds, { background: 'aurora', radius: 28, gap: 22, numberStyle: 'semibold', collection: 'pearl' });
+  return build('hero', '이번 달 한눈에', { title: '이번 달 한눈에', period: '2026년 12월', subtitle: '', showDemoBadge: false }, seeds, L.style);
 }
 
 export function LiveStage() {
@@ -43,9 +61,11 @@ export function LiveStage() {
   const [msg, setMsg] = useState<string>('');
   const [next, setNext] = useState(false);
   const [seen, setSeen] = useState(false);
+  const [trend, setTrend] = useState(0);
+  const [look, setLook] = useState(0);
   const auto = useRef(true);
   const stageRef = useRef<HTMLDivElement>(null);
-  const project = useMemo(() => projectOf(keys, next), [keys, next]);
+  const project = useMemo(() => projectOf(keys, next, trend, look), [keys, next, trend, look]);
   // 화면에 보일 때 시연을 시작한다 — 스크롤해 내려온 사람도 처음부터 본다
   useEffect(() => {
     const el = stageRef.current;
@@ -57,7 +77,7 @@ export function LiveStage() {
 
   const tryAdd = (k: string) => {
     const nk = [...keys, k];
-    const p = projectOf(nk, next);
+    const p = projectOf(nk, next, trend, look);
     if (p.layout.overflow.length) {
       setMsg('이 화면에는 더 넣을 자리가 없습니다. 편집기에서는 위젯 크기를 줄이거나 캔버스를 키울 수 있어요.');
       return false;
@@ -111,6 +131,38 @@ export function LiveStage() {
             </button>
           );
         })}
+      </div>
+      <div className="ld-stage-ctrl act" role="group" aria-label="같은 위젯을 다르게 보기">
+        <span className="lbl">바꿔 보기</span>
+        <button
+          className="data"
+          data-testid="hero-graph"
+          disabled={!keys.includes('trend')}
+          onClick={() =>
+            user(() => {
+              const n = (trend + 1) % TREND_LOOKS.length;
+              setTrend(n);
+              setMsg(`매출 추이를 '${TREND_LOOKS[n].label}' 그래프로 바꿨습니다. 데이터와 자리는 그대로입니다.`);
+            })
+          }
+        >
+          <i aria-hidden="true">◐</i>
+          그래프 바꾸기
+        </button>
+        <button
+          className="data"
+          data-testid="hero-look"
+          onClick={() =>
+            user(() => {
+              const n = (look + 1) % LOOKS.length;
+              setLook(n);
+              setMsg(n === 0 ? '위젯마다 다른 디자인을 섞은 화면으로 돌아왔습니다.' : `모든 위젯을 ${LOOKS[n].label} 디자인으로 바꿨습니다. 같은 위젯, 같은 데이터입니다.`);
+            })
+          }
+        >
+          <i aria-hidden="true">◇</i>
+          디자인: {LOOKS[look].label}
+        </button>
         <button
           className="data"
           aria-pressed={next}
