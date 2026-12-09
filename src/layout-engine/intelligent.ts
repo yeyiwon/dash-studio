@@ -9,7 +9,7 @@
 // 일반 사용자에게는 점수·가중치를 보여 주지 않는다. 결과만 보여 준다.
 import type { LayoutItem, LayoutMode, LayoutResult, WidgetInstance } from '@/shared-types';
 import { LAYOUT_META } from '@/widgets/meta';
-import { autoOrder, bandLayout, computeLayout, gridFor, insertionIndex, insertOptions, type EditContext, type LayoutArea, type LayoutOptions } from './index';
+import { autoOrder, bandLayout, computeLayout, gridFor, insertionIndex, insertOptions, removeLocal, type EditContext, type LayoutArea, type LayoutOptions } from './index';
 import { presetLayout } from './presets';
 import { evaluate, readingOrder, type Intent, type Quality } from './quality';
 import { semanticOf, semanticOrder } from './semantics';
@@ -344,4 +344,22 @@ export function layoutDistance(a: LayoutResult, b: LayoutResult): number {
     s += 1 - inter / (p.w * p.h + q.w * q.h - inter);
   }
   return c ? s / c : 0;
+}
+
+/**
+ * 드래그로 옮기기: 끌고 있는 위젯을 잠시 빼고(빈자리는 이웃이 메움) 원하는 위치 의도로 다시 넣는다.
+ * 교환만 되던 드래그를 '앞·뒤에 끼워 넣기 · 캔버스 가장자리로 옮기기'까지 넓힌다. 고정 위젯은 움직이지 않는다.
+ * 넣을 자리가 없으면 null — 위젯을 숨기거나 줄이지 않는다.
+ */
+export function moveWithIntent(c: EditContext, id: string, intent: Intent): Placement | null {
+  const w = c.widgets.find((x) => x.id === id);
+  if (!w || w.placement?.pin) return null;
+  const restWidgets = c.widgets.filter((x) => x.id !== id);
+  let restLayout = removeLocal(c, id);
+  if (!restLayout) restLayout = computeLayout(restWidgets, c.mode, c.area, { prev: c.layout, keepSizes: true });
+  if (restLayout.overflow.length) return null;
+  // 직접 고른 크기(span)는 새 자리에 맞게 다시 고르도록 풀어 준다 — 크기 고정을 켠 위젯은 그대로
+  const moving = w.placement?.span && !w.placement.lockSize ? { ...w, placement: { ...w.placement, span: null } } : w;
+  const r = placeWithIntent({ widgets: restWidgets, layout: restLayout, mode: c.mode, area: c.area }, moving as WidgetInstance, intent);
+  return r && !r.layout.overflow.length ? r : null;
 }

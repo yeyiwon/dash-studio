@@ -8,12 +8,14 @@ import { PlaceZones } from './PlaceZones';
 import { useProjectStore } from '@/project-store/store';
 import { DashboardRenderer } from '@/dashboard-renderer/DashboardRenderer';
 import { cellRect, swapLocal, type GridFrame } from '@/layout-engine';
+import { moveWithIntent } from '@/layout-engine/intelligent';
+import type { Intent } from '@/layout-engine/quality';
 import { editArea } from '@/canvas';
 import { frameFor, resolveView } from '@/canvas';
 import { resolveTheme } from '@/theme-engine';
 import { getDefinition } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
-import type { LayoutItem } from '@/shared-types';
+import type { LayoutItem, LayoutResult } from '@/shared-types';
 import { LAYOUT_LABEL } from './Toolbar';
 import { ADD_PANEL_W, AddPanel, FloatingDock, HistoryCapsule } from './Dock';
 import { DRAG_MIME, pushRecent } from './WidgetLibrary';
@@ -189,6 +191,66 @@ export function CanvasView() {
       return p.x >= r.left && p.x <= r.left + r.width && p.y >= r.top && p.y <= r.top + r.height;
     });
 
+  // ── 드래그로 놓을 때의 규칙 ──
+  //  위젯 가운데 → 자리 교환(크기가 안 맞으면 그 위젯 옆으로 끼워 넣기)
+  //  위젯 가장자리 → 그 위젯 앞(왼쪽·위) 또는 뒤(오른쪽·아래)에 끼워 넣기
+  //  캔버스 가장자리 빈 곳 → 맨 위·아래·왼쪽·오른쪽으로
+  // 결과는 놓기 전에 미리 보여 주고, 같은 자리 판단은 한 번만 계산한다
+  type Plan = { kind: 'swap'; target: string; layout: LayoutResult } | { kind: 'move'; intent: Intent; label: string; layout: LayoutResult; at: LayoutItem } | { kind: 'none'; target: string | null };
+  const planCache = useRef<{ layout: unknown; map: Map<string, Plan> }>({ layout: null, map: new Map() });
+  const planDrop = (id: string, p: { x: number; y: number }): Plan => {
+    if (planCache.current.layout !== project) planCache.current = { layout: project, map: new Map() };
+    const target = hitTest(p, id);
+    let intent: Intent | null = null;
+    let label = '';
+    let tryKey = '';
+    if (target) {
+      const r = rectOf(target);
+      const fx = (p.x - r.left) / r.width;
+      const fy = (p.y - r.top) / r.height;
+      const center = fx > 0.25 && fx < 0.75 && fy > 0.25 && fy < 0.75;
+      if (center) {
+        tryKey = `swap:${target.widgetId}`;
+        const hit = planCache.current.map.get(tryKey);
+        if (hit) return hit;
+        const sw = swapLocal(ctxOf(), id, target.widgetId);
+        if (sw) {
+          const plan: Plan = { kind: 'swap', target: target.widgetId, layout: sw };
+          planCache.current.map.set(tryKey, plan);
+          return plan;
+        }
+        // 고정된 위젯 위(가운데)에는 놓지 않는다 — 가장자리에 놓으면 그 옆에 끼워 넣는다
+        if (project.widgets.find((w) => w.id === target.widgetId)?.placement?.pin) return { kind: 'none', target: target.widgetId };
+        intent = { kind: 'near', target: target.widgetId };
+        label = '옆에 넣기';
+      } else {
+        const before = Math.min(fx, fy) < Math.min(1 - fx, 1 - fy);
+        intent = { kind: before ? 'before' : 'after', target: target.widgetId };
+        label = before ? '앞에 넣기' : '뒤에 넣기';
+      }
+    } else {
+      const ex = frame.width * 0.12;
+      const ey = frame.height * 0.12;
+      // 캔버스 안쪽(가장자리 띠)에서만 — 캔버스 밖에 놓으면 원래 자리로 돌아간다
+      const pad = 24;
+      const inside = p.x >= frame.x - pad && p.x <= frame.x + frame.width + pad && p.y >= frame.y - pad && p.y <= frame.y + frame.height + pad;
+      const edge = !inside ? null : p.y < frame.y + ey ? 'top' : p.y > frame.y + frame.height - ey ? 'bottom' : p.x < frame.x + ex ? 'left' : p.x > frame.x + frame.width - ex ? 'right' : null;
+      if (edge) {
+        intent = { kind: edge };
+        label = { top: '맨 위로', bottom: '맨 아래로', left: '왼쪽 끝으로', right: '오른쪽 끝으로' }[edge];
+      }
+    }
+    if (!intent) return { kind: 'none', target: target?.widgetId ?? null };
+    const key = `${intent.kind}:${'target' in intent ? intent.target : ''}`;
+    const hit = planCache.current.map.get(key);
+    if (hit) return hit;
+    const r = moveWithIntent(ctxOf(), id, intent);
+    const at = r?.layout.items.find((i) => i.widgetId === id);
+    const plan: Plan = r && at ? { kind: 'move', intent, label, layout: r.layout, at } : { kind: 'none', target: target?.widgetId ?? null };
+    planCache.current.map.set(key, plan);
+    return plan;
+  };
+
   // 드래그 시작: 위젯 본문(이동) 또는 오른쪽 아래 핸들(크기)
   const beginDrag = (e: React.PointerEvent, id: string, kind: Drag['kind']) => {
     if (e.button !== 0) return;
@@ -229,9 +291,10 @@ export function CanvasView() {
         st.setPlacement(d.id, { pin: { ...pin, x: Math.max(0, Math.min(pin.cols - pin.w, c.x)), y: Math.max(0, Math.min(pin.rows - pin.h, c.y)) } });
         return;
       }
-      // 유효한 교환이면 하나의 작업으로 기록, 아니면 원래 칸으로 스프링 복귀
-      const target = hitTest(d.cur, d.id);
-      if (target && swapLocal(ctxOf(), d.id, target.widgetId)) st.swapWidgets(d.id, target.widgetId);
+      // 교환·끼워 넣기·가장자리로 옮기기 중 하나를 하나의 작업으로 기록, 놓을 수 없으면 원래 칸으로 스프링 복귀
+      const plan = planDrop(d.id, d.cur);
+      if (plan.kind === 'swap') st.swapWidgets(d.id, plan.target);
+      else if (plan.kind === 'move') st.moveWidgetTo(d.id, plan.intent);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up, { once: true });
@@ -255,6 +318,7 @@ export function CanvasView() {
   let ghost: { left: number; top: number; width: number; height: number } | null = null;
   let dropTarget: string | null = null;
   let dropValid = false;
+  let dropBox: { rect: { left: number; top: number; width: number; height: number }; label: string } | null = null;
   let lift: { id: string; dx: number; dy: number } | null = null;
   let renderView = view;
   if (drag?.active) {
@@ -273,10 +337,19 @@ export function CanvasView() {
         } else {
           // 위젯을 들어 올려 포인터를 따라가게 하고, 놓일 자리의 교환 결과를 미리 보여준다
           lift = { id: drag.id, dx, dy };
-          dropTarget = hitTest(drag.cur, drag.id)?.widgetId ?? null;
-          const preview = dropTarget ? swapLocal(ctxOf(), drag.id, dropTarget) : null;
-          dropValid = !!preview;
-          if (preview) renderView = { ...view, layout: { ...preview, items: preview.items.map((i) => (i.widgetId === drag.id ? { ...it } : i)) } };
+          const plan = planDrop(drag.id, drag.cur);
+          if (plan.kind === 'swap') {
+            dropTarget = plan.target;
+            dropValid = true;
+            renderView = { ...view, layout: { ...plan.layout, items: plan.layout.items.map((i) => (i.widgetId === drag.id ? { ...it } : i)) } };
+          } else if (plan.kind === 'move') {
+            // 주변 위젯이 비켜 선 모습을 미리 보이고, 들고 있는 위젯이 들어갈 자리를 표시
+            renderView = { ...view, layout: { ...plan.layout, items: plan.layout.items.map((i) => (i.widgetId === drag.id ? { ...it } : i)) } };
+            dropBox = { rect: rectOf(plan.at), label: plan.label };
+          } else if (plan.target) {
+            dropTarget = plan.target;
+            dropValid = false;
+          }
         }
       }
     }
@@ -396,11 +469,16 @@ export function CanvasView() {
                       const r = rectOf(itemOf(dropTarget)!);
                       return (
                         <div className={`ds-drop${dropValid ? '' : ' invalid'}`} data-testid="drop-target" data-valid={dropValid} style={{ left: r.left - 6, top: r.top - 6, width: r.width + 12, height: r.height + 12 }}>
-                          <span style={{ transform: `scale(${Math.min(inv, 2.6)})` }}>{dropValid ? '여기로 이동' : '놓을 수 없음'}</span>
+                          <span style={{ transform: `scale(${Math.min(inv, 2.6)})` }}>{dropValid ? '자리 바꾸기' : '놓을 수 없음'}</span>
                         </div>
                       );
                     })()
                   : null}
+                {dropBox ? (
+                  <div className="ds-drop insert" data-testid="drop-insert" data-label={dropBox.label} style={{ left: dropBox.rect.left - 6, top: dropBox.rect.top - 6, width: dropBox.rect.width + 12, height: dropBox.rect.height + 12 }}>
+                    <span style={{ transform: `scale(${Math.min(inv, 2.6)})` }}>{dropBox.label}</span>
+                  </div>
+                ) : null}
                 {ghost ? <div className={`ds-ghost ${drag?.kind}`} data-testid="drag-ghost" style={ghost} /> : null}
                 {!drag ? <PlaceZones frame={frame} items={view.layout.items} rectOf={rectOf} inv={inv} /> : null}
                 {placeGhost && placeGhost.layout.grid.cols === view.layout.grid.cols && !drag

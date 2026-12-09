@@ -10,7 +10,7 @@ import { demoProject } from './demo';
 import { BINDABLE, MULTI_Y, boundWidget } from '@/data-engine';
 import { unitReadable } from '@/data-engine/recommend';
 import { presetLayout, type PresetId } from '@/layout-engine/presets';
-import { placeWithIntent, recommendLayouts, smartLayout, type Intent, type RecommendationId } from '@/layout-engine/intelligent';
+import { moveWithIntent, placeWithIntent, recommendLayouts, smartLayout, type Intent, type RecommendationId } from '@/layout-engine/intelligent';
 import type { CollectionId, DashboardStyle } from '@/shared-types';
 
 const HISTORY_LIMIT = 100;
@@ -67,6 +67,8 @@ interface StoreState extends UiState {
   removeWidget(id: string): void;
   /** 순서를 바꾼다(드래그). 순서가 곧 배치 우선순위다 */
   moveWidget(id: string, toIndex: number): void;
+  /** 드래그로 앞·뒤·가장자리에 옮기기 (한 번의 실행 취소 단위) */
+  moveWidgetTo(id: string, intent: Intent): boolean;
   swapWidgets(a: string, b: string): boolean | void;
   setPlacement(id: string, patch: Partial<WidgetPlacement>): void;
   /** 현재 자리에 고정/해제 */
@@ -348,6 +350,17 @@ export const useProjectStore = create<StoreState>((set, get) => {
       widgets.splice(to, 0, w);
       const re = withLayoutKeep({ ...project, widgets });
       if (re) commit(re);
+    },
+
+    moveWidgetTo(id, intent) {
+      const { project } = get();
+      const r = moveWithIntent(ctxOf(project), id, validIntent(intent, project));
+      if (!r) {
+        get().notify('그 자리에는 이 위젯이 들어갈 공간이 없어 옮기지 않았습니다.');
+        return false;
+      }
+      commit({ ...project, widgets: r.widgets, layout: r.layout });
+      return true;
     },
 
     swapWidgets(a, b) {

@@ -1086,3 +1086,4 @@ details.ds-more[open] > summary { margin-bottom: 10px; }
 details.ds-more > summary { display: block; }
 details.ds-more > summary::before { float: none; }
 details.ds-more > summary span { display: block; padding-left: 16px; }
+.ds-drop.insert { border-style: solid; border-width: 2.5px; background: rgba(63, 132, 236, 0.12); }

@@ -846,3 +846,48 @@ test('캡처 모드: 진입해도 편집 배치 그대로, 비율을 바꿀 때�
   const back = await page.$$eval('[data-testid=canvas-sheet] [data-widget-id]', (els) => els.map((e) => [e.getAttribute('data-widget-id'), (e as HTMLElement).style.left, (e as HTMLElement).style.top, (e as HTMLElement).style.width]).sort());
   expect(back).toEqual(edit);
 });
+
+test('유연한 드래그: 가장자리에 놓으면 앞·뒤에 끼워 넣기, 크기가 안 맞아도 옆으로, 캔버스 가장자리로 옮기기 · 기록 1건', async ({ page }) => {
+  await page.goto('/app?template=finance');
+  await expect(canvasWidgets(page).first()).toBeVisible();
+  const bb = async (id: string) => (await page.locator(`[data-testid=canvas-sheet] [data-widget-id=${id}]`).boundingBox())!;
+  const noOverlapNow = async () => {
+    const bx = await boxes(page);
+    for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) expect(overlaps(bx[i], bx[j])).toBe(false);
+  };
+  const n = await canvasWidgets(page).count();
+  // 1) 큰 추이 그래프(w-4)를 작은 숫자 카드(w-1)의 왼쪽 가장자리에 → '앞에 넣기'
+  const big = await bb('w-4');
+  const small = await bb('w-1');
+  const h0 = await histCount(page);
+  await page.mouse.move(big.x + big.width / 2, big.y + big.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(big.x + big.width / 2 + 30, big.y + big.height / 2 - 20, { steps: 4 });
+  await page.mouse.move(small.x + 8, small.y + small.height / 2, { steps: 14 });
+  await expect(page.getByTestId('drop-insert')).toHaveAttribute('data-label', '앞에 넣기');
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  expect(await canvasWidgets(page).count()).toBe(n);
+  await noOverlapNow();
+  const moved = await bb('w-4');
+  expect(moved.y).toBeLessThan(big.y); // 위쪽 줄로 올라왔다
+  expect(await histCount(page)).toBe(h0 + 1);
+  // 2) 캔버스 아래 가장자리로 → '맨 아래로'
+  const s = (await page.locator('[data-testid=canvas-sheet]').boundingBox())!;
+  const k = await bb('w-1');
+  await page.mouse.move(k.x + k.width / 2, k.y + k.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(k.x + k.width / 2 + 20, k.y + k.height / 2 + 20, { steps: 4 });
+  await page.mouse.move(s.x + s.width / 2, s.y + s.height - 12, { steps: 14 });
+  await expect(page.getByTestId('drop-insert')).toHaveAttribute('data-label', '맨 아래로');
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  const k2 = await bb('w-1');
+  expect(k2.y + k2.height).toBeGreaterThan(s.y + s.height * 0.8);
+  await noOverlapNow();
+  // 3) 되돌리기 두 번이면 처음 자리
+  await page.click('[data-testid=undo]');
+  await page.click('[data-testid=undo]');
+  await page.waitForTimeout(800);
+  expect(await bb('w-4')).toEqual(big);
+});
