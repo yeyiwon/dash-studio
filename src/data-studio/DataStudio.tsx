@@ -57,10 +57,10 @@ export function DataStudio() {
   const linked = (id: string) => widgets.filter((w) => w.binding?.sourceId === id);
 
   return (
-    <div className="dx" role="dialog" aria-label="Data Studio" data-testid="data-studio">
+    <div className="dx" role="dialog" aria-label="데이터" data-testid="data-studio">
       <aside className="dx-rail">
         <div className="dx-rail-head">
-          <b>Data Studio</b>
+          <b>데이터</b>
           <span>이 프로젝트의 데이터</span>
         </div>
         <nav>

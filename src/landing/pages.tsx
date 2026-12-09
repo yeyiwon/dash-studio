@@ -31,7 +31,7 @@ export function CollectionsPage() {
     <Page current="/collections">
       <div className="ld-pagehead">
         <h1>디자인 컬렉션</h1>
-        <p>지금 쓸 수 있는 컬렉션 일곱 가지입니다. 표면 재질(Flat부터 Liquid Glass까지)은 컬렉션과 따로 고릅니다. 위젯을 누르면 그 디자인 그대로 새 대시보드에 담겨 편집기가 열립니다. 편집기에서는 위젯마다 다른 컬렉션을 섞을 수 있습니다.</p>
+        <p>지금 쓸 수 있는 컬렉션 일곱 가지입니다. 표면 재질(평면부터 유리까지)은 컬렉션과 따로 고릅니다. 위젯을 누르면 그 디자인 그대로 새 대시보드에 담겨 편집기가 열립니다. 편집기에서는 위젯마다 다른 컬렉션을 섞을 수 있습니다.</p>
       </div>
       <div className="ld-sec" style={{ paddingTop: 0 }}>
         {COLLECTIONS.map((c) => {

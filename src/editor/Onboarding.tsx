@@ -6,11 +6,11 @@ import { useProjectStore } from '@/project-store/store';
 
 type Step = 'add' | 'layout' | 'data' | 'design' | 'export';
 const STEPS: { id: Step; label: string; hint: string }[] = [
-  { id: 'add', label: '위젯 추가', hint: '왼쪽 목록에서 카드를 누르거나 아래 + 로 추가' },
+  { id: 'add', label: '위젯 추가', hint: '아래 [+ 위젯]에서 보여 줄 내용을 고르세요' },
   { id: 'layout', label: '자동 배치 확인', hint: '위젯이 3개 이상이면 빈 곳 없이 다시 배치됩니다' },
-  { id: 'data', label: '데이터 편집', hint: '위젯을 선택하고 오른쪽 패널이나 데이터 스튜디오에서' },
-  { id: 'design', label: '디자인 바꾸기', hint: '위젯 디자인·컬렉션·테마 중 하나를 바꿔 보세요' },
-  { id: 'export', label: '저장하고 이미지로 출력', hint: '자동 저장됩니다. PNG를 눌러 실제 파일로' },
+  { id: 'data', label: '내 숫자 넣기', hint: '위젯을 누르고 오른쪽 ‘데이터’에서 고치거나, 위쪽 [데이터]에서 엑셀 가져오기' },
+  { id: 'design', label: '디자인 바꾸기', hint: '위젯을 누르고 오른쪽 ‘디자인’에서 그래프 모양이나 색 고르기' },
+  { id: 'export', label: '파일로 내려받기', hint: '자동 저장됩니다. 위쪽 [다운로드]에서 용도(발표·보고서·공유)만 고르면 됩니다' },
 ];
 const KEY = 'ds:onboard';
 

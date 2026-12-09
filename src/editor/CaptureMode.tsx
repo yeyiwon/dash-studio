@@ -10,6 +10,13 @@ import { PPTX_EDITABLE_NOTE } from '@/export-engine/pptx';
 import { ACCENTS } from '@/design-system';
 import { pearlReport } from '@/theme-engine';
 
+/** 용도로 고르기 — 비율·형식을 몰라도 한 번에 */
+const USES = [
+  { id: 'present', label: '발표 자료', hint: '16:9 · PowerPoint', set: { ratio: '16:9', format: 'pptx' } },
+  { id: 'report', label: '보고서 제출·인쇄', hint: 'A4 가로 · PDF', set: { ratio: 'a4-landscape', format: 'pdf' } },
+  { id: 'share', label: '메신저·메일 공유', hint: '16:9 · PNG 이미지', set: { ratio: '16:9', format: 'png' } },
+] as const;
+
 const FORMATS = [
   { id: 'png', label: 'PNG', hint: '화면·발표용 무손실' },
   { id: 'jpeg', label: 'JPG', hint: '가벼운 공유용' },
@@ -41,7 +48,7 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
   const px = `${Math.round(W * k)} × ${Math.round(H * k)}`;
 
   return (
-    <div className="ds-capture" role="dialog" aria-label="캡처 · 내보내기" data-testid="capture-mode">
+    <div className="ds-capture" role="dialog" aria-label="다운로드" data-testid="capture-mode">
       <div className="frame" ref={ref}>
         <div className={`pages${n > 1 ? ' multi' : ''}`}>
           {pages.views.map((v, i) => (
@@ -65,6 +72,19 @@ export function CaptureMode({ onExport, exporting }: { onExport: () => void; exp
           <IconChevronLeft /> <span>편집</span>
         </button>
         <div className="groups">
+        <div className="opt">
+          <span>어디에 쓰나요?</span>
+          <div className="ratios" role="group" aria-label="용도로 고르기">
+            {USES.map((u) => {
+              const on = ratio === u.set.ratio && format === u.set.format;
+              return (
+                <button key={u.id} aria-pressed={on} className={on ? 'on' : undefined} title={u.hint} onClick={() => setCapture({ ratio: u.set.ratio, format: u.set.format, split: false })} data-testid={`use-${u.id}`}>
+                  {u.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="opt">
           <span>출력 비율</span>
           <div className="ratios" role="radiogroup" aria-label="출력 비율">

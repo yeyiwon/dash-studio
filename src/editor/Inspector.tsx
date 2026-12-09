@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '@/project-store/store';
 import type { ColorKey, CurrencyUnit, Importance, SeriesPoint, ValueKind, WidgetInstance } from '@/shared-types';
 import type { MaterialId } from '@/shared-types';
-import { getDefinition, WIDGET_REGISTRY } from '@/widgets/registry';
+import { CATEGORY_HINT, getDefinition, WIDGET_REGISTRY } from '@/widgets/registry';
 import { CURRENCY_UNIT_OPTIONS, unitDivisor, unitLabel } from '@/widgets/format';
 import { BACKGROUNDS, DENSITIES, EDIT_CANVASES, NUMBER_WEIGHT, STYLE_PRESETS, currentStyle, pearlReport } from '@/theme-engine';
 import { ACCENTS, COLLECTIONS, MATERIALS } from '@/design-system';
@@ -18,6 +18,15 @@ import { resolveView } from '@/canvas';
 import { BindingPanel, BOUND_FIELDS } from './BindingPanel';
 import { VariantPicker } from './VariantPicker';
 
+
+/** 고급 설정을 한 번 펼친 사람에게는 계속 펼쳐 둔다(이 브라우저에 기억) */
+function advOpen() {
+  try {
+    return localStorage.getItem('ds:insp-adv') === '1' || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function WidgetInspector({ widget }: { widget: WidgetInstance }) {
   // 맥락 도구막대의 '데이터 수정' → 데이터 영역으로 스크롤하고 첫 입력칸에 포커스
@@ -49,103 +58,19 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
     <>
       <div className="ds-section">
         <h3>{def.label}</h3>
+        <p className="ds-purpose">{def.category} · {CATEGORY_HINT[def.category]}</p>
         <Field label="위젯 제목">
           <input className="ds-input" value={widget.title} onChange={(e) => updateWidget(widget.id, { title: e.target.value }, key('title'))} data-testid="insp-title" />
         </Field>
-        <Field label="중요도" hint="자동 배치 우선순위">
-          <div className="ds-seg full">
-            {([1, 2, 3] as Importance[]).map((n) => (
-              <button key={n} aria-pressed={widget.importance === n} onClick={() => updateWidget(widget.id, { importance: n })} data-testid={`importance-${n}`}>
-                {['낮음', '보통', '높음'][n - 1]}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <Field label="크기" hint={widget.placement?.span ? '캔버스에서 직접 조절함' : '자동 배치가 존중하는 희망 크기'}>
-          <div className="ds-seg full">
-            {SIZE_CLASS_ORDER.map((s) => (
-              <button
-                key={s}
-                aria-pressed={(widget.placement?.size ?? 'auto') === s && !widget.placement?.span}
-                onClick={() => setPlacement(widget.id, { size: s, span: null })}
-                data-testid={`size-${s}`}
-              >
-                {SIZE_CLASS[s].label}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <label className="ds-check">
-          <span>현재 위치에 고정</span>
-          <input type="checkbox" checked={!!widget.placement?.pin} onChange={() => togglePin(widget.id)} data-testid="insp-pin" />
-        </label>
-        <label className="ds-check">
-          <span>크기 고정 (자동 배치에서도 유지)</span>
-          <input type="checkbox" checked={!!widget.placement?.lockSize} onChange={() => setPlacement(widget.id, { lockSize: !widget.placement?.lockSize })} data-testid="insp-lock-size" />
-        </label>
+        {!widget.binding ? (
+          <p className="ds-guide" data-testid="demo-guide">
+            지금 숫자는 <b>예시</b>입니다. 아래 ‘데이터’에서 직접 고치거나, 위쪽 <b>데이터</b>에서 엑셀·CSV를 연결하세요.
+          </p>
+        ) : null}
       </div>
 
-      <div className="ds-section">
-        <h3>디자인</h3>
-        <Field label="그래프 디자인" hint={`${def.variants.length}종 · 가리키면 캔버스에서 미리보기`}>
-          <VariantPicker widget={widget} />
-        </Field>
-        <Looks widget={widget} />
-        <Field label="표면 재질" hint="그래프·데이터는 그대로">
-          <MaterialPicker widget={widget} ids={[widget.id]} />
-          <button className="ds-btn" style={{ width: '100%', marginTop: 6 }} onClick={() => useProjectStore.getState().setCanvasMaterial(widget.style.material && widget.style.material !== 'auto' ? widget.style.material : 'auto', true)} data-testid="material-apply-all">
-            이 재질을 모든 위젯에 적용
-          </button>
-        </Field>
-        <Field label="강조색">
-          <div className="ds-swatches wrap">
-            {ACCENTS.map((c) => (
-              <button
-                key={c.key}
-                aria-label={c.label}
-                title={c.label}
-                aria-pressed={widget.style.color === c.key}
-                style={{ background: pearlReport.palette[c.key].solid }}
-                onClick={() => updateWidget(widget.id, { style: { ...widget.style, color: c.key } })}
-                data-testid={`color-${c.key}`}
-              />
-            ))}
-          </div>
-        </Field>
-        <Field label="위젯 디자인 (컬렉션)" hint="글꼴·제목·그래프 모양 · 재질은 유지">
-          <div className="ds-collections">
-            {[{ id: 'auto' as const, label: '캔버스 기본' }, ...COLLECTIONS].map((c) => (
-              <button
-                key={c.id}
-                aria-pressed={(widget.style.design ?? 'auto') === c.id}
-                onMouseEnter={() => useProjectStore.getState().setPreview({ ids: [widget.id], patch: { style: { design: c.id } } })}
-                onMouseLeave={() => useProjectStore.getState().setPreview(null)}
-                onClick={() => useProjectStore.getState().applyStyle([widget.id], { style: { design: c.id } })}
-                data-testid={`design-${c.id}`}
-                className={`c-${c.id}`}
-              >
-                <i />
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <label className="ds-check">
-          <span>디자인 고정 (전체 테마를 바꿔도 유지)</span>
-          <input type="checkbox" checked={!!widget.style.locked} onChange={() => updateWidget(widget.id, { style: { ...widget.style, locked: !widget.style.locked } })} data-testid="insp-style-lock" />
-        </label>
-        <div className="ds-row2">
-          <button className="ds-btn" onClick={() => useProjectStore.getState().copyStyle(widget.id)} data-testid="insp-copy-style">
-            스타일 복사
-          </button>
-          <button className="ds-btn" onClick={() => useProjectStore.getState().resetStyle([widget.id])} data-testid="insp-reset-style">
-            디자인 초기화
-          </button>
-        </div>
-        <AdvancedSettings widget={widget} ids={[widget.id]} />
-        <button className="ds-btn ghost" style={{ width: '100%' }} onClick={() => window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: widget.type, replace: widget.id } }))} data-testid="open-replace">
-          갤러리에서 다른 위젯으로 교체
-        </button>
+      <div className="ds-section" id="insp-data" ref={dataRef}>
+        <h3>데이터</h3>
         {def.usesCurrency && kind === 'currency' ? (
           <Field label="표시 단위">
             <select
@@ -162,10 +87,6 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
             </select>
           </Field>
         ) : null}
-      </div>
-
-      <div className="ds-section" id="insp-data" ref={dataRef}>
-        <h3>데이터</h3>
         <BindingPanel widget={widget} width={widgetWidth} />
         {def.fields.filter((f) => !f.only || f.only.includes(widget.variant)).map((f) => {
           const v = data[f.key];
@@ -304,6 +225,117 @@ function WidgetInspector({ widget }: { widget: WidgetInstance }) {
       </div>
 
       <div className="ds-section">
+        <h3>디자인</h3>
+        <Field label="그래프 디자인" hint={`${def.variants.length}종 · 가리키면 캔버스에서 미리보기`}>
+          <VariantPicker widget={widget} />
+        </Field>
+        <Field label="강조색">
+          <div className="ds-swatches wrap">
+            {ACCENTS.map((c) => (
+              <button
+                key={c.key}
+                aria-label={c.label}
+                title={c.label}
+                aria-pressed={widget.style.color === c.key}
+                style={{ background: pearlReport.palette[c.key].solid }}
+                onClick={() => updateWidget(widget.id, { style: { ...widget.style, color: c.key } })}
+                data-testid={`color-${c.key}`}
+              />
+            ))}
+          </div>
+        </Field>
+        <button className="ds-btn ghost" style={{ width: '100%' }} onClick={() => window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: widget.type, replace: widget.id } }))} data-testid="open-replace">
+          다른 종류의 위젯으로 바꾸기
+        </button>
+      </div>
+
+      <div className="ds-section">
+        <h3>위치 · 크기</h3>
+        <Field label="중요도" hint="높을수록 자동 배치에서 크게">
+          <div className="ds-seg full">
+            {([1, 2, 3] as Importance[]).map((n) => (
+              <button key={n} aria-pressed={widget.importance === n} onClick={() => updateWidget(widget.id, { importance: n })} data-testid={`importance-${n}`}>
+                {['낮음', '보통', '높음'][n - 1]}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="크기" hint={widget.placement?.span ? '캔버스에서 직접 조절함' : '자동 배치가 존중하는 희망 크기'}>
+          <div className="ds-seg full">
+            {SIZE_CLASS_ORDER.map((s) => (
+              <button
+                key={s}
+                aria-pressed={(widget.placement?.size ?? 'auto') === s && !widget.placement?.span}
+                onClick={() => setPlacement(widget.id, { size: s, span: null })}
+                data-testid={`size-${s}`}
+              >
+                {SIZE_CLASS[s].label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <label className="ds-check">
+          <span>현재 위치에 고정</span>
+          <input type="checkbox" checked={!!widget.placement?.pin} onChange={() => togglePin(widget.id)} data-testid="insp-pin" />
+        </label>
+        <label className="ds-check">
+          <span>크기 고정 (자동 배치에서도 유지)</span>
+          <input type="checkbox" checked={!!widget.placement?.lockSize} onChange={() => setPlacement(widget.id, { lockSize: !widget.placement?.lockSize })} data-testid="insp-lock-size" />
+        </label>
+      </div>
+
+      <details
+        className="ds-section ds-more"
+        data-testid="insp-advanced"
+        open={advOpen()}
+        onToggle={(e) => {
+          try {
+            localStorage.setItem('ds:insp-adv', (e.currentTarget as HTMLDetailsElement).open ? '1' : '0');
+          } catch {}
+        }}
+      >
+        <summary>고급 설정 <span>재질 · 디자인 스타일 · 축·범례·글자 등</span></summary>
+        <Looks widget={widget} />
+        <Field label="표면 재질" hint="그래프·데이터는 그대로">
+          <MaterialPicker widget={widget} ids={[widget.id]} />
+          <button className="ds-btn" style={{ width: '100%', marginTop: 6 }} onClick={() => useProjectStore.getState().setCanvasMaterial(widget.style.material && widget.style.material !== 'auto' ? widget.style.material : 'auto', true)} data-testid="material-apply-all">
+            이 재질을 모든 위젯에 적용
+          </button>
+        </Field>
+        <Field label="위젯 디자인 (컬렉션)" hint="글꼴·제목·그래프 모양 · 재질은 유지">
+          <div className="ds-collections">
+            {[{ id: 'auto' as const, label: '캔버스 기본' }, ...COLLECTIONS].map((c) => (
+              <button
+                key={c.id}
+                aria-pressed={(widget.style.design ?? 'auto') === c.id}
+                onMouseEnter={() => useProjectStore.getState().setPreview({ ids: [widget.id], patch: { style: { design: c.id } } })}
+                onMouseLeave={() => useProjectStore.getState().setPreview(null)}
+                onClick={() => useProjectStore.getState().applyStyle([widget.id], { style: { design: c.id } })}
+                data-testid={`design-${c.id}`}
+                className={`c-${c.id}`}
+              >
+                <i />
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <label className="ds-check">
+          <span>디자인 고정 (전체 테마를 바꿔도 유지)</span>
+          <input type="checkbox" checked={!!widget.style.locked} onChange={() => updateWidget(widget.id, { style: { ...widget.style, locked: !widget.style.locked } })} data-testid="insp-style-lock" />
+        </label>
+        <div className="ds-row2">
+          <button className="ds-btn" onClick={() => useProjectStore.getState().copyStyle(widget.id)} data-testid="insp-copy-style">
+            스타일 복사
+          </button>
+          <button className="ds-btn" onClick={() => useProjectStore.getState().resetStyle([widget.id])} data-testid="insp-reset-style">
+            디자인 초기화
+          </button>
+        </div>
+        <AdvancedSettings widget={widget} ids={[widget.id]} />
+      </details>
+
+      <div className="ds-section">
         <button className="ds-btn danger" style={{ width: '100%' }} onClick={() => removeWidget(widget.id)} data-testid="insp-delete">
           <IconTrash /> 위젯 삭제
         </button>
@@ -401,7 +433,7 @@ function DashboardInspector() {
           <input className="ds-input" value={d.subtitle} onChange={(e) => updateDashboard({ subtitle: e.target.value }, 'dash-subtitle')} />
         </Field>
         <label className="ds-toggle">
-          <span>Demo Data 표시</span>
+          <span>‘예시 데이터’ 표시</span>
           <input type="checkbox" checked={d.showDemoBadge} onChange={(e) => updateDashboard({ showDemoBadge: e.target.checked })} />
         </label>
       </div>
@@ -606,10 +638,13 @@ function ReportSection() {
       <input className="ds-input" value={r[k] ?? ''} placeholder={ph} onChange={(e) => set({ [k]: e.target.value }, k)} data-testid={`report-${k}`} />
     </Field>
   );
+  const filled = Object.values(r).some((v) => v !== undefined && v !== '' && v !== false);
   return (
-    <div className="ds-section">
-      <h3>보고서 정보</h3>
-      <p className="ds-hint">모두 선택 사항입니다. 비워 두면 표시하지 않습니다.</p>
+    <details className="ds-section ds-more" open={filled || undefined} data-testid="report-section">
+      <summary data-testid="report-summary">
+        보고서 정보 <span>회사명·로고·작성자·출처 등 · 모두 선택 사항</span>
+      </summary>
+      <p className="ds-hint">비워 두면 표시하지 않습니다.</p>
       {text('company', '회사명', '예: 주식회사 대시')}
       <Field label="회사 로고" hint="이 브라우저 안에서만 처리">
         <ImageField value={r.logo ?? ''} onChange={(src) => set({ logo: src })} testId="report-logo" />
@@ -648,6 +683,6 @@ function ReportSection() {
         <span>DASH STUDIO 표기 숨기기</span>
         <input type="checkbox" checked={!!r.hideBrand} onChange={(e) => set({ hideBrand: e.target.checked })} data-testid="report-hide-brand" />
       </label>
-    </div>
+    </details>
   );
 }

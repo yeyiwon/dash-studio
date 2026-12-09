@@ -11,7 +11,7 @@ import { cloneProject, getProject, listProjects, sanitizeProject, saveProject, u
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 interface WorkspaceState {
-  screen: 'loading' | 'studio' | 'editor';
+  screen: 'loading' | 'studio' | 'editor' | 'start';
   save: { state: SaveState; at: number | null; message?: string };
   boot(): Promise<void>;
   goStudio(): void;
@@ -122,6 +122,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (m && (await get().open(decodeURIComponent(m[1])))) return;
         if (window.location.hash === '#/studio') return get().goStudio();
         const list = await listProjects();
+        // 처음 온 사람(프로젝트 없음)이나 ?start 링크: 시작 방법 고르기. 이미 쓰던 사람은 바로 마지막 프로젝트로
+        let skip = false;
+        try {
+          skip = localStorage.getItem('ds:skip-start') === '1';
+        } catch {}
+        if (params.has('start') || (!list.length && !skip)) {
+          history.replaceState(null, '', window.location.pathname);
+          return set({ screen: 'start' });
+        }
         if (!list.length) return get().create({ ...corporateDemo(), id: uid('p') });
         let last: string | null = null;
         try {

@@ -604,10 +604,10 @@ test('History Capsule: 기록 목록에서 원하는 시점으로 돌아간다',
   await page.click('[data-testid=layout-hero]');
   await page.click('[data-testid=history-open]');
   const list = page.locator('[data-testid=history-list]');
-  await expect(list).toContainText('KPI Metric 추가');
+  await expect(list).toContainText('핵심 숫자 추가');
   await expect(list).toContainText('배치: 강조');
   // 가장 오래된 항목(추가)으로 이동 → 강조 배치만 되돌아간다
-  await list.getByText('KPI Metric 추가').click();
+  await list.getByText('핵심 숫자 추가').click();
   await expect(page.locator('[data-testid=layout-balanced]')).toHaveAttribute('aria-pressed', 'true');
   await expect(canvasWidgets(page)).toHaveCount(8);
   await expect(page.locator('[data-testid=redo]')).toBeEnabled();

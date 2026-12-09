@@ -16,7 +16,7 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
 
   return (
     <header className="ds-top">
-      <button className="ds-back icon" onClick={() => useWorkspace.getState().goStudio()} title="My Studio로 돌아가기" aria-label="My Studio로 돌아가기" data-testid="go-studio">
+      <button className="ds-back icon" onClick={() => useWorkspace.getState().goStudio()} title="내 프로젝트로 돌아가기" aria-label="내 프로젝트로 돌아가기" data-testid="go-studio">
         <IconChevronLeft />
       </button>
       <div className="ds-brand">
@@ -36,24 +36,24 @@ export function Toolbar({ onExport, exporting }: { onExport: () => void; exporti
       <SaveStatus />
       <span className="spacer" />
       <div className="group tools" role="toolbar" aria-label="작업 공간">
-        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().openDataStudio()} data-testid="open-data-studio" title="Data Studio — 표 편집·엑셀/CSV 가져오기">
+        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().openDataStudio()} data-testid="open-data-studio" title="데이터 — 표에 직접 입력하거나 엑셀·CSV 가져오기">
           <IconTable /> <span className="hide-narrow">데이터</span>
         </button>
         <button className="ds-btn ghost" onClick={() => window.dispatchEvent(new CustomEvent('ds:open-design'))} data-testid="open-design" title="레이아웃 틀 · 테마 · 밀도">
           <IconPalette /> <span className="hide-narrow">디자인</span>
         </button>
-        <button className="ds-btn ghost" onClick={() => window.dispatchEvent(new Event('ds:toggle-check'))} data-testid="open-check" title="디자인 검사 — 작은 글자·낮은 대비·잘림·단위·색·배치">
-          <IconCheck /> <span className="hide-narrow">검사</span>
+        <button className="ds-btn ghost" onClick={() => window.dispatchEvent(new Event('ds:toggle-check'))} data-testid="open-check" title="디자인 점검 — 작은 글자·흐린 색·잘린 내용·단위·배치를 확인">
+          <IconCheck /> <span className="hide-narrow">점검</span>
         </button>
-        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().setWorkspaceMode(true)} data-testid="enter-workspace" title="Workspace — 편집 도구 없이 업무 화면으로 사용">
-          <IconPlay /> <span className="hide-narrow">Workspace</span>
+        <button className="ds-btn ghost" onClick={() => useProjectStore.getState().setWorkspaceMode(true)} data-testid="enter-workspace" title="크게 보기 — 편집 도구 없이 화면만 크게 보고, 할 일 체크·메모는 그대로 사용">
+          <IconPlay /> <span className="hide-narrow">크게 보기</span>
         </button>
-        <button className="ds-btn ghost" onClick={() => setCaptureMode(true)} data-testid="enter-capture" title="캡처 · 내보내기 — 비율·해상도·PNG/JPG/PDF">
-          <IconCapture /> <span className="hide-narrow">캡처·내보내기</span>
+        <button className="ds-btn ghost" onClick={() => setCaptureMode(true)} data-testid="enter-capture" title="다운로드 — 비율·해상도를 고르고 PNG·JPG·PDF·PPT로 저장">
+          <IconCapture /> <span className="hide-narrow">다운로드</span>
         </button>
       </div>
       <button className="ds-btn primary" onClick={onExport} disabled={exporting} data-testid="export-png" title="편집 화면 그대로 PNG로 바로 저장">
-        <IconDownload /> {exporting ? '출력 중…' : 'PNG'}
+        <IconDownload /> {exporting ? '저장 중…' : 'PNG 바로 저장'}
       </button>
     </header>
   );
@@ -150,7 +150,7 @@ function NewMenu() {
               <span>위젯 {t.project.widgets.length} · 데이터 {t.project.dataSources?.length ?? 0}</span>
             </button>
           ))}
-          <p>새 프로젝트로 열립니다 · 지금 프로젝트는 My Studio에 저장되어 있습니다</p>
+          <p>새 프로젝트로 열립니다 · 지금 프로젝트는 내 프로젝트에 저장되어 있습니다</p>
         </div>
       ) : null}
     </div>
@@ -189,10 +189,10 @@ function ProjectMenu() {
           </button>
           <button role="menuitem" onClick={run(() => download(`${safeName(p().name)}.dashstudio.json`, JSON.stringify(makeBackup([p()]))))} data-testid="menu-backup">
             <b>JSON 백업 내보내기</b>
-            <span>My Studio의 ‘백업 불러오기’로 복원</span>
+            <span>내 프로젝트의 ‘백업 불러오기’로 복원</span>
           </button>
           <button role="menuitem" onClick={run(() => useWorkspace.getState().goStudio())}>
-            <b>My Studio</b>
+            <b>내 프로젝트</b>
             <span>모든 프로젝트 보기</span>
           </button>
         </div>

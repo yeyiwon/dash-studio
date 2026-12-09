@@ -113,7 +113,7 @@ function Header({ project, theme }: { project: Project; theme: DashboardTheme })
               borderRadius: 6,
             }}
           >
-            DEMO DATA
+            예시 데이터
           </span>
         ) : null}
         <span style={{ fontSize: 18, fontWeight: 500, color: theme.color.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{d.period}</span>
@@ -137,7 +137,7 @@ export interface DashboardRendererProps {
 export function DashboardRenderer({ project, view, mode, onSelect, lift, page }: DashboardRendererProps) {
   const rep = project.dashboard.report ?? {};
   const footLeft = [
-    project.dashboard.showDemoBadge ? 'Demo Data · 실제 회사 자료가 아닌 예시 데이터입니다' : '',
+    project.dashboard.showDemoBadge ? '예시 데이터 · 실제 회사 자료가 아닙니다' : '',
     rep.source ? `출처 ${rep.source}` : '',
     rep.asOf ? `데이터 기준일 ${rep.asOf}` : '',
     rep.unitNote ? rep.unitNote : '',

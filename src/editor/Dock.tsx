@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
 import type { LayoutMode, Project } from '@/shared-types';
 import { COLLECTIONS } from '@/design-system';
-import { WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
+import { CATEGORY_HINT, WIDGET_CATEGORIES, WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
 import { useCapacity } from './useCapacity';
 import { FULL_MESSAGE } from '@/project-store/store';
 import { INTENT_LABELS, type Intent } from '@/layout-engine/intelligent';
@@ -317,7 +317,7 @@ export function FloatingDock({ scale, onZoom, onFit }: { scale: number; onZoom: 
       <div className="grp">
         <motion.button whileTap={press} className="txt" onClick={() => st.setCaptureMode(true)} title="캡처 모드" data-testid="dock-capture">
           <Icon d={I.capture} />
-          <span>캡처</span>
+          <span>다운로드</span>
         </motion.button>
       </div>
     </motion.div>
@@ -345,33 +345,43 @@ export function AddPanel() {
     <aside className="ds-addpanel" data-place-zone="" data-testid="dock-add-menu" aria-label="위젯 추가">
       <header>
         <b>위젯 추가</b>
-        <span>캔버스에서 넣을 위치를 고를 수 있습니다</span>
+        <span>보여 줄 내용을 고르세요 · 넣을 위치는 캔버스에서 고릅니다</span>
         <button className="ds-icon" onClick={() => st.setAddOpen(false)} aria-label="닫기" data-testid="add-close">
           ×
         </button>
       </header>
       <PlaceIntentBar />
       <div className="ds-dock-add" onMouseLeave={() => st.previewAdd(null)}>
-        {WIDGET_ORDER.map((t) => (
-          <button
-            key={t}
-            disabled={!cap.can[t]}
-            title={cap.can[t] ? undefined : '이 위젯이 들어갈 공간이 없습니다'}
-            onMouseEnter={() => st.previewAdd(t)}
-            onFocus={() => st.previewAdd(t)}
-            onClick={(e) => {
-              st.setAddOpen(false);
-              // 바로 추가(한 번). 디자인을 먼저 고르고 싶으면 Shift+클릭 또는 왼쪽 갤러리
-              if (e.shiftKey) window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
-              else st.addWidget(t);
-            }}
-            data-testid={`dock-add-${t}`}
-          >
-            <b>{WIDGET_REGISTRY[t].label}</b>
-            <span>{WIDGET_REGISTRY[t].category}</span>
-          </button>
+        {WIDGET_CATEGORIES.map((c) => (
+          <section key={c} className="ds-add-group" aria-label={c}>
+            <h4>
+              {c}
+              <span>{CATEGORY_HINT[c]}</span>
+            </h4>
+            <div>
+              {WIDGET_ORDER.filter((t) => WIDGET_REGISTRY[t].category === c).map((t) => (
+                <button
+                  key={t}
+                  disabled={!cap.can[t]}
+                  title={cap.can[t] ? `${WIDGET_REGISTRY[t].description} · 가리키면 캔버스에 들어갈 자리를 보여 줍니다` : '이 위젯이 들어갈 공간이 없습니다'}
+                  onMouseEnter={() => st.previewAdd(t)}
+                  onFocus={() => st.previewAdd(t)}
+                  onClick={(e) => {
+                    st.setAddOpen(false);
+                    // 바로 추가(한 번). 디자인을 먼저 고르고 싶으면 Shift+클릭 또는 왼쪽 갤러리
+                    if (e.shiftKey) window.dispatchEvent(new CustomEvent('ds:open-gallery', { detail: { type: t } }));
+                    else st.addWidget(t);
+                  }}
+                  data-testid={`dock-add-${t}`}
+                >
+                  <b>{WIDGET_REGISTRY[t].label}</b>
+                </button>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
+      <p className="ds-add-foot">가리키면 캔버스에 들어갈 자리가 보입니다. 누르면 추가됩니다.</p>
     </aside>
   );
 }

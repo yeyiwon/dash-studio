@@ -110,6 +110,7 @@ test('레이아웃 틀 4종: 위젯 그대로·겹침 없음·실행 취소, 고
 
   // 테마: 개별 디자인 덮어쓰기 안내 + 디자인 고정 유지
   await pick(page, 'w-5');
+  await page.locator('[data-testid=insp-advanced] > summary').click();
   await page.click('[data-testid=design-chromatic]');
   await pick(page, 'w-6');
   await page.click('[data-testid=design-chromatic]');
@@ -181,6 +182,7 @@ test('Workspace: 그래프 상세 값이 화면과 일치 (도넛 합계 100%)',
 
 test('Export Studio: 1920×1080·3840×2160 PNG, JPG, A4 가로·세로 PDF, 보고서 정보, 쪽 나누기(승인 시)', async ({ page }) => {
   await open(page);
+  await page.click('[data-testid=report-summary]');
   await page.fill('[data-testid=report-company]', '주식회사 대시');
   await page.fill('[data-testid=report-asOf]', '2026.11.30');
   await page.fill('[data-testid=report-source]', 'ERP 월마감');

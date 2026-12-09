@@ -17,8 +17,19 @@ import { CalendarWidget, ChecklistWidget, ClockWidget, ImageWidget, TableWidget,
 
 export type FieldKind = 'finrows' | 'kpiitems' | 'waterfall' | 'status' | 'variance' | 'insights' | 'number' | 'nullableNumber' | 'text' | 'series' | 'select' | 'matrix' | 'texttable' | 'checklist' | 'longtext' | 'image' | 'boolean';
 
-export type WidgetCategory = '지표' | '차트' | '진행' | '생산성' | '시간' | '콘텐츠';
-export const WIDGET_CATEGORIES: WidgetCategory[] = ['지표', '차트', '진행', '생산성', '시간', '콘텐츠'];
+/** 사용 목적별 분류 — 그래프 이름을 몰라도 '무엇을 보여 줄지'로 고른다 */
+export type WidgetCategory = '핵심 숫자' | '변화 추이' | '항목 비교' | '목표 달성' | '구성 비율' | '상세 표' | '업무 관리' | '글·이미지';
+export const WIDGET_CATEGORIES: WidgetCategory[] = ['핵심 숫자', '변화 추이', '항목 비교', '목표 달성', '구성 비율', '상세 표', '업무 관리', '글·이미지'];
+export const CATEGORY_HINT: Record<WidgetCategory, string> = {
+  '핵심 숫자': '매출·비용처럼 가장 중요한 숫자와 증감',
+  '변화 추이': '월별·주별로 어떻게 바뀌었는지',
+  '항목 비교': '지역·부서·제품끼리 크기 비교',
+  '목표 달성': '목표·예산 대비 얼마나 왔는지',
+  '구성 비율': '전체에서 각 항목이 차지하는 몫',
+  '상세 표': '숫자를 표로 자세히',
+  '업무 관리': '할 일·일정·시간',
+  '글·이미지': '요약 문장, 메모, 로고·사진',
+};
 
 export interface DataField {
   key: string;
@@ -55,20 +66,20 @@ const months = ['6월', '7월', '8월', '9월', '10월', '11월'];
 
 const kpi: WidgetDefinition<'kpi'> = {
   type: 'kpi',
-  label: 'KPI Metric',
-  category: '지표',
+  label: '핵심 숫자',
+  category: '핵심 숫자',
   description: '핵심 숫자와 비교 기준 대비 증감',
   keywords: ['kpi', '지표', '숫자', '매출', 'metric'],
   variants: [
     { id: 'editorial', label: '에디토리얼' },
     { id: 'large', label: '큰 숫자' },
     { id: 'sparkline', label: '추이선' },
-    { id: 'comparison', label: 'Comparison' },
-    { id: 'target', label: 'Target Metric' },
-    { id: 'stacked', label: 'Stacked Metric' },
+    { id: 'comparison', label: '비교' },
+    { id: 'target', label: '목표 숫자' },
+    { id: 'stacked', label: '겹친 숫자' },
     { id: 'delta', label: '증감 강조' },
-    { id: 'icon', label: 'Icon Card' },
-    { id: 'ring', label: 'Number + Ring' },
+    { id: 'icon', label: '아이콘 카드' },
+    { id: 'ring', label: '숫자 + 링' },
   ],
   layout: LAYOUT_META.kpi,
   usesCurrency: true,
@@ -100,7 +111,7 @@ const kpi: WidgetDefinition<'kpi'> = {
     { key: 'icon', label: '아이콘', kind: 'select', options: Object.entries(BIZ_ICONS).map(([value, v]) => ({ value, label: v.label })), only: ['icon'] },
     { key: 'yoy', label: '전년 동기 값', kind: 'nullableNumber', hint: '있으면 전년 대비도 표시', only: ['icon'] },
     { key: 'target', label: '목표 값', kind: 'nullableNumber', hint: '원형 게이지 = 실적 ÷ 목표', only: ['ring'] },
-    { key: 'series', label: '추이 (추이선 variant)', kind: 'series' },
+    { key: 'series', label: '추이 (추이선 디자인)', kind: 'series' },
   ],
   create: () => ({
     title: '새 지표',
@@ -119,16 +130,16 @@ const kpi: WidgetDefinition<'kpi'> = {
 
 const area: WidgetDefinition<'area'> = {
   type: 'area',
-  label: 'Area Chart',
-  category: '차트',
+  label: '영역 추이',
+  category: '변화 추이',
   description: '기간별 추이를 영역 그래프로',
   keywords: ['area', '영역', '추이', '시계열', '라인'],
   variants: [
     { id: 'smooth', label: '부드러운 곡선' },
-    { id: 'luminous', label: 'Luminous Spline' },
-    { id: 'precision', label: 'Precision Line' },
-    { id: 'dotline', label: 'Dot & Line' },
-    { id: 'spark', label: 'Minimal Sparkline' },
+    { id: 'luminous', label: '빛나는 곡선' },
+    { id: 'precision', label: '정밀 선' },
+    { id: 'dotline', label: '점과 선' },
+    { id: 'spark', label: '작은 추이선' },
     { id: 'linear', label: '직선 · 포인트' },
   ],
   layout: LAYOUT_META.area,
@@ -148,17 +159,17 @@ const area: WidgetDefinition<'area'> = {
 
 const bar: WidgetDefinition<'bar'> = {
   type: 'bar',
-  label: 'Bar Chart',
-  category: '차트',
+  label: '막대 비교',
+  category: '항목 비교',
   description: '항목별 값 비교',
   keywords: ['bar', '막대', '비교', 'column'],
   variants: [
     { id: 'vertical', label: '세로 막대' },
-    { id: 'pill', label: 'Capsule Track' },
-    { id: 'highlight', label: 'Floating Highlight' },
-    { id: 'segmented', label: 'Segmented' },
-    { id: 'dotbar', label: 'Dot Bar' },
-    { id: 'ranking', label: 'Ranking' },
+    { id: 'pill', label: '캡슐 막대' },
+    { id: 'highlight', label: '강조 막대' },
+    { id: 'segmented', label: '분절' },
+    { id: 'dotbar', label: '점 막대' },
+    { id: 'ranking', label: '순위' },
     { id: 'horizontal', label: '가로 막대' },
     { id: 'lollipop', label: '롤리팝' },
     { id: 'minimal', label: '미니멀' },
@@ -180,13 +191,13 @@ const bar: WidgetDefinition<'bar'> = {
 
 const donut: WidgetDefinition<'donut'> = {
   type: 'donut',
-  label: 'Donut Chart',
-  category: '차트',
+  label: '도넛 구성',
+  category: '구성 비율',
   description: '전체 대비 구성 비율',
   keywords: ['donut', '도넛', '비율', '구성', 'pie', '파이'],
   variants: [
     { id: 'ring', label: '클래식' },
-    { id: 'radial', label: 'Radial Bars' },
+    { id: 'radial', label: '원형 막대' },
     { id: 'segmented', label: '분절' },
     { id: 'multi', label: '다중 링' },
     { id: 'stackbar', label: '비율 막대' },
@@ -216,16 +227,16 @@ const donut: WidgetDefinition<'donut'> = {
 
 const gauge: WidgetDefinition<'gauge'> = {
   type: 'gauge',
-  label: 'Segmented Gauge',
-  category: '진행',
+  label: '게이지',
+  category: '목표 달성',
   description: '진행률을 분절형 게이지로',
   keywords: ['gauge', '게이지', '사용률', '진행률', '퍼센트'],
   variants: [
-    { id: 'arc', label: 'Segmented Arc' },
-    { id: 'precision', label: 'Precision Radial' },
+    { id: 'arc', label: '분절 원호' },
+    { id: 'precision', label: '정밀 원형' },
     { id: 'blocks', label: '블록' },
     { id: 'semi', label: '반원 계기판' },
-    { id: 'ratio', label: 'Ratio Gauge' },
+    { id: 'ratio', label: '비율 게이지' },
   ],
   layout: LAYOUT_META.gauge,
   usesCurrency: false,
@@ -252,22 +263,22 @@ const gauge: WidgetDefinition<'gauge'> = {
 
 const progress: WidgetDefinition<'progress'> = {
   type: 'progress',
-  label: 'Progress Track',
-  category: '진행',
+  label: '진행률',
+  category: '목표 달성',
   description: '현재값과 목표값의 진척',
   keywords: ['progress', '진행', '목표', '트랙', '마감'],
   variants: [
-    { id: 'track', label: 'Capsule Track' },
-    { id: 'segradial', label: 'Segmented Radial' },
-    { id: 'orbit', label: 'Orbital Rings' },
-    { id: 'big', label: 'Editorial Type' },
-    { id: 'liquid', label: 'Liquid Fill' },
-    { id: 'dots', label: 'Dot Matrix' },
-    { id: 'waffle', label: 'Waffle' },
-    { id: 'semi', label: 'Radial Gauge' },
-    { id: 'steps', label: 'Modular Blocks' },
-    { id: 'minimal', label: 'Minimal Line' },
-    { id: 'ring', label: 'Ring' },
+    { id: 'track', label: '캡슐 막대' },
+    { id: 'segradial', label: '분절 원형' },
+    { id: 'orbit', label: '궤도 링' },
+    { id: 'big', label: '큰 글자' },
+    { id: 'liquid', label: '채움 원' },
+    { id: 'dots', label: '점 격자' },
+    { id: 'waffle', label: '칸 채우기' },
+    { id: 'semi', label: '원형 게이지' },
+    { id: 'steps', label: '모듈 블록' },
+    { id: 'minimal', label: '얇은 선' },
+    { id: 'ring', label: '링' },
   ],
   layout: LAYOUT_META.progress,
   usesCurrency: false,
@@ -285,20 +296,20 @@ const KIND_FIELD: DataField = { key: 'kind', label: '값 형식', kind: 'select'
 
 const lineDef: WidgetDefinition<'line'> = {
   type: 'line',
-  label: 'Line Chart',
-  category: '차트',
+  label: '추이선',
+  category: '변화 추이',
   description: '여러 계열의 추이를 선으로 비교',
   keywords: ['line', '선', '추이', '비교', '트렌드'],
   variants: [
     { id: 'smooth', label: '곡선' },
-    { id: 'dual', label: 'Dual Comparison' },
-    { id: 'layered', label: 'Layered Area' },
+    { id: 'dual', label: '두 기간 비교' },
+    { id: 'layered', label: '겹친 영역' },
     { id: 'linear', label: '각진 선' },
     { id: 'area', label: '영역' },
     { id: 'dot', label: '점' },
     { id: 'step', label: '계단' },
     { id: 'dashed', label: '비교 점선' },
-    { id: 'gradient', label: 'Gradient Stroke' },
+    { id: 'gradient', label: '그라데이션 선' },
     ],
   layout: LAYOUT_META.line,
   usesCurrency: false,
@@ -322,8 +333,8 @@ const lineDef: WidgetDefinition<'line'> = {
 
 const stackedDef: WidgetDefinition<'stacked'> = {
   type: 'stacked',
-  label: 'Stacked Bar',
-  category: '차트',
+  label: '누적 막대',
+  category: '항목 비교',
   description: '항목별 구성을 쌓거나 나란히 비교',
   keywords: ['stacked', '누적', '비교', '막대', 'grouped'],
   variants: [
@@ -353,8 +364,8 @@ const stackedDef: WidgetDefinition<'stacked'> = {
 
 const heatmapDef: WidgetDefinition<'heatmap'> = {
   type: 'heatmap',
-  label: 'Heatmap',
-  category: '차트',
+  label: '색 칸 표(히트맵)',
+  category: '변화 추이',
   description: '요일·시간대처럼 두 기준의 강도',
   keywords: ['heatmap', '히트맵', '밀도', '패턴', '잔디'],
   variants: [
@@ -386,8 +397,8 @@ const heatmapDef: WidgetDefinition<'heatmap'> = {
 
 const varianceDef: WidgetDefinition<'variance'> = {
   type: 'variance',
-  label: 'Actual vs Plan',
-  category: '지표',
+  label: '실적 vs 계획',
+  category: '목표 달성',
   description: '실적과 목표·예산·전기 비교, 차이·달성률·상태',
   keywords: ['variance', '실적', '목표', '예산', '달성률', '차이', 'budget', 'target', '비교', '요약표', '재무'],
   variants: [
@@ -432,8 +443,8 @@ const varianceDef: WidgetDefinition<'variance'> = {
 
 const insightDef: WidgetDefinition<'insight'> = {
   type: 'insight',
-  label: 'Key Insights',
-  category: '콘텐츠',
+  label: '핵심 요약',
+  category: '글·이미지',
   description: '핵심 인사이트와 리스크를 상태와 함께',
   keywords: ['insight', '인사이트', '리스크', 'risk', 'alert', '경고', '요약', '코멘트'],
   variants: [
@@ -460,13 +471,13 @@ const insightDef: WidgetDefinition<'insight'> = {
 
 const waterfallDef: WidgetDefinition<'waterfall'> = {
   type: 'waterfall',
-  label: 'Waterfall',
-  category: '차트',
+  label: '증감 흐름',
+  category: '항목 비교',
   description: '출발값에서 증감 요인을 거쳐 결과까지 (손익 다리)',
   keywords: ['waterfall', '워터폴', '폭포', '손익', '증감 요인', 'bridge', '브리지'],
   variants: [
-    { id: 'classic', label: 'Classic Bridge' },
-    { id: 'slim', label: 'Slim Capsule' },
+    { id: 'classic', label: '기본 다리형' },
+    { id: 'slim', label: '얇은 캡슐' },
   ],
   layout: LAYOUT_META.waterfall,
   usesCurrency: true,
@@ -506,14 +517,14 @@ const waterfallDef: WidgetDefinition<'waterfall'> = {
 
 const treemapDef: WidgetDefinition<'treemap'> = {
   type: 'treemap',
-  label: 'Treemap',
-  category: '차트',
+  label: '면적 구성',
+  category: '구성 비율',
   description: '항목별 비중을 면적으로',
   keywords: ['treemap', '트리맵', '비중', '구성', '점유율', 'share'],
   variants: [
-    { id: 'blocks', label: 'Rounded Blocks' },
-    { id: 'mosaic', label: 'Mosaic' },
-    { id: 'mono', label: 'Monotone' },
+    { id: 'blocks', label: '둥근 블록' },
+    { id: 'mosaic', label: '모자이크' },
+    { id: 'mono', label: '단색' },
   ],
   layout: LAYOUT_META.treemap,
   usesCurrency: true,
@@ -542,13 +553,13 @@ const treemapDef: WidgetDefinition<'treemap'> = {
 
 const comboDef: WidgetDefinition<'combo'> = {
   type: 'combo',
-  label: 'Combo Chart',
-  category: '차트',
+  label: '막대 + 선',
+  category: '변화 추이',
   description: '막대(왼쪽 축)와 선(오른쪽 축)을 함께 — 매출과 이익률 등',
   keywords: ['combo', '콤보', '막대 선', '이중 축', 'dual axis', '이익률'],
   variants: [
-    { id: 'smooth', label: 'Bar + Spline' },
-    { id: 'linear', label: 'Bar + Line' },
+    { id: 'smooth', label: '막대 + 곡선' },
+    { id: 'linear', label: '막대 + 선' },
   ],
   layout: LAYOUT_META.combo,
   usesCurrency: true,
@@ -576,13 +587,13 @@ const comboDef: WidgetDefinition<'combo'> = {
 
 const statusDef: WidgetDefinition<'status'> = {
   type: 'status',
-  label: 'Status Summary',
-  category: '지표',
+  label: '상태 요약',
+  category: '핵심 숫자',
   description: '여러 항목의 정상·주의·위험 상태를 한눈에',
   keywords: ['status', '상태', '현황', 'alert', '알림', '경고', '모니터링', 'health'],
   variants: [
-    { id: 'grid', label: 'Status Tiles' },
-    { id: 'list', label: 'Alert List' },
+    { id: 'grid', label: '상태 타일' },
+    { id: 'list', label: '알림 목록' },
   ],
   layout: LAYOUT_META.status,
   usesCurrency: false,
@@ -605,8 +616,8 @@ const statusDef: WidgetDefinition<'status'> = {
 
 const tableDef: WidgetDefinition<'table'> = {
   type: 'table',
-  label: 'Table',
-  category: '차트',
+  label: '표',
+  category: '상세 표',
   description: '행과 열로 정리한 상세 값',
   keywords: ['table', '표', '목록', '순위', '데이터'],
   variants: [
@@ -635,8 +646,8 @@ const tableDef: WidgetDefinition<'table'> = {
 
 const checklistDef: WidgetDefinition<'checklist'> = {
   type: 'checklist',
-  label: 'Checklist',
-  category: '생산성',
+  label: '할 일',
+  category: '업무 관리',
   description: '할 일과 완료 여부',
   keywords: ['checklist', '체크리스트', '할 일', 'todo', '투두'],
   variants: [
@@ -664,8 +675,8 @@ const checklistDef: WidgetDefinition<'checklist'> = {
 
 const textDef: WidgetDefinition<'text'> = {
   type: 'text',
-  label: 'Text',
-  category: '콘텐츠',
+  label: '글',
+  category: '글·이미지',
   description: '메모 · 헤드라인 · 인용',
   keywords: ['text', '텍스트', '메모', 'memo', '제목', '인용', 'quote'],
   variants: [
@@ -690,8 +701,8 @@ const textDef: WidgetDefinition<'text'> = {
 
 const clockDef: WidgetDefinition<'clock'> = {
   type: 'clock',
-  label: 'Clock',
-  category: '시간',
+  label: '시계',
+  category: '업무 관리',
   description: '지금 시각 · 다른 도시 시각',
   keywords: ['clock', '시계', '시간', '세계', 'world'],
   variants: [
@@ -725,8 +736,8 @@ const clockDef: WidgetDefinition<'clock'> = {
 
 const calendarDef: WidgetDefinition<'calendar'> = {
   type: 'calendar',
-  label: 'Calendar',
-  category: '시간',
+  label: '달력',
+  category: '업무 관리',
   description: '월 달력과 일정',
   keywords: ['calendar', '캘린더', '달력', '일정', '스케줄'],
   variants: [
@@ -761,8 +772,8 @@ const calendarDef: WidgetDefinition<'calendar'> = {
 
 const timelineDef: WidgetDefinition<'timeline'> = {
   type: 'timeline',
-  label: 'Timeline',
-  category: '생산성',
+  label: '일정표',
+  category: '업무 관리',
   description: '프로젝트 단계와 진행 상태',
   keywords: ['timeline', '타임라인', '로드맵', '마일스톤', '단계'],
   variants: [
@@ -792,8 +803,8 @@ const timelineDef: WidgetDefinition<'timeline'> = {
 
 const imageDef: WidgetDefinition<'image'> = {
   type: 'image',
-  label: 'Image',
-  category: '콘텐츠',
+  label: '이미지',
+  category: '글·이미지',
   description: '사진 · 로고 · 무드 이미지',
   keywords: ['image', '이미지', '사진', '로고', 'photo'],
   variants: [
@@ -831,14 +842,14 @@ const POL_FIELD: DataField = {
 
 const kpigroupDef: WidgetDefinition<'kpigroup'> = {
   type: 'kpigroup',
-  label: 'KPI Summary',
-  category: '지표',
+  label: '숫자 묶음',
+  category: '핵심 숫자',
   description: '아이콘·숫자·전월/전년 대비를 여러 개 한 위젯에',
   keywords: ['kpi', 'summary', '요약', '지표', '아이콘', '전년', '전월', '여러'],
   variants: [
-    { id: 'tiles', label: 'Icon Tiles' },
-    { id: 'list', label: 'KPI List' },
-    { id: 'strip', label: 'KPI Strip' },
+    { id: 'tiles', label: '아이콘 타일' },
+    { id: 'list', label: '숫자 목록' },
+    { id: 'strip', label: '숫자 띠' },
   ],
   layout: LAYOUT_META.kpigroup,
   usesCurrency: true,
@@ -861,13 +872,13 @@ const kpigroupDef: WidgetDefinition<'kpigroup'> = {
 
 const fintableDef: WidgetDefinition<'fintable'> = {
   type: 'fintable',
-  label: 'Report Table',
-  category: '지표',
+  label: '보고 표',
+  category: '상세 표',
   description: '그룹 소계·합계, 계획 대비 차이·달성률·전년비가 있는 보고 표',
   keywords: ['table', '표', '소계', '합계', '손익', '계층', '예산', 'p&l', '보고'],
   variants: [
-    { id: 'grouped', label: 'Grouped Subtotals' },
-    { id: 'flat', label: 'Ledger' },
+    { id: 'grouped', label: '그룹 소계' },
+    { id: 'flat', label: '장부형' },
   ],
   layout: LAYOUT_META.fintable,
   usesCurrency: true,
@@ -904,13 +915,13 @@ const fintableDef: WidgetDefinition<'fintable'> = {
 
 const bubbleDef: WidgetDefinition<'bubble'> = {
   type: 'bubble',
-  label: 'Variance Bubble',
-  category: '차트',
+  label: '차이 버블',
+  category: '항목 비교',
   description: '예산 규모 × 편차율 × 실적(원 크기)으로 이상 항목 찾기',
   keywords: ['bubble', '버블', '편차', '예산', '차이', 'variance', '산점도'],
   variants: [
-    { id: 'quadrant', label: 'Quadrant' },
-    { id: 'plain', label: 'Plain' },
+    { id: 'quadrant', label: '사분면' },
+    { id: 'plain', label: '기본' },
   ],
   layout: LAYOUT_META.bubble,
   usesCurrency: true,

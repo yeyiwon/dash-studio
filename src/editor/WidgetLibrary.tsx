@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useProjectStore } from '@/project-store/store';
 import type { CollectionId, ColorKey, MaterialId, SizeClass, WidgetInstance, WidgetType } from '@/shared-types';
-import { WIDGET_CATEGORIES, WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
+import { CATEGORY_HINT, WIDGET_CATEGORIES, WIDGET_ORDER, WIDGET_REGISTRY } from '@/widgets/registry';
 import { SIZE_CLASS, SIZE_CLASS_ORDER } from '@/widgets/meta';
 import { WidgetView } from '@/dashboard-renderer/DashboardRenderer';
 import { ACCENTS, COLLECTIONS, PLANNED_COLLECTIONS } from '@/design-system';
@@ -268,6 +268,8 @@ export function WidgetLibrary() {
   const canvasCollection = useProjectStore((s) => s.project.dashboard.style?.collection ?? 'pearl');
   const { toggleLibrary, addWidget } = useProjectStore.getState();
   const [q, setQ] = useState('');
+  // 추가 패널이 열려 있는 동안은 같은 역할의 갤러리를 접어 캔버스를 넓게 쓴다
+  const adding = useProjectStore((s) => s.addOpen);
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('전체');
   const [browse, setBrowse] = useState<CollectionId | null>(null);
   const [recent, setRecent] = useState<WidgetType[]>([]);
@@ -307,7 +309,7 @@ export function WidgetLibrary() {
       : look;
 
   return (
-    <aside className="ds-rail ds-lib" data-open={open} aria-label="위젯 라이브러리">
+    <aside className="ds-rail ds-lib" data-open={open && !adding} aria-label="위젯 갤러리">
       <div className="ds-rail-head">
         <span className="ds-rail-title">위젯 갤러리</span>
         <button className="ds-icon" onClick={toggleLibrary} aria-label={open ? '위젯 패널 접기' : '위젯 패널 펼치기'} aria-expanded={open} data-testid="toggle-library">
@@ -324,7 +326,8 @@ export function WidgetLibrary() {
             {FULL_MESSAGE}
           </div>
         ) : null}
-        <div className="ds-lib-collections" role="radiogroup" aria-label="컬렉션으로 둘러보기">
+        <p className="ds-lib-label">디자인 스타일</p>
+        <div className="ds-lib-collections" role="radiogroup" aria-label="디자인 스타일로 둘러보기">
           {COLLECTIONS.map((c) => (
             <button key={c.id} role="radio" aria-checked={collection === c.id} className={`c-${c.id}`} title={c.label} onClick={() => setBrowse(c.id)} data-testid={`browse-${c.id}`}>
               <i />
@@ -332,13 +335,15 @@ export function WidgetLibrary() {
             </button>
           ))}
         </div>
-        <div className="ds-tabs" role="group" aria-label="카테고리">
+        <p className="ds-lib-label">무엇을 보여 줄까요?</p>
+        <div className="ds-tabs" role="group" aria-label="보여 줄 내용">
           {CATEGORIES.map((c) => (
             <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)} data-testid={`cat-${c}`}>
               {c}
             </button>
           ))}
         </div>
+        {cat in CATEGORY_HINT ? <p className="ds-lib-hint">{CATEGORY_HINT[cat as keyof typeof CATEGORY_HINT]}</p> : null}
         {list.map((t) => {
           const d = WIDGET_REGISTRY[t];
           return (

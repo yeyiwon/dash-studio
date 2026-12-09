@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useWorkspace } from '@/persistence/workspace';
 import { Editor } from '@/editor/Editor';
 import { MyStudio } from './MyStudio';
+import { StartScreen } from './StartScreen';
 
 export function App() {
   const screen = useWorkspace((s) => s.screen);
@@ -25,6 +26,7 @@ export function App() {
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
+  if (screen === 'start') return <StartScreen />;
   if (screen === 'studio') return <MyStudio />;
   if (screen === 'editor') return <Editor />;
   return <div className="ds-boot" aria-busy="true" />;

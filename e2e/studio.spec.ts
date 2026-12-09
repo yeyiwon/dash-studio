@@ -65,6 +65,7 @@ test('material change keeps data, graph design and position; apply to all; advan
   const before = await w(page, 'w-1').boundingBox();
   const text = await w(page, 'w-1').innerText();
   await w(page, 'w-1').click();
+  await page.locator('[data-testid=insp-advanced] > summary').click();
   await page.click('[data-testid=material-liquid]');
   await expect(w(page, 'w-1').locator('canvas[data-optics=liquid]')).toHaveCount(1);
   expect(await w(page, 'w-1').innerText()).toBe(text);
@@ -91,6 +92,7 @@ test('context menu, double-click title, style copy/paste, multi-select batch wit
   await expect(w(page, 'w-3')).toContainText('예산 집행률');
   // 우클릭 메뉴 → 스타일 복사
   await w(page, 'w-1').click();
+  await page.locator('[data-testid=insp-advanced] > summary').click();
   await page.click('[data-testid=material-soft-depth]');
   await w(page, 'w-1').click({ button: 'right' });
   await expect(page.getByTestId('context-menu')).toBeVisible();

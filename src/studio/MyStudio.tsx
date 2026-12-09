@@ -98,7 +98,7 @@ export function MyStudio() {
       <main className="ms-main">
         <section className="ms-hero">
           <h1>
-            My Studio<sup>{projects?.length ?? '–'}</sup>
+            내 프로젝트<sup>{projects?.length ?? '–'}</sup>
           </h1>
           <div className="ms-starters" aria-label="새로 시작">
             {STARTERS.map((t) => (

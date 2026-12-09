@@ -381,9 +381,12 @@ export function CanvasView() {
                       </button>
                     ))}
                   </div>
-                  <a className="tpl" href="/templates">
-                    또는 업무별 템플릿에서 시작 →
-                  </a>
+                  <div className="alt">
+                    <button onClick={() => useProjectStore.getState().openDataStudio()} data-testid="empty-data">
+                      엑셀·CSV로 그래프 만들기
+                    </button>
+                    <a href="/templates">업무별 템플릿에서 시작</a>
+                  </div>
                 </div>
               ) : null}
               <div className="ds-overlay" data-editor-only="">

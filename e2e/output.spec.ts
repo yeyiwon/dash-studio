@@ -77,6 +77,7 @@ test('editable PPTX: native text, tables and charts are real PowerPoint elements
 test('report settings: author, brand color, unit for all widgets — saved with the project and shown in the output', async ({ page }) => {
   await page.goto('/app?template=finance');
   await expect(page.locator('[data-testid=canvas-sheet] [data-widget-id]').first()).toBeVisible();
+  await page.click('[data-testid=report-summary]');
   await page.fill('[data-testid=report-author]', '재무팀 김대리');
   await page.locator('[data-testid=report-brand]').evaluate((el: HTMLInputElement) => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;

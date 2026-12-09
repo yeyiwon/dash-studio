@@ -234,3 +234,4 @@
 @media (max-width: 640px) {
   .ld-stage-ctrl button.data { margin-left: 0; }
 }
+.ld-final-ways { margin: 10px 0 0; color: var(--ink-2); font-size: 16px; }

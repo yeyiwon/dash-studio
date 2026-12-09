@@ -5,7 +5,7 @@ import { LiveStage } from './LiveStage';
 import { CaptureDemo, CollectionStrip, LayoutDemo, Pricing, Showcase, UseCases } from './sections';
 
 const FLOW = [
-  { t: '시작점 고르기', d: '빈 캔버스나 업무별 템플릿에서 시작합니다.' },
+  { t: '시작 방법 고르기', d: '템플릿, 엑셀 데이터, 빈 화면 중 하나로 시작합니다. 가입은 필요 없습니다.' },
   { t: '위젯 넣기', d: '숫자, 추이, 목표 대비, 보고 표, 할 일까지 25종. 캔버스에서 위·아래·옆 자리를 고를 수 있습니다.' },
   { t: '자동 배치', d: '몇 개를 넣든 빈 곳 없이 다시 배치됩니다. 끌어서 바꾸고 크기와 위치를 고정해도 됩니다.' },
   { t: '내 데이터로', d: '엑셀·CSV를 가져오면 데이터에 맞는 그래프를 이유와 함께 제안합니다. 표를 고치면 위젯이 함께 바뀝니다.' },
@@ -29,7 +29,7 @@ export function Landing() {
         <div className="ld-hero-text">
           <p className="ld-lede">KPI, 추이 그래프, 보고 표, 할 일 같은 위젯을 넣으면 화면에 맞게 자동으로 배치됩니다. 엑셀·CSV를 연결하고 PNG·PDF·PPTX로 내보낼 수 있습니다.</p>
           <div className="ld-cta">
-            <a className="ld-btn primary large" href="/app" data-testid="hero-start">
+            <a className="ld-btn primary large" href="/app?start" data-testid="hero-start">
               바로 만들기
             </a>
             <a className="ld-btn ghost large" href="/templates">
@@ -117,15 +117,18 @@ export function Landing() {
           </li>
           <li>
             <b>백업은 직접</b>
-            브라우저 데이터를 지우면 프로젝트도 지워집니다. My Studio에서 백업 파일을 내려받아 두세요.
+            브라우저 데이터를 지우면 프로젝트도 지워집니다. 내 프로젝트에서 백업 파일을 내려받아 두세요.
           </li>
         </ul>
         <a href="/privacy">데이터를 어떻게 처리하는지 자세히 보기</a>
       </section>
 
       <section className="ld-final" aria-labelledby="final-title">
-        <h2 id="final-title">가입 없이 바로 시작할 수 있습니다</h2>
-        <a className="ld-btn primary large" href="/app" data-testid="final-start">
+        <div>
+          <h2 id="final-title">가입 없이 바로 시작할 수 있습니다</h2>
+          <p className="ld-final-ways">템플릿, 엑셀 데이터, 빈 화면 중에서 골라 시작합니다.</p>
+        </div>
+        <a className="ld-btn primary large" href="/app?start" data-testid="final-start">
           바로 만들기
         </a>
       </section>

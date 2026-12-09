@@ -54,11 +54,11 @@ export const LAYOUT_META: Record<WidgetType, LayoutMeta> = {
 /** 사용자가 고른 크기(Apple 위젯의 Small/Medium/Large 같은 개념)가 배치에 주는 영향 */
 export const SIZE_CLASS: Record<SizeClass, { label: string; weight: number; aspect: [number, number] | null }> = {
   auto: { label: '자동', weight: 1, aspect: null },
-  small: { label: 'S', weight: 0.55, aspect: [0.8, 1.35] },
-  medium: { label: 'M', weight: 1, aspect: [1.6, 2.8] },
-  large: { label: 'L', weight: 2.2, aspect: [0.9, 1.6] },
-  wide: { label: 'Wide', weight: 1.7, aspect: [2.8, 7] },
-  tall: { label: 'Tall', weight: 1.3, aspect: [0.45, 0.95] },
+  small: { label: '작게', weight: 0.55, aspect: [0.8, 1.35] },
+  medium: { label: '보통', weight: 1, aspect: [1.6, 2.8] },
+  large: { label: '크게', weight: 2.2, aspect: [0.9, 1.6] },
+  wide: { label: '넓게', weight: 1.7, aspect: [2.8, 7] },
+  tall: { label: '길게', weight: 1.3, aspect: [0.45, 0.95] },
 };
 
 export const SIZE_CLASS_ORDER: SizeClass[] = ['auto', 'small', 'medium', 'large', 'wide', 'tall'];

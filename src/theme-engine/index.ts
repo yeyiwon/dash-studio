@@ -217,10 +217,10 @@ export const DESIGN_THEMES: { id: string; label: string; description: string; st
  * 최소 가독성: compact도 0.88 아래로 줄이지 않는다(본문 13px → 11.4px). 위젯 최소 크기·캔버스 한계는 그대로다.
  */
 export const DENSITIES: { id: import('@/shared-types').DensityId; label: string; gap: number; scale: number; edge: number; hint: string }[] = [
-  { id: 'spacious', label: 'Spacious', gap: 32, scale: 1.06, edge: 1.15, hint: '여백 중심, 프리미엄' },
-  { id: 'balanced', label: 'Balanced', gap: 22, scale: 1, edge: 1, hint: '일반 업무 대시보드' },
-  { id: 'compact', label: 'Compact', gap: 14, scale: 0.88, edge: 0.75, hint: '한 장에 많은 정보' },
-  { id: 'presentation', label: 'Presentation', gap: 28, scale: 1.16, edge: 1.1, hint: 'PPT·경영진 보고' },
+  { id: 'spacious', label: '넉넉하게', gap: 32, scale: 1.06, edge: 1.15, hint: '여백 중심, 프리미엄' },
+  { id: 'balanced', label: '보통', gap: 22, scale: 1, edge: 1, hint: '일반 업무 대시보드' },
+  { id: 'compact', label: '촘촘하게', gap: 14, scale: 0.88, edge: 0.75, hint: '한 장에 많은 정보' },
+  { id: 'presentation', label: '발표용', gap: 28, scale: 1.16, edge: 1.1, hint: 'PPT·경영진 보고' },
 ];
 
 /** 업무 목적별 디자인 추천. 새 대시보드에서 한 번에 고른다 (고르지 않으면 Corporate Modern) */
@@ -230,6 +230,6 @@ export const DESIGN_PRESETS: { id: string; purpose: string; label: string; descr
   { id: 'financial', purpose: '재무 분석', label: 'Financial Precision', description: '촘촘한 표와 정밀한 그래프', style: { background: 'white', radius: 6, gap: 14, numberStyle: 'semibold', collection: 'corporate', material: 'flat', density: 'compact' } },
   { id: 'bento', purpose: '마케팅·성과', label: 'Creative Bento', description: '강조색 면과 큰 숫자', style: { background: 'paper', radius: 28, gap: 20, numberStyle: 'bold', collection: 'chromatic', density: 'balanced' } },
   { id: 'pearl', purpose: '개인 업무 공간', label: 'Pearl Spatial', description: '진주광 표면과 가는 숫자', style: { background: 'aurora', radius: 28, gap: 24, numberStyle: 'light', collection: 'pearl', density: 'spacious' } },
-  { id: 'glass', purpose: '프리미엄 디자인', label: 'Optical Glass', description: '배경을 굴절시키는 Liquid Glass 표면', style: { background: 'aurora', radius: 30, gap: 26, numberStyle: 'regular', collection: 'pearl', material: 'liquid', density: 'spacious' } },
+  { id: 'glass', purpose: '프리미엄 디자인', label: 'Optical Glass', description: '배경이 살짝 굴절되는 맑은 유리 표면', style: { background: 'aurora', radius: 30, gap: 26, numberStyle: 'regular', collection: 'pearl', material: 'liquid', density: 'spacious' } },
   { id: 'dark', purpose: '모니터링', label: 'Professional Dark', description: '어두운 화면, 선명한 신호색', style: { background: 'graphite', radius: 14, gap: 16, numberStyle: 'semibold', collection: 'orbital', material: 'auto', density: 'compact' } },
 ];
