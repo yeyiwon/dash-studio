@@ -189,8 +189,8 @@ export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDef
       numberWeight: canvas.numberWeight,
       numberTracking: '-0.03em',
       radius: { widget: r, inner: Math.min(4, r) },
-      frame: { ...t.frame, titleStyle: 'plain', titleSize: 14, titleWeight: 650 },
-      chart: { barEnd: 'round', stroke: 2, area: 'flat', grid: 'solid', glow: false },
+      frame: { ...t.frame, titleStyle: 'plain', titleSize: 15.5, titleWeight: 650 },
+      chart: { barEnd: 'round', stroke: 2.25, area: 'flat', grid: 'solid', glow: false },
       // 절제된 업무용 팔레트: 블루 · 네이비 · 틸 · 그레이 · 앰버 · 레드
       categorical: ['#2F62D8', '#1D2B4A', '#3E9E98', '#A0A8B8', '#D99A2B', '#C8503B'],
     };
@@ -294,7 +294,8 @@ export function widgetTheme(canvas: DashboardTheme, w: WidgetInstance, canvasDef
     case 'flat':
       return withColors(
         dk ? { surface: '#171B24', ink: '#F2F4F8', inkSoft: '#C9CDD8', muted: '#8C92A4', hairline: 'rgba(255,255,255,0.08)', track: 'rgba(255,255,255,0.08)' } : { surface: '#FFFFFF', inkSoft: '#3A3F4E', muted: '#6E7484', hairline: '#E6E8EE', track: '#EEF0F4' },
-        accent,
+        // 업무용 기본(Corporate·평면): 옅은 색조를 조금 진하게 — 강조 막대가 아닌 막대·영역도 비교가 읽히게
+        collection === 'corporate' && !dk ? { ...accent, soft: mix(accent.solid, '#FFFFFF', 0.76) } : accent,
         { background: dk ? '#171B24' : '#FFFFFF', border: dk ? '1px solid rgba(255,255,255,0.07)' : '1px solid #E2E5EB', sheen: 'none', titleColor: dk ? '#C9CDD8' : '#3A3F4E' },
         { shadow: { widget: shadowOf(0, (k) => `0 1px 2px rgba(20,24,40,${(0.04 * k * 2).toFixed(2)}), 0 ${Math.round(8 * k)}px ${Math.round(24 * k)}px -${Math.round(12 * k)}px rgba(20,24,40,${(0.25 * k).toFixed(2)})`) } },
       );

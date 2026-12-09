@@ -91,7 +91,7 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
   await pick(page, 'w-3');
   await page.fill('[data-testid=field-percent]', '50');
   await expect(gauge).toContainText('50.0%');
-  const filled = await gauge.locator('path[fill="#8A73E8"]').count();
+  const filled = await gauge.locator('path[fill="#3E86E0"]').count();
   expect(filled).toBe(12);
 
   // Progress: 단계 수 = 목표, 채움 = 현재
@@ -99,7 +99,7 @@ test('숫자 수정이 실제 그래프에 반영된다', async ({ page }) => {
   await pick(page, 'w-4');
   await page.fill('[data-testid=field-current]', '9');
   await expect(prog).toContainText('50.0%');
-  expect(await prog.locator('rect[fill="#22A7A0"]').count()).toBe(9);
+  expect(await prog.locator('rect[fill="#3E86E0"]').count()).toBe(9);
 
   // Donut: 항목 수 = 조각 수, 비율 텍스트
   const donut = page.locator('[data-testid=canvas-sheet] [data-widget-id=w-6]');

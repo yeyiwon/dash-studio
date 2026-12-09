@@ -82,7 +82,7 @@ export function demoWidgets(): WidgetInstance[] {
         polarity: 'down-good',
         series: COST_6M.map(([label, v]) => ({ label, value: won(v) })),
       },
-      style: { color: 'amethyst', currencyUnit: 'hundredMillion' },
+      style: { color: 'ice', currencyUnit: 'hundredMillion' },
     },
     {
       id: 'w-3',
@@ -91,7 +91,7 @@ export function demoWidgets(): WidgetInstance[] {
       title: '예산 사용률',
       importance: 2,
       data: { percent: f.budgetUsePct, caption: `예산 ${f.budget}억 중 ${f.costNow}억 사용` },
-      style: { color: 'amethyst', currencyUnit: 'won' },
+      style: { color: 'ice', currencyUnit: 'won' },
     },
     {
       id: 'w-4',
@@ -100,7 +100,7 @@ export function demoWidgets(): WidgetInstance[] {
       title: '월마감 진행률',
       importance: 2,
       data: { current: CLOSE_DONE, target: CLOSE_TOTAL, unitLabel: '건' },
-      style: { color: 'teal', currencyUnit: 'won' },
+      style: { color: 'ice', currencyUnit: 'won' },
     },
     {
       id: 'w-5',
@@ -127,7 +127,7 @@ export function demoWidgets(): WidgetInstance[] {
       title: '최근 6개월 비용',
       importance: 1,
       data: { kind: 'currency', series: COST_6M.map(([label, v]) => ({ label, value: won(v) })) },
-      style: { color: 'amethyst', currencyUnit: 'hundredMillion' },
+      style: { color: 'ice', currencyUnit: 'hundredMillion' },
     },
   ];
 }

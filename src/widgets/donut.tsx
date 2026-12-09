@@ -26,13 +26,14 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
   // 크기별 정보 구성: 작으면 큰 항목 몇 개와 비율만, 보통이면 전체 범례, 크면 범례 + 한 줄 요약
   const density = densityOf(width, height);
   const limit = density === 'compact' ? 3 : segs.length;
-  const legend = (cols: number, rowGap: number, fontSize: number) => {
+  const legend = (cols: number, rowGap: number, fontSize: number, width?: number) => {
     // 작을 때는 큰 항목부터 (색은 원래 항목 순서를 유지)
     const order = segs.map((s, i) => ({ s, i }));
     const shown = (limit < segs.length ? [...order].sort((a, b) => b.s.value - a.s.value).slice(0, limit) : order);
     const rest = segs.length - shown.length;
     const restSum = segs.reduce((a, x) => a + x.value, 0) - shown.reduce((a, x) => a + x.s.value, 0);
-    const showValue = density !== 'compact';
+    // 칸이 좁으면 금액 열을 빼서 항목 이름이 잘리지 않게 한다(이름 · 비율이 먼저)
+    const showValue = density !== 'compact' && (!width || width / cols >= 250);
     return (
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, rowGap, columnGap: 18, ...tabular }} data-density={density}>
         {shown.map(({ s, i }) => (
@@ -61,7 +62,7 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
   // ── radial: 항목마다 한 줄의 원호. 원호 각도 = 전체 대비 비율 × 360° (큰 항목이 바깥) ──
   if (widget.variant === 'radial') {
     const sorted = segs.map((sg, i) => ({ sg, i })).sort((a, b) => b.sg.value - a.sg.value);
-    const legendW = bodyW > bodyH * 1.25 ? Math.min(bodyW * 0.42, 260) : 0;
+    const legendW = bodyW > bodyH * 1.25 ? Math.min(bodyW * 0.46, 300) : 0;
     const size = Math.min(bodyW - legendW - (legendW ? 20 : 0), bodyH);
     const cx = size / 2;
     const cy = size / 2;
@@ -93,7 +94,7 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
               {totalF.suffix}
             </text>
           </svg>
-          {legendW ? <div style={{ flex: 1, minWidth: 0 }}>{legend(1, 10, 14)}</div> : null}
+          {legendW ? <div style={{ flex: 1, minWidth: 0 }}>{legend(1, 10, 14, legendW)}</div> : null}
         </div>
       </WidgetFrame>
     );
@@ -206,7 +207,7 @@ export function DonutWidget({ widget, width, height, theme }: WidgetRenderProps<
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {legend(1, 12, 14)}
+          {legend(1, 12, 14, bodyW - donutW - 28)}
           {summary}
         </div>
       </div>
